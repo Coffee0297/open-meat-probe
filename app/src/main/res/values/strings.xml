@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Open Meat Probe</string>
+    <string name="placeholder_title">Open Meat Probe</string>
+    <string name="placeholder_body">Unofficial app for JOYBIBIQ wireless meat thermometers. Work in progress.</string>
+</resources>

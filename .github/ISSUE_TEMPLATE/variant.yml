@@ -1,0 +1,30 @@
+name: My thermometer is a different variant
+description: Help add support for another JOYBIBIQ model or board revision
+labels: [variant]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Only one unit is confirmed so far (board `HKW-BQJ-N-BT 20230831_V1.1`, one wireless probe).
+        The diagnostics file is what makes support possible.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file (required)
+      description: Connect to the thermometer, wait one minute, press a button on the base, then Diagnostics → "Share diagnostics" and attach the file.
+    validations:
+      required: true
+  - type: textarea
+    id: model
+    attributes:
+      label: Your thermometer
+      description: Name on the box, number of probes, and the text printed on the board if you can see it. A photo of the base helps.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What differs
+      description: For example "probe 2 is not shown", "temperature is off by 10 degrees", "setpoint from the phone does nothing". Include what the base display showed at the same time.
+    validations:
+      required: true

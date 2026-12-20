@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Probe: a slanted needle with a round handle and a bulb at the tip. -->
+    <group android:rotation="45" android:pivotX="54" android:pivotY="54">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M51.5,24 L56.5,24 L56.5,62 L51.5,62 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,60 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,74 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M49,16 L59,16 L59,26 L49,26 Z" />
+    </group>
+</vector>

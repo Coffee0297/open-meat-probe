@@ -1,0 +1,32 @@
+name: Bug
+description: Something in the app does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: App version and Android version
+      placeholder: "0.1.0, Android 15, Pixel 8"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Thermometer or simulation?
+      options:
+        - Real thermometer
+        - Simulated thermometer
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: Diagnostics screen → "Share diagnostics", then attach the file here. It holds the last frames, the app version and the Android version, and no personal data.
