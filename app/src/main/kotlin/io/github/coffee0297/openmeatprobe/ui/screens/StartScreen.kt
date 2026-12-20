@@ -34,7 +34,7 @@ import io.github.coffee0297.openmeatprobe.ui.Permissions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit) {
+fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onPlan: () -> Unit) {
     val context = LocalContext.current
     var denied by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -61,6 +61,12 @@ fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: ()
                 onClick = onSimulate,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("start_simulated"),
             ) { Text(stringResource(R.string.try_simulated)) }
+            TextButton(onClick = onPlan, modifier = Modifier.heightIn(min = 48.dp).testTag("open_plan")) {
+                Text(stringResource(R.string.open_plan))
+            }
+            TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp).testTag("open_settings_start")) {
+                Text(stringResource(R.string.open_settings))
+            }
             TextButton(onClick = onDiagnostics, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.open_diagnostics))
             }

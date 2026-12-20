@@ -108,3 +108,30 @@ No INTERNET permission, no analytics, no accounts.
   app only.
 - Decoded frame text in Diagnostics and in the shared file is plain English in code (technical output), not in
   string resources.
+
+## Milestone 4 notes (how it was built)
+
+- Pure logic stays in `:core`: `PlanHints.of` (the plan card's hint cases), `Heroes.of` (lead / time to pull / range /
+  rest / done lines as `HeroMsg(key, numbers)`), `Rail` (scale, pull-mark rule) and `NumberInput.parse` (comma or dot).
+  The app maps the keys to strings in `ui/HeroText.kt`; all temperatures reach the UI in °C and are converted by
+  `Format` (`deg`, `degUnit`, `delta`) with the DataStore unit. Differences (carry-over, rise) use the 9/5 factor only.
+- The plan lives on the live screen (as in the web app) and on a separate Plan screen reachable from the start
+  screen. Edits go to `AppContainer.updatePlan`, which updates the running engine (`CookController.setPlan`) and
+  stores the plan fields in DataStore. The calibration factor is never part of the stored plan: `CookController`
+  overwrites `plan.calib` from its per-shape map, which is loaded from Room (`CalibrationEntity` / `CalibrationDao`,
+  database version 1, schema exported to `app/schemas`, KSP). The controller stores the engine's updated factor
+  when a rest finishes and writes the previous one back on undo.
+- `CookController` gained `setAlerts`, `nudgeSetpoint` (-/+ with a 700 ms debounce, exposed as
+  `ControllerState.draftTargetC`), `usePullAsSetpoint`, public `silenceBase` with `ControllerState.silenceFailed`
+  (the base still alarmed after the 6 attempts), and `nowMs` in the state (for the clock time of the estimate).
+  Auto-send runs after each probe frame and after a plan change; `autoSendValue` now allows a resend at exactly
+  5 s (`>=`).
+- Deviations: the -/+ buttons step one whole °C also when the display is °F (the thermometer takes whole °C, so a
+  step is 1.8 °F). The plan's weight and thickness stay in kg and cm. "New cook" asks in a dialog instead of
+  changing the button text. The rail is drawn with a Compose Canvas (ticks every 10 degrees of the displayed unit's
+  value of the °C scale, goal mark, "out" mark only when carry-over matters and the pull is 2 or more degrees under
+  the goal). The chart, history, notes and custom alerts are later milestones.
+- `AppContainer.simulatedSpeed` is a test hook: the instrumented test runs the simulated clock at 400x so the pull
+  alarm appears after about 15 s instead of two minutes.
+- CI has a second job, `UI tests (emulator)`, that runs `:app:connectedDebugAndroidTest` on an API 34 x86_64
+  emulator (reactivecircus/android-emulator-runner, KVM enabled first).

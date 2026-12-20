@@ -1,7 +1,12 @@
 package io.github.coffee0297.openmeatprobe.ui
 
 import android.content.Context
+import android.text.format.DateFormat
 import io.github.coffee0297.openmeatprobe.R
+import io.github.coffee0297.openmeatprobe.core.TempUnit
+import io.github.coffee0297.openmeatprobe.core.Units
+import io.github.coffee0297.openmeatprobe.core.deltaFromCelsius
+import java.util.Date
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -12,5 +17,31 @@ object Format {
         if (m < 60) return context.getString(R.string.duration_minutes, m)
         val h = m / 60; val r = m % 60
         return if (r == 0) context.getString(R.string.duration_hours, h) else context.getString(R.string.duration_hours_minutes, h, r)
+    }
+
+    /** A temperature in whole degrees of [unit]: "49°" (the web app's `deg`). */
+    fun deg(celsius: Double, unit: TempUnit): String = "${Units.jsRound(Units.fromCelsius(celsius, unit))}°"
+
+    /** With the unit letter: "49°C". */
+    fun degUnit(celsius: Double, unit: TempUnit): String = deg(celsius, unit) + unit.name
+
+    fun degUnit(celsius: Int, unit: TempUnit): String = degUnit(celsius.toDouble(), unit)
+
+    /** A temperature difference with [decimals] decimals; whole values lose the decimals: "5.4°", "3°". */
+    fun delta(deltaCelsius: Double, unit: TempUnit, decimals: Int = 1): String {
+        val v = Units.deltaFromCelsius(deltaCelsius, unit)
+        val text = String.format(java.util.Locale.getDefault(), "%.${decimals}f", v)
+        val whole = text.trimEnd('0').trimEnd('.', ',')
+        return (if (text.contains('.') || text.contains(',')) whole else text) + "°"
+    }
+
+    /** Clock time in the user's 12 or 24 hour style. */
+    fun clock(context: Context, ms: Long): String = DateFormat.getTimeFormat(context).format(Date(ms))
+
+    /** A number for a text field: whole values without decimals, otherwise one decimal, dot as mark. */
+    fun field(v: Double?): String {
+        if (v == null) return ""
+        val r = Math.round(v * 10) / 10.0
+        return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
     }
 }

@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.AlarmInfo
+import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.cook.ControllerState
 import io.github.coffee0297.openmeatprobe.ui.AlertText
 import io.github.coffee0297.openmeatprobe.ui.Format
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -33,6 +35,7 @@ class CookService : Service() {
     private var job: Job? = null
     private var player: AlarmPlayer? = null
     private var shownAlarm: AlarmInfo? = null
+    private var unit = TempUnit.C
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,7 +52,10 @@ class CookService : Service() {
             ACTION_STOP_ALARM -> controller.stopAlarm()
             ACTION_MARK_PULLED -> controller.markPulled()
         }
-        if (job == null) job = scope.launch { controller.state.collect { render(it) } }
+        if (job == null) {
+            job = scope.launch { controller.state.collect { render(it) } }
+            scope.launch { container.settings.settings.map { it.unit }.collect { unit = it } }
+        }
         return START_NOT_STICKY
     }
 
@@ -68,7 +74,7 @@ class CookService : Service() {
 
     private fun statusTitle(s: ControllerState): String {
         val c = s.cook.probe?.takeIf { !it.noSignal }?.tempC
-        return if (c == null) getString(R.string.notification_waiting_title) else getString(R.string.notification_title, c)
+        return if (c == null) getString(R.string.notification_waiting_title) else getString(R.string.notification_title, Format.degUnit(c, unit))
     }
 
     private fun statusText(s: ControllerState): String =
@@ -92,7 +98,7 @@ class CookService : Service() {
                 nm.cancel(Notifications.ALARM_ID)
             } else {
                 player?.start(a.loops)
-                nm.notify(Notifications.ALARM_ID, Notifications.alarm(this, a, AlertText.text(this, a)))
+                nm.notify(Notifications.ALARM_ID, Notifications.alarm(this, a, AlertText.text(this, a, unit)))
             }
         }
     }

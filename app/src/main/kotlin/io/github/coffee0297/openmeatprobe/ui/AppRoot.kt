@@ -11,7 +11,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.ui.screens.DiagnosticsScreen
+import io.github.coffee0297.openmeatprobe.data.Settings
 import io.github.coffee0297.openmeatprobe.ui.screens.LiveScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.PlanScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.SettingsScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.ScanScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.StartScreen
 
@@ -20,6 +23,8 @@ object Routes {
     const val SCAN = "scan"
     const val LIVE = "live"
     const val DIAGNOSTICS = "diagnostics"
+    const val SETTINGS = "settings"
+    const val PLAN = "plan"
 }
 
 @Composable
@@ -28,6 +33,7 @@ fun AppRoot(alarmOpens: Int) {
     val container = context.container
     val nav = rememberNavController()
     val state by container.controller.state.collectAsStateWithLifecycle()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
     val startRoute = remember { if (container.controller.state.value.active) Routes.LIVE else Routes.START }
 
     LaunchedEffect(Unit) { container.autoReconnect() }
@@ -48,6 +54,8 @@ fun AppRoot(alarmOpens: Int) {
                 onConnect = { nav.navigate(Routes.SCAN) },
                 onSimulate = { container.startSimulated() },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onPlan = { nav.navigate(Routes.PLAN) },
             )
         }
         composable(Routes.SCAN) {
@@ -59,9 +67,13 @@ fun AppRoot(alarmOpens: Int) {
         composable(Routes.LIVE) {
             LiveScreen(
                 state = state,
+                unit = settings.unit,
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
+        composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack() }) }
+        composable(Routes.PLAN) { PlanScreen(settings.unit, onBack = { nav.popBackStack() }) }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
     }
 }
