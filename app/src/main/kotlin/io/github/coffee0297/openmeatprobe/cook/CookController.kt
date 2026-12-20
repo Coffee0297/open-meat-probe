@@ -6,6 +6,7 @@ import io.github.coffee0297.openmeatprobe.ble.ThermometerLink
 import io.github.coffee0297.openmeatprobe.core.AlertEvent
 import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.AlertSettings
+import io.github.coffee0297.openmeatprobe.core.CalibrationChange
 import io.github.coffee0297.openmeatprobe.core.CookEngine
 import io.github.coffee0297.openmeatprobe.core.CookPlan
 import io.github.coffee0297.openmeatprobe.core.CookState
@@ -14,6 +15,10 @@ import io.github.coffee0297.openmeatprobe.core.InFrame
 import io.github.coffee0297.openmeatprobe.core.LinkState
 import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.RestMethod
+import io.github.coffee0297.openmeatprobe.core.SetpointTracker
+import io.github.coffee0297.openmeatprobe.core.Units
+import io.github.coffee0297.openmeatprobe.data.CalibrationDao
+import io.github.coffee0297.openmeatprobe.data.CalibrationEntity
 import io.github.coffee0297.openmeatprobe.core.Shape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -46,6 +51,12 @@ data class ControllerState(
     /** Seconds until the pull temperature, from the last estimate; null when there is none. */
     val remainingSec: Double? = null,
     val syncing: Boolean = false,
+    /** The cook clock now (simulated clock for the simulated thermometer). */
+    val nowMs: Long = 0,
+    /** The alarm temperature being typed with -/+ before it is sent (debounced); null when none. */
+    val draftTargetC: Int? = null,
+    /** The base unit still showed its alarm after all silence attempts. */
+    val silenceFailed: Boolean = false,
 ) {
     val active: Boolean get() = link != LinkState.DISCONNECTED
 }
@@ -61,9 +72,15 @@ class CookController(
     private val factory: LinkFactory,
     private val wallClock: Clock = Clock.System,
     plan: CookPlan = DEFAULT_PLAN,
-    private val alerts: AlertSettings = AlertSettings.ALL,
+    private val calibrations: CalibrationDao? = null,
+    private var alerts: AlertSettings = AlertSettings.ALL,
 ) {
     private var engine = CookEngine(plan, alerts)
+    private val calibs = HashMap<Shape, Double>()
+    private var persistedCalibration: CalibrationChange? = null
+    private var draft: Int? = null
+    private var draftJob: Job? = null
+    private var silenceFailed = false
     private var link: ThermometerLink? = null
     private val jobs = ArrayList<Job>()
     private var syncJob: Job? = null
@@ -120,9 +137,24 @@ class CookController(
         publish()
     }
 
+    /** Loads the stored per-shape calibration factors into the plan. Call once at start-up. */
+    suspend fun loadCalibrations() {
+        val dao = calibrations ?: return
+        for (e in dao.all()) Shape.entries.firstOrNull { it.key == e.shape }?.let { calibs[it] = e.factor }
+        setPlan(engine.currentPlan)
+    }
+
+    /** The alert switches from the settings screen. */
+    fun setAlerts(a: AlertSettings) {
+        alerts = a
+        engine.alertSettings = a
+    }
+
     /** Throws away the cook in progress and starts a clean one with the same plan. */
     fun newCook() {
         engine = CookEngine(engine.currentPlan, alerts)
+        persistedCalibration = null
+        silenceFailed = false
         alarm = null
         publish()
     }
@@ -141,7 +173,8 @@ class CookController(
     private fun detach() {
         jobs.forEach { it.cancel() }
         jobs.clear()
-        syncJob?.cancel(); silenceJob?.cancel()
+        syncJob?.cancel(); silenceJob?.cancel(); draftJob?.cancel()
+        draft = null
         link?.disconnect()
         link = null
     }
@@ -183,7 +216,7 @@ class CookController(
         lastHeardMs = now
         val events = when (m) {
             is InFrame.Probe -> { if (m.probe == 1) gotProbe = true; engine.onProbe(m, now) }
-            is InFrame.Base -> { gotBase = true; engine.onBase(m, now, otherLoopingAlarm = alarm?.loops == true) }
+            is InFrame.Base -> { gotBase = true; if (!m.alarm) silenceFailed = false; engine.onBase(m, now, otherLoopingAlarm = alarm?.loops == true) }
             is InFrame.Version -> { gotVersion = true; emptyList() }
             is InFrame.Unknown -> emptyList()
         }
@@ -206,8 +239,11 @@ class CookController(
 
     // ---- user actions ----
 
+    /** Sets the plan; the calibration factor always comes from the stored per-shape factors. */
     fun setPlan(plan: CookPlan) {
-        apply(engine.setPlan(plan, nowMs()))
+        val now = nowMs()
+        apply(engine.setPlan(plan.copy(calib = calibs[plan.shape]), now))
+        engine.autoSendValue(now)?.let { sendSetpoint(it) }
         publish()
     }
 
@@ -222,6 +258,11 @@ class CookController(
     }
 
     fun undoPull() {
+        engine.state.calibration?.let { c ->
+            calibs[c.shape] = c.previous
+            persistedCalibration = null
+            save(c.shape, c.previous)
+        }
         apply(engine.undoPull(nowMs()))
         (link as? SimulatedThermometerLink)?.onUnpulled()
         publish()
@@ -244,17 +285,43 @@ class CookController(
         publish()
     }
 
+    /** Moves the alarm temperature shown by -/+ by [step] degrees; it is sent 700 ms after the last press. */
+    fun nudgeSetpoint(step: Int) {
+        val p = engine.state.probe ?: return
+        draft = ((draft ?: p.targetC) + step).coerceIn(SetpointTracker.MIN, SetpointTracker.MAX)
+        draftJob?.cancel()
+        draftJob = scope.launch {
+            delay(DRAFT_DEBOUNCE_MS)
+            val v = draft
+            draft = null
+            if (v != null) sendSetpoint(v)
+            publish()
+        }
+        publish()
+    }
+
+    /** Sets the thermometer's alarm to the rounded pull temperature. */
+    fun usePullAsSetpoint() {
+        val pull = engine.state.plan.pullC ?: return
+        draftJob?.cancel(); draft = null
+        sendSetpoint(Units.jsRound(pull).toInt())
+    }
+
     /** `0F` with alarm and timer bits cleared, up to 6 times 300 ms apart, until the base shows no alarm. */
-    private fun silenceBase() {
+    fun silenceBase() {
         silenceJob?.cancel()
+        silenceFailed = false
         silenceJob = scope.launch {
             repeat(SILENCE_TRIES) {
                 val b = engine.state.base
-                if (b == null || !b.alarm) return@launch
+                if (b == null || !b.alarm) { publish(); return@launch }
                 send(Frames.buildBaseFrame(b.timerSec, b.unitF, b.sound, timerOn = false, alarm = false))
                 delay(SILENCE_EVERY_MS)
             }
+            silenceFailed = engine.state.base?.alarm == true
+            publish()
         }
+        publish()
     }
 
     private suspend fun send(frame: ByteArray): Boolean {
@@ -277,10 +344,30 @@ class CookController(
             alarm = alarm,
             remainingSec = engine.remainingSec(now),
             syncing = syncJob?.isActive == true,
+            nowMs = now,
+            draftTargetC = draft,
+            silenceFailed = silenceFailed,
         )
     }
 
-    private fun publish() { _state.value = snapshot() }
+    private fun publish() {
+        syncCalibration()
+        _state.value = snapshot()
+    }
+
+    /** Stores the calibration the engine updated when a rest finished. */
+    private fun syncCalibration() {
+        val c = engine.state.calibration
+        if (c == null || c == persistedCalibration) return
+        persistedCalibration = c
+        calibs[c.shape] = c.updated
+        save(c.shape, c.updated)
+    }
+
+    private fun save(shape: Shape, factor: Double) {
+        val dao = calibrations ?: return
+        scope.launch { dao.upsert(CalibrationEntity(shape.key, factor)) }
+    }
 
     private fun entry(dir: LogDirection, hex: String, text: String) {
         val list = _log.value
@@ -296,8 +383,9 @@ class CookController(
         const val MAX_SYNC_TRIES = 10
         const val SILENCE_TRIES = 6
         const val SILENCE_EVERY_MS = 300L
+        const val DRAFT_DEBOUNCE_MS = 700L
 
-        /** The web app's defaults, until the plan screen (a later milestone) sets them. */
+        /** The web app's defaults, until the stored plan is loaded. */
         val DEFAULT_PLAN = CookPlan(
             ovenC = 180.0, goalC = 55.0, shape = Shape.ROUND, weightKg = 1.2, thicknessCm = 3.0, rest = RestMethod.UNCOVERED,
         )
