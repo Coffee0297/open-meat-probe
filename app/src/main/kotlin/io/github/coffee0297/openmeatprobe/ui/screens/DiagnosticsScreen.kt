@@ -1,0 +1,95 @@
+package io.github.coffee0297.openmeatprobe.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.coffee0297.openmeatprobe.BuildConfig
+import io.github.coffee0297.openmeatprobe.R
+import io.github.coffee0297.openmeatprobe.container
+import io.github.coffee0297.openmeatprobe.cook.LogDirection
+import io.github.coffee0297.openmeatprobe.ui.DiagnosticsReport
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DiagnosticsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val log by context.container.controller.log.collectAsStateWithLifecycle()
+    val newestFirst = remember(log) { log.asReversed() }
+    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.diagnostics_title)) },
+            navigationIcon = {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
+            },
+        )
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val text = DiagnosticsReport.build(
+                        log, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(),
+                        android.os.Build.VERSION.RELEASE, android.os.Build.VERSION.SDK_INT,
+                    )
+                    DiagnosticsReport.share(context, text)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("share_diagnostics"),
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null)
+                Text(stringResource(R.string.share_diagnostics), modifier = Modifier.padding(start = 8.dp))
+            }
+            Text(stringResource(R.string.diagnostics_intro), style = MaterialTheme.typography.bodyMedium)
+            if (newestFirst.isEmpty()) Text(stringResource(R.string.diagnostics_empty))
+            LazyColumn(Modifier.fillMaxSize().testTag("frame_list")) {
+                items(newestFirst, key = { it.id }) { e ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("frame_row")) {
+                        val dir = stringResource(
+                            when (e.direction) {
+                                LogDirection.IN -> R.string.direction_in
+                                LogDirection.OUT -> R.string.direction_out
+                                LogDirection.NOTE -> R.string.direction_note
+                            },
+                        )
+                        Text("${timeFormat.format(Date(e.atMs))}  $dir", style = MaterialTheme.typography.labelSmall)
+                        if (e.hex.isNotEmpty()) Text(e.hex, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                        Text(e.text, style = MaterialTheme.typography.bodySmall)
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}

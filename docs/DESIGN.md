@@ -90,3 +90,21 @@ alerts. DataStore: unit, theme, per-alert switches, last device, auto-send setpo
 Simulated cooks are kept out of history.
 
 No INTERNET permission, no analytics, no accounts.
+
+## Milestone 3 notes (how it was built)
+
+- All `:core` code uses the single package `io.github.coffee0297.openmeatprobe.core` (the `cook/` folder is only a
+  folder). `LinkState { DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING, SIMULATED }` lives in `:core` because
+  the engine's `tick` needs it. `CookEngine.tick(nowMs, lastHeardMs, link)`; `onBase(frame, nowMs, otherLoopingAlarm)`.
+- Engine events are `AlertEvent(kind, cleared, tempC, riseC)`: raised, or cleared (signal back, connection back).
+  Per-alert switches are `AlertSettings(enabled)` passed to the engine; a disabled kind still updates its re-arm
+  state but raises nothing. The calibration change is `CookState.calibration` (previous and updated factor); undo
+  restores the previous factor in the engine's plan.
+- `CookController` is plain Kotlin (no Android classes) and takes a `LinkFactory`, a `DeviceStore` and a `Clock`, so
+  it is unit-tested on the JVM with a fake link and virtual time (no Robolectric). The cook runs on the active
+  link's clock, so the simulated thermometer's 40x clock reaches the engine.
+- `ThermometerLink` also has `clock` and `simulated`. The foreground service is only started when the Bluetooth
+  permission is granted (the connectedDevice type needs it), so a pure simulation without permissions runs in the
+  app only.
+- Decoded frame text in Diagnostics and in the shared file is plain English in code (technical output), not in
+  string resources.

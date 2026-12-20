@@ -1,0 +1,67 @@
+package io.github.coffee0297.openmeatprobe.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import io.github.coffee0297.openmeatprobe.container
+import io.github.coffee0297.openmeatprobe.ui.screens.DiagnosticsScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.LiveScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.ScanScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.StartScreen
+
+object Routes {
+    const val START = "start"
+    const val SCAN = "scan"
+    const val LIVE = "live"
+    const val DIAGNOSTICS = "diagnostics"
+}
+
+@Composable
+fun AppRoot(alarmOpens: Int) {
+    val context = LocalContext.current
+    val container = context.container
+    val nav = rememberNavController()
+    val state by container.controller.state.collectAsStateWithLifecycle()
+    val startRoute = remember { if (container.controller.state.value.active) Routes.LIVE else Routes.START }
+
+    LaunchedEffect(Unit) { container.autoReconnect() }
+    // Alarm notification opened the app: go straight to the live screen.
+    LaunchedEffect(alarmOpens) {
+        if (alarmOpens > 0 && state.active) nav.navigate(Routes.LIVE) { launchSingleTop = true }
+    }
+    // A connection that was started (or reconnected) anywhere shows the live screen; a disconnect leaves it.
+    LaunchedEffect(state.active) {
+        val current = nav.currentDestination?.route
+        if (state.active && (current == Routes.START || current == Routes.SCAN)) nav.navigate(Routes.LIVE) { popUpTo(Routes.START) { inclusive = true } }
+        if (!state.active && current == Routes.LIVE) nav.navigate(Routes.START) { popUpTo(Routes.LIVE) { inclusive = true } }
+    }
+
+    NavHost(nav, startDestination = startRoute) {
+        composable(Routes.START) {
+            StartScreen(
+                onConnect = { nav.navigate(Routes.SCAN) },
+                onSimulate = { container.startSimulated() },
+                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+            )
+        }
+        composable(Routes.SCAN) {
+            ScanScreen(
+                onBack = { nav.popBackStack() },
+                onPicked = { address -> container.connect(address) },
+            )
+        }
+        composable(Routes.LIVE) {
+            LiveScreen(
+                state = state,
+                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+            )
+        }
+        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
+    }
+}
