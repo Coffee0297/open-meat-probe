@@ -2,6 +2,8 @@
 
 ## 1. Citation
 
+Independently re-checked against the PDF on 2026-12-20: 180 cells compared, 0 corrected. (Table 2: all 30 rows x 6.5-log and 7-log = 60; Tables 3 and 4: 1% and 12% fat columns, 30 rows each = 120; all °C and seconds values and the derived poultry-max table recomputed by script.)
+
 - **Title:** FSIS Cooking Guideline for Meat and Poultry Products (Revised Appendix A)
 - **Issuer:** USDA Food Safety and Inspection Service (FSIS), a US government work (public domain)
 - **Document ID:** FSIS-GD-2021-14 (page "guidelines/2021-0014"); cover date **December 2021** (guideline "dated December 14, 2021 is final"). It "replaces all previous versions" (1999 Appendix A, 2017 Appendix A); FSIS says it will update it as new information becomes available.

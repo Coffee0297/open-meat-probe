@@ -61,7 +61,9 @@ class CookFlowTest {
     @Test fun pull_alarm_then_the_meat_is_out_then_resting_then_undo() {
         startSimulation(speed = 120)
         // the simulated core rises from 8° to the pull temperature in about 40 s at this speed (the engine reports a lost connection if a frame is more than 90 simulated seconds apart, so the speed stays under 180)
-        rule.waitUntil(timeoutMillis = 180_000) { rule.onAllNodesWithTag("alarm_banner").fetchSemanticsNodes().isNotEmpty() }
+        // the "5 minutes before" notice comes first; wait for the pull alarm itself
+        rule.waitUntil(timeoutMillis = 180_000) { container.controller.state.value.alarm?.kind == AlertKind.PULL }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("alarm_meat_out").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(AlertKind.PULL, container.controller.state.value.alarm?.kind)
         rule.onNodeWithTag("alarm_meat_out").performClick()
         waitForText("hero_lead", str(R.string.lead_resting))
