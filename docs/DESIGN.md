@@ -131,7 +131,8 @@ No INTERNET permission, no analytics, no accounts.
   changing the button text. The rail is drawn with a Compose Canvas (ticks every 10 degrees of the displayed unit's
   value of the °C scale, goal mark, "out" mark only when carry-over matters and the pull is 2 or more degrees under
   the goal). The chart, history, notes and custom alerts are later milestones.
-- `AppContainer.simulatedSpeed` is a test hook: the instrumented test runs the simulated clock at 400x so the pull
-  alarm appears after about 15 s instead of two minutes.
+- `AppContainer.simulatedSpeed` is a test hook: the instrumented test runs the simulated clock at 120x so the pull
+  alarm appears after about 40 s instead of two minutes (above about 180x frames are more than 90 simulated seconds
+  apart and the engine reports a lost connection).
 - CI has a second job, `UI tests (emulator)`, that runs `:app:connectedDebugAndroidTest` on an API 34 x86_64
   emulator (reactivecircus/android-emulator-runner, KVM enabled first).

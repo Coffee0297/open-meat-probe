@@ -44,13 +44,13 @@ fun DeviceCard(state: ControllerState, unit: TempUnit, controller: CookControlle
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
                     onClick = { controller.nudgeSetpoint(-1) },
-                    modifier = Modifier.size(56.dp).semantics { contentDescription = dec },
-                ) { Text("−", modifier = Modifier.testTag("setpoint_down"), fontSize = 22.sp) }
+                    modifier = Modifier.size(56.dp).testTag("setpoint_down").semantics { contentDescription = dec },
+                ) { Text("−", fontSize = 22.sp) }
                 Text(Format.degUnit(shown, unit), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("setpoint"))
                 OutlinedButton(
                     onClick = { controller.nudgeSetpoint(1) },
-                    modifier = Modifier.size(56.dp).semantics { contentDescription = inc },
-                ) { Text("+", modifier = Modifier.testTag("setpoint_up"), fontSize = 22.sp) }
+                    modifier = Modifier.size(56.dp).testTag("setpoint_up").semantics { contentDescription = inc },
+                ) { Text("+", fontSize = 22.sp) }
             }
             OutlinedButton(
                 onClick = controller::usePullAsSetpoint,

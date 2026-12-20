@@ -61,7 +61,7 @@
     <string name="eta_rises_to">It will rise to about %1$s while resting.</string>
     <string name="eta_soon">Any moment now</string>
     <string name="eta_in">in about %1$s, at %2$s</string>
-    <string name="eta_collecting">Collecting readings …</string>
+    <string name="eta_collecting">Collecting readings â€¦</string>
     <string name="eta_too_early">Too early to predict the time</string>
     <string name="eta_not_rising">The temperature is not rising yet</string>
     <string name="eta_oven_cold">The oven is not hot enough for the goal</string>
@@ -114,7 +114,7 @@
     <string name="use_pull_temperature">Set to the pull temperature, %1$s</string>
     <string name="use_pull_temperature_none">Set to the pull temperature</string>
     <string name="setpoint_note_default">The thermometer beeps by itself at this temperature.</string>
-    <string name="setpoint_note_sending">Sending %1$s …</string>
+    <string name="setpoint_note_sending">Sending %1$s â€¦</string>
     <string name="setpoint_note_silent">The thermometer has not confirmed %1$s. It still shows %2$s.</string>
     <string name="setpoint_note_confirmed">The thermometer has confirmed %1$s.</string>
     <string name="auto_send">Keep the thermometer\'s alarm on the pull temperature automatically</string>
@@ -124,8 +124,8 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_unit">Temperature unit</string>
-    <string name="unit_celsius">°C</string>
-    <string name="unit_fahrenheit">°F</string>
+    <string name="unit_celsius">Â°C</string>
+    <string name="unit_fahrenheit">Â°F</string>
     <string name="settings_alerts">Alerts</string>
     <string name="settings_alerts_hint">Each alert shows a banner, plays a sound and vibrates when it is on.</string>
     <string name="alert_switch_five_minutes">5 minutes before the meat should come out</string>

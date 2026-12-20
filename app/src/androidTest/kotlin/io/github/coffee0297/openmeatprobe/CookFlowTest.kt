@@ -59,9 +59,9 @@ class CookFlowTest {
     }
 
     @Test fun pull_alarm_then_the_meat_is_out_then_resting_then_undo() {
-        startSimulation(speed = 400)
-        // the simulated core rises from 8째 to the pull temperature in about 15 s at this speed
-        rule.waitUntil(timeoutMillis = 120_000) { rule.onAllNodesWithTag("alarm_banner").fetchSemanticsNodes().isNotEmpty() }
+        startSimulation(speed = 120)
+        // the simulated core rises from 8째 to the pull temperature in about 40 s at this speed (the engine reports a lost connection if a frame is more than 90 simulated seconds apart, so the speed stays under 180)
+        rule.waitUntil(timeoutMillis = 180_000) { rule.onAllNodesWithTag("alarm_banner").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(AlertKind.PULL, container.controller.state.value.alarm?.kind)
         rule.onNodeWithTag("alarm_meat_out").performClick()
         waitForText("hero_lead", str(R.string.lead_resting))
@@ -77,8 +77,8 @@ class CookFlowTest {
     @Test fun changing_the_alarm_temperature_is_confirmed_by_the_thermometer() {
         startSimulation()
         rule.onNodeWithTag("setpoint_up").performScrollTo().performClick()
-        // the simulated thermometer starts with its alarm at 75캜; one press of + makes it 76
-        waitForText("setpoint_note", str(R.string.setpoint_note_confirmed, "76캜"))
+        // the simulated thermometer starts with its alarm at 75째C; one press of + makes it 76
+        waitForText("setpoint_note", str(R.string.setpoint_note_confirmed, "76째C"))
         assertEquals(76, container.controller.state.value.cook.probe?.targetC)
         rule.onNodeWithTag("setpoint").assertIsDisplayed()
     }
@@ -88,7 +88,7 @@ class CookFlowTest {
         rule.onNodeWithTag("plan_weight").performScrollTo().performTextClearance()
         rule.onNodeWithTag("plan_weight").performTextInput("1,5")
         rule.waitUntil(5_000) { container.controller.state.value.plan.weightKg == 1.5 }
-        waitForText("plan_hint", "�")
+        waitForText("plan_hint", "째")
         assertEquals(1.5, container.controller.state.value.plan.weightKg!!, 0.0)
         rule.onNodeWithTag("shape_flad").performScrollTo().performClick()
         rule.onNodeWithTag("plan_thickness").performScrollTo().assertIsDisplayed()
