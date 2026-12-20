@@ -1,6 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Open Meat Probe</string>
-    <string name="placeholder_title">Open Meat Probe</string>
-    <string name="placeholder_body">Unofficial app for JOYBIBIQ wireless meat thermometers. Work in progress.</string>
+
+    <!-- Start screen -->
+    <string name="start_title">Open Meat Probe</string>
+    <string name="start_body">Unofficial app for JOYBIBIQ wireless meat thermometers. It never connects to the internet.</string>
+    <string name="connect_thermometer">Connect thermometer</string>
+    <string name="try_simulated">Try with a simulated thermometer</string>
+    <string name="permission_needed">Bluetooth permission is needed to find and talk to the thermometer. You can allow it in the system settings for this app.</string>
+    <string name="open_diagnostics">Diagnostics</string>
+    <string name="back">Back</string>
+
+    <!-- Scan screen -->
+    <string name="scan_title">Find thermometer</string>
+    <string name="scan_searching">Searching for thermometers nearby. Switch the thermometer on and keep it close.</string>
+    <string name="scan_none_yet">No thermometer found yet.</string>
+    <string name="scan_bluetooth_off">Bluetooth is switched off.</string>
+    <string name="turn_on_bluetooth">Turn on Bluetooth</string>
+    <string name="signal_strength">Signal %1$d dBm</string>
+    <string name="connect_to_device">Connect to %1$s</string>
+
+    <!-- Live screen -->
+    <string name="live_title">Cooking</string>
+    <string name="core_temperature">Core temperature</string>
+    <string name="core_temp_value">%1$d°C</string>
+    <string name="core_temp_none">No reading yet</string>
+    <string name="status_not_connected">Not connected</string>
+    <string name="status_connecting">Connecting …</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_reconnecting">Connection lost, trying again …</string>
+    <string name="status_simulated">Simulated thermometer</string>
+    <string name="status_syncing">Asking the thermometer for its state …</string>
+    <string name="signal_lost_banner">The probe has lost its connection to the base.</string>
+    <string name="setpoint_label">Thermometer alarm</string>
+    <string name="setpoint_value">%1$d°C</string>
+    <string name="setpoint_none">Not known yet</string>
+    <string name="setpoint_decrease">Lower the alarm temperature by one degree</string>
+    <string name="setpoint_increase">Raise the alarm temperature by one degree</string>
+    <string name="setpoint_sent">Sent, waiting for the thermometer to confirm …</string>
+    <string name="setpoint_confirmed">Confirmed by the thermometer.</string>
+    <string name="setpoint_silent">The thermometer did not confirm the new alarm temperature.</string>
+    <string name="base_battery">Base battery: %1$s</string>
+    <string name="probe_battery">Probe battery: %1$s</string>
+    <string name="battery_empty">almost empty</string>
+    <string name="battery_low">low</string>
+    <string name="battery_half">half</string>
+    <string name="battery_full">full</string>
+    <string name="time_left">About %1$s left</string>
+    <string name="time_left_unknown">Time left: collecting data …</string>
+    <string name="time_left_reached">The target is reached</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="pull_at">Take it out at %1$d°C</string>
+    <string name="pull_at_rise">Take it out at %1$d°C, it will rise about %2$d° while resting</string>
+    <string name="phase_cooking">Cooking</string>
+    <string name="phase_resting">Resting</string>
+    <string name="phase_done">Done</string>
+    <string name="rest_result">The rest peaked at %1$d°C, %2$.1f° above the removal temperature.</string>
+    <string name="meat_is_out">The meat is out</string>
+    <string name="undo_pull">Undo, put it back</string>
+    <string name="stop_alarm">Stop alarm</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="new_cook">Start a new cook</string>
+
+    <!-- Alerts -->
+    <string name="alert_pull_rise">Take the meat out now. The core is %1$d°C.</string>
+    <string name="alert_pull_goal">The target temperature is reached: %1$d°C.</string>
+    <string name="alert_five_minutes">About 5 minutes until the meat should come out.</string>
+    <string name="alert_signal_lost">The probe has lost its connection to the base.</string>
+    <string name="alert_connection_lost">Lost contact with the thermometer. Trying again.</string>
+    <string name="alert_low_battery">Low battery in the probe or the base.</string>
+    <string name="alert_device_alarm">The thermometer is sounding its alarm.</string>
+    <string name="alert_rest_peak">The rest has peaked at %1$d°C.</string>
+    <string name="alert_custom">Custom alert.</string>
+
+    <!-- Notifications -->
+    <string name="channel_status">Cook in progress</string>
+    <string name="channel_alarm">Alarms</string>
+    <string name="notification_waiting_title">Waiting for the thermometer</string>
+    <string name="notification_title">Core %1$d°C</string>
+    <string name="notification_text_waiting">No time estimate yet</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_empty">No frames yet. Connect a thermometer or start the simulation.</string>
+    <string name="diagnostics_intro">The last frames sent and received, newest first.</string>
+    <string name="share_diagnostics">Share diagnostics</string>
+    <string name="share_diagnostics_chooser">Share diagnostics</string>
+    <string name="direction_in">Received</string>
+    <string name="direction_out">Sent</string>
+    <string name="direction_note">Note</string>
 </resources>
