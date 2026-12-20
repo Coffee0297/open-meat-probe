@@ -1,0 +1,280 @@
+package io.github.coffee0297.openmeatprobe.core
+
+enum class Phase { COOKING, RESTING, DONE }
+
+enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING, SIMULATED }
+
+enum class AlertKind(val loops: Boolean) {
+    PULL(true), FIVE_MINUTES(false), SIGNAL_LOST(true), CONNECTION_LOST(true),
+    LOW_BATTERY(false), DEVICE_ALARM(true), REST_PEAK(false), CUSTOM(false),
+}
+
+/**
+ * An alert raised ([cleared] false) or cleared by an engine call. [tempC] is the core temperature
+ * for PULL, [riseC] the expected carry-over rise for PULL, or the measured rise for REST_PEAK.
+ */
+data class AlertEvent(
+    val kind: AlertKind,
+    val cleared: Boolean = false,
+    val tempC: Int? = null,
+    val riseC: Double? = null,
+)
+
+/** Which alert kinds may raise events. Kinds not in [enabled] are tracked but stay silent. */
+data class AlertSettings(val enabled: Set<AlertKind> = AlertKind.entries.toSet()) {
+    fun isEnabled(k: AlertKind) = k in enabled
+    companion object { val ALL = AlertSettings() }
+}
+
+/** What is being cooked, and the per-cook switches. [calib] is the user's correction for [shape]. */
+data class CookPlan(
+    val ovenC: Double? = null,
+    val goalC: Double? = null,
+    val shape: Shape = Shape.ROUND,
+    val weightKg: Double? = null,
+    val thicknessCm: Double? = null,
+    val rest: RestMethod? = null,
+    val calib: Double? = null,
+    val autoSend: Boolean = false,
+)
+
+data class PlanResult(val k: Double?, val pullC: Double?, val riseC: Double)
+data class PullInfo(val t: Double, val c: Double, val rise: Double)
+data class CookResult(val peakC: Double, val riseC: Double, val predicted: Double)
+data class CalibrationChange(val shape: Shape, val previous: Double, val updated: Double)
+
+data class CookState(
+    val phase: Phase = Phase.COOKING,
+    val startMs: Long? = null,
+    val samples: List<Sample> = emptyList(),
+    val plan: PlanResult = PlanResult(null, null, 0.0),
+    val prediction: EtaPrediction = EtaPrediction(EtaState.NEED_DATA),
+    val predictionAtMs: Long? = null,
+    val pull: PullInfo? = null,
+    val rest: RestPeak? = null,
+    val result: CookResult? = null,
+    val calibration: CalibrationChange? = null,
+    val probe: InFrame.Probe? = null,
+    val base: InFrame.Base? = null,
+    val pendingSetpoint: PendingSetpoint? = null,
+)
+
+/**
+ * The cook state machine, ported from the web app's onProbe / recompute / checkAlerts / markPulled /
+ * undoPull / finishRest / tick. Pure: time is passed in as [nowMs] and is only compared with itself.
+ * Not thread safe; the caller serialises calls.
+ */
+class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
+    var currentPlan: CookPlan = plan
+        private set
+    var alertSettings: AlertSettings = alerts
+    var state: CookState = CookState()
+        private set
+
+    private val setpoint = SetpointTracker()
+    private val samples = ArrayList<Sample>()
+    private var phase = Phase.COOKING
+    private var startMs: Long? = null
+    private var planResult = computePlan()
+    private var prediction = EtaPrediction(EtaState.NEED_DATA)
+    private var predictionAt: Long? = null
+    private var pull: PullInfo? = null
+    private var rest: RestPeak? = null
+    private var result: CookResult? = null
+    private var calibration: CalibrationChange? = null
+    private var probe: InFrame.Probe? = null
+    private var base: InFrame.Base? = null
+
+    private var firedPull = false
+    private var firedFive = false
+    private var firedLost = false
+    private var firedLowProbe = false
+    private var firedLowBase = false
+    private var firedDevice = false
+    private var firedConnection = false
+
+    init { publish() }
+
+    // ---- inputs ----
+
+    fun setPlan(plan: CookPlan, nowMs: Long): List<AlertEvent> {
+        currentPlan = plan
+        val out = ArrayList<AlertEvent>()
+        recompute(nowMs, out)
+        checkAlerts(nowMs, out)
+        publish()
+        return out
+    }
+
+    fun onProbe(f: InFrame.Probe, nowMs: Long): List<AlertEvent> {
+        val out = ArrayList<AlertEvent>()
+        if (f.probe != 1) return out
+        probe = f
+        setpoint.onProbeTarget(f.targetC)
+        if (f.noSignal) {
+            if (!firedLost) { firedLost = true; raise(out, AlertKind.SIGNAL_LOST) }
+            publish(); return out
+        }
+        if (firedLost) { firedLost = false; out += AlertEvent(AlertKind.SIGNAL_LOST, cleared = true) }
+        if ((f.lowBatt || Frames.battLevel(BattKind.PROBE, f.battRaw) == 0) && !firedLowProbe) {
+            firedLowProbe = true; raise(out, AlertKind.LOW_BATTERY)
+        }
+        val start = startMs ?: nowMs.also { startMs = it }
+        val t = Units.jsRound((nowMs - start) / 1000.0).toDouble()
+        val last = samples.lastOrNull()
+        if (last == null || t - last.t >= SAMPLE_EVERY_S || f.tempC.toDouble() != last.c) {
+            if (last != null && last.t == t) samples[samples.size - 1] = Sample(t, f.tempC.toDouble())
+            else samples.add(Sample(t, f.tempC.toDouble()))
+        }
+        recompute(nowMs, out); checkAlerts(nowMs, out)
+        publish()
+        return out
+    }
+
+    /** [otherLoopingAlarm]: another looping alarm is sounding, so a device alarm waits for it to stop. */
+    fun onBase(f: InFrame.Base, nowMs: Long, otherLoopingAlarm: Boolean = false): List<AlertEvent> {
+        val out = ArrayList<AlertEvent>()
+        base = f
+        if (Frames.battLevel(BattKind.BASE, f.battRaw) == 0 && !firedLowBase) { firedLowBase = true; raise(out, AlertKind.LOW_BATTERY) }
+        if (!f.alarm) firedDevice = false
+        else if (!firedDevice && !otherLoopingAlarm) { firedDevice = true; raise(out, AlertKind.DEVICE_ALARM) }
+        publish()
+        return out
+    }
+
+    /**
+     * Once a second. [lastHeardMs] is when the last frame arrived (null: never), on the same clock
+     * as [nowMs].
+     */
+    fun tick(nowMs: Long, lastHeardMs: Long?, link: LinkState): List<AlertEvent> {
+        val out = ArrayList<AlertEvent>()
+        val connected = link == LinkState.CONNECTED || link == LinkState.SIMULATED
+        val silent = connected && lastHeardMs != null && nowMs - lastHeardMs > SILENCE_MS
+        val lost = silent || link == LinkState.RECONNECTING
+        if (lost && !firedConnection) { firedConnection = true; raise(out, AlertKind.CONNECTION_LOST) }
+        else if (!lost && firedConnection) { firedConnection = false; out += AlertEvent(AlertKind.CONNECTION_LOST, cleared = true) }
+        setpoint.update(nowMs)
+        if (samples.isNotEmpty()) checkAlerts(nowMs, out)
+        publish()
+        return out
+    }
+
+    fun markPulled(nowMs: Long): List<AlertEvent> {
+        if (phase != Phase.COOKING || samples.isEmpty()) return emptyList()
+        val last = samples.last()
+        val k = planResult.k; val oven = currentPlan.ovenC
+        val rise = if (k != null && oven != null && oven > last.c) k * (oven - last.c) else 0.0
+        phase = Phase.RESTING; pull = PullInfo(last.t, last.c, rise); rest = null
+        publish()
+        return emptyList()
+    }
+
+    fun undoPull(nowMs: Long): List<AlertEvent> {
+        if (phase == Phase.COOKING) return emptyList()
+        val out = ArrayList<AlertEvent>()
+        calibration?.let { currentPlan = currentPlan.copy(calib = it.previous) }
+        calibration = null
+        phase = Phase.COOKING; pull = null; result = null; rest = null; firedPull = true
+        recompute(nowMs, out)
+        publish()
+        return out
+    }
+
+    /** Sends nothing itself: records the write so the echo can confirm it. */
+    fun sendSetpoint(value: Int, nowMs: Long): PendingSetpoint = setpoint.send(value, nowMs).also { publish() }
+
+    /** The setpoint to send now when auto-send is on and the probe's alarm differs from the pull temp. */
+    fun autoSendValue(nowMs: Long): Int? {
+        val pr = probe ?: return null
+        val pullC = planResult.pullC ?: return null
+        if (!currentPlan.autoSend || phase != Phase.COOKING) return null
+        val want = Units.jsRound(pullC).toInt()
+        val p = setpoint.pending
+        return if (want != pr.targetC && (p == null || nowMs - p.atMs > AUTO_RESEND_MS)) want else null
+    }
+
+    fun remainingSec(nowMs: Long): Double? {
+        val at = predictionAt ?: return null
+        return if (prediction.state == EtaState.OK) prediction.etaSec - (nowMs - at) / 1000.0 else null
+    }
+
+    // ---- internals ----
+
+    private fun computePlan(): PlanResult {
+        val p = currentPlan
+        val k = CarryOver.carryOverK(CarryInput(p.shape, p.weightKg, p.thicknessCm, p.rest, p.calib))
+        val goal = p.goalC ?: return PlanResult(k, null, 0.0)
+        val r = CarryOver.pullTemp(goal, p.ovenC, k)
+        return PlanResult(k, r.pullC, r.riseC)
+    }
+
+    private fun recompute(nowMs: Long, out: MutableList<AlertEvent>) {
+        planResult = computePlan()
+        if (startMs == null) return
+        when (phase) {
+            Phase.COOKING -> {
+                val pullC = planResult.pullC
+                prediction = if (pullC == null) EtaPrediction(EtaState.NO_GOAL)
+                else Eta.predictEta(samples.toList(), pullC, currentPlan.ovenC, currentPlan.shape)
+                predictionAt = nowMs
+            }
+            Phase.RESTING -> {
+                val pl = pull ?: return
+                val since = samples.filter { it.t >= pl.t }
+                val rp = CarryOver.restPeak(since, pl.c)
+                rest = rp
+                val last = since.lastOrNull()
+                if (rp.peaked && last != null && last.t - pl.t >= MIN_REST_S) finishRest(rp, out)
+            }
+            Phase.DONE -> {}
+        }
+    }
+
+    private fun finishRest(rp: RestPeak, out: MutableList<AlertEvent>) {
+        val pl = pull!!
+        phase = Phase.DONE
+        result = CookResult(rp.peakC, rp.riseC, pl.rise)
+        if (pl.rise > 0) {
+            val previous = currentPlan.calib ?: 1.0
+            val updated = CarryOver.updateCalib(previous, pl.rise, rp.riseC)
+            calibration = CalibrationChange(currentPlan.shape, previous, updated)
+            currentPlan = currentPlan.copy(calib = updated)
+        }
+        raise(out, AlertKind.REST_PEAK, tempC = Units.jsRound(rp.peakC).toInt(), riseC = rp.riseC)
+    }
+
+    private fun checkAlerts(nowMs: Long, out: MutableList<AlertEvent>) {
+        val pr = probe ?: return
+        val pullC = planResult.pullC ?: return
+        if (startMs == null || phase != Phase.COOKING) return
+        val pullInt = Units.jsRound(pullC).toInt()
+        if (pr.tempC >= pullInt) {
+            if (!firedPull) { firedPull = true; raise(out, AlertKind.PULL, pr.tempC, planResult.riseC) }
+        } else {
+            if (pr.tempC < pullInt - 1) firedPull = false
+            val rem = remainingSec(nowMs)
+            if (rem != null && rem <= FIVE_MIN_S && !firedFive) { firedFive = true; raise(out, AlertKind.FIVE_MINUTES) }
+            if (rem != null && rem > REARM_FIVE_S) firedFive = false
+        }
+    }
+
+    private fun raise(out: MutableList<AlertEvent>, kind: AlertKind, tempC: Int? = null, riseC: Double? = null) {
+        if (alertSettings.isEnabled(kind)) out += AlertEvent(kind, false, tempC, riseC)
+    }
+
+    private fun publish() {
+        state = CookState(
+            phase, startMs, samples.toList(), planResult, prediction, predictionAt, pull, rest, result,
+            calibration, probe, base, setpoint.pending,
+        )
+    }
+
+    companion object {
+        const val SAMPLE_EVERY_S = 15
+        const val SILENCE_MS = 90_000L
+        const val MIN_REST_S = 300
+        const val FIVE_MIN_S = 300
+        const val REARM_FIVE_S = 480
+        const val AUTO_RESEND_MS = 5000L
+    }
+}
