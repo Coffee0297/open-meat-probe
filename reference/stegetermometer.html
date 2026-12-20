@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef1f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1920" media="(prefers-color-scheme: dark)">
+<title>Stegetermometer</title>
+<style>
+:root {
+  --bg: #eef1f0; --surface: #ffffff; --ink: #14222b; --muted: #5a6a72; --line: #d3dbde;
+  --accent: #1b4fbf; --on-accent: #ffffff; --alarm: #c2203b; --note: #8a5a00; --note-bg: #fff4d6;
+  --rare: #a32d3b; --medium: #de7f7c; --done: #a08571;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1920; --surface: #16242d; --ink: #e9eff1; --muted: #9db0b9; --line: #2a3b45;
+    --accent: #7aa7ff; --on-accent: #0b1620; --alarm: #ff6b7d; --note: #ffd479; --note-bg: #33290f;
+    --rare: #c2434c; --medium: #e79a94; --done: #b39a86;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 16px/1.45 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  padding: env(safe-area-inset-top, 0px) 0 calc(env(safe-area-inset-bottom, 0px) + 32px);
+}
+.app { max-width: 520px; margin: 0 auto; padding: 0 18px; }
+h1 { font-size: 1rem; font-weight: 600; margin: 0; letter-spacing: .01em; }
+h2 { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
+p { margin: 0; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 0 10px; }
+.status { color: var(--muted); font-size: .875rem; text-align: right; }
+.status b { color: var(--ink); font-weight: 600; }
+
+.alarm { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; margin: 0 -18px 8px; padding: 14px 18px;
+  background: var(--alarm); color: #fff; }
+.alarm.note { background: var(--note-bg); color: var(--note); }
+.alarm p { font-size: 1.125rem; font-weight: 600; margin-bottom: 10px; }
+.alarm .row { display: flex; gap: 10px; flex-wrap: wrap; }
+.alarm button { background: #fff; color: #14222b; border-color: transparent; }
+.alarm button.ghost { background: transparent; color: inherit; border-color: currentColor; }
+
+.hero { display: grid; grid-template-columns: 1fr 78px; gap: 12px; align-items: stretch; padding: 6px 0 18px; }
+.temp { font-size: clamp(5rem, 30vw, 8.5rem); font-weight: 250; line-height: .95; letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums; display: flex; align-items: flex-start; }
+.temp .deg { font-size: .42em; font-weight: 300; margin-top: .12em; color: var(--muted); letter-spacing: 0; }
+.lead { font-size: 1.375rem; font-weight: 600; margin-top: 10px; }
+.eta { font-size: 1.125rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sub { color: var(--muted); font-size: .875rem; margin-top: 4px; }
+
+.rail { position: relative; min-height: 230px; }
+.rail .track { position: absolute; left: 30px; top: 8px; bottom: 8px; width: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
+.rail .fill { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; transition: height .6s ease; }
+.rail .fill i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--rare) 0%, var(--rare) 30%, var(--medium) 62%, var(--done) 100%); }
+.rail .tick { position: absolute; left: 0; width: 24px; text-align: right; font-size: .6875rem; color: var(--muted); transform: translateY(50%); font-variant-numeric: tabular-nums; }
+.rail .mark { position: absolute; left: 26px; width: 22px; height: 2px; background: var(--ink); transform: translateY(50%); }
+.rail .mark span { position: absolute; left: 26px; top: -9px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.rail .mark.pull { background: var(--accent); }
+.rail .mark.pull span { color: var(--accent); }
+
+.start { padding: 4px 0 20px; }
+.start p { margin-bottom: 14px; color: var(--muted); }
+.phase { padding: 0 0 20px; }
+.phase p { margin-top: 10px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+
+button, .btn { font: inherit; font-weight: 600; min-height: 48px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--accent);
+  background: var(--accent); color: var(--on-accent); cursor: pointer; }
+button.ghost { background: transparent; color: var(--accent); }
+button.small { min-height: 44px; min-width: 48px; padding: 0 14px; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.wide { width: 100%; }
+
+.block { border-top: 1px solid var(--line); padding: 18px 0; }
+canvas { display: block; width: 100%; height: 230px; }
+.legend { color: var(--muted); font-size: .8125rem; margin-top: 8px; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.fields label { display: flex; flex-direction: column; gap: 5px; font-size: .875rem; color: var(--muted); }
+.fields .full { grid-column: 1 / -1; }
+input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px;
+  min-height: 48px; padding: 0 12px; width: 100%; font-variant-numeric: tabular-nums; }
+.hint { color: var(--muted); font-size: .875rem; margin-top: 12px; }
+.setrow { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.setrow .val { font-size: 2rem; font-weight: 300; min-width: 3.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: .9375rem; }
+.check input { width: 22px; height: 22px; min-height: 0; margin-top: 1px; flex: none; accent-color: var(--accent); }
+details summary { font-weight: 600; cursor: pointer; padding: 4px 0; }
+pre { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: var(--muted); margin: 10px 0 0; max-height: 320px; overflow: auto; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .rail .fill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Stegetermometer</h1>
+    <div class="status" id="status">Ikke forbundet</div>
+  </header>
+
+  <div class="alarm" id="alarm" role="alert" hidden>
+    <p id="alarmText"></p>
+    <div class="row">
+      <button id="alarmPrimary" hidden>Kødet er taget ud</button>
+      <button id="alarmStop" class="ghost">Stop alarm</button>
+    </div>
+  </div>
+
+  <section class="hero" id="hero" hidden>
+    <div>
+      <div class="temp"><span id="temp">–</span><span class="deg">°</span></div>
+      <p class="lead" id="lead"></p>
+      <p class="eta" id="eta"></p>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="rail" id="rail" aria-hidden="true"></div>
+  </section>
+
+  <section class="start" id="start">
+    <p id="startText">Tænd termometeret og hold telefonen i nærheden.</p>
+    <div class="stack">
+      <button id="connect" class="wide">Forbind termometer</button>
+      <button id="demo" class="ghost wide">Prøv med et simuleret termometer</button>
+    </div>
+  </section>
+
+  <section class="phase" id="phase" hidden>
+    <div class="stack">
+      <button id="pulled" class="wide">Kødet er taget ud</button>
+      <button id="undoPull" class="ghost wide" hidden>Fortryd, det steger stadig</button>
+    </div>
+    <p id="phaseText"></p>
+  </section>
+
+  <section class="block" id="chartBlock" hidden>
+    <h2>Forløb</h2>
+    <canvas id="chart" aria-label="Kurve over kernetemperaturen"></canvas>
+    <p class="legend" id="legend"></p>
+  </section>
+
+  <section class="block">
+    <h2>Stegningen</h2>
+    <div class="fields">
+      <label>Ovn eller grill, °C<input id="ovenC" inputmode="decimal" autocomplete="off" placeholder="fx 180"></label>
+      <label>Færdig efter hvile, °C<input id="goalC" inputmode="decimal" autocomplete="off" placeholder="fx 55"></label>
+      <label class="full">Form
+        <select id="shape">
+          <option value="rund">Rund eller kompakt steg</option>
+          <option value="aflang">Aflang steg, mørbrad</option>
+          <option value="flad">Flad, bøf eller bryst</option>
+        </select>
+      </label>
+      <label id="weightField">Vægt, kg<input id="weightKg" inputmode="decimal" autocomplete="off" placeholder="fx 1,2"></label>
+      <label id="thickField" hidden>Tykkelse, cm<input id="thicknessCm" inputmode="decimal" autocomplete="off" placeholder="fx 3"></label>
+      <label>Hvile
+        <select id="rest">
+          <option value="utildaekket">Utildækket</option>
+          <option value="folie">Løst under folie</option>
+          <option value="indpakket">Pakket helt ind</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint" id="planText"></p>
+  </section>
+
+  <section class="block" id="deviceBlock" hidden>
+    <h2>Alarm på termometeret</h2>
+    <div class="setrow">
+      <button id="tMinus" class="ghost small" aria-label="En grad ned">−</button>
+      <div class="val"><span id="devTarget">–</span>°</div>
+      <button id="tPlus" class="ghost small" aria-label="En grad op">+</button>
+    </div>
+    <button id="usePull" class="ghost wide">Sæt til udtagningstemperaturen</button>
+    <p class="hint" id="devNote"></p>
+    <label class="check"><input type="checkbox" id="autoSend"><span>Hold termometerets alarm på udtagningstemperaturen automatisk</span></label>
+  </section>
+
+  <section class="block" id="toolsBlock">
+    <div class="stack">
+      <button id="csv" class="ghost wide" hidden>Hent loggen som CSV</button>
+      <button id="newCook" class="ghost wide" hidden>Start en ny stegning</button>
+      <button id="disconnect" class="ghost wide" hidden>Afbryd forbindelsen</button>
+    </div>
+    <label class="check"><input type="checkbox" id="awake"><span>Hold skærmen tændt, mens termometeret er forbundet</span></label>
+  </section>
+
+  <details class="block">
+    <summary>Rå data fra termometeret</summary>
+    <pre id="raw">Ingen data endnu.</pre>
+  </details>
+</div>
+
+<script>
+/* Steg core: protocol + estimates. No DOM. Runs in the browser and in Node tests. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.Steg = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const OFFSET = 50;            // temperatures are sent as degrees C + 50
+  const VOLT_OFFSET = 122;      // battery bytes are sent minus 122
+
+  function xor(bytes, n) { let x = 0; for (let i = 0; i < n; i++) x ^= bytes[i]; return x & 0xff; }
+  function withChecksum(nine) { const f = new Uint8Array(10); f.set(nine.slice(0, 9)); f[9] = xor(f, 9); return f; }
+  function hex(bytes) { return Array.from(bytes, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' '); }
+  const bit = (v, n) => ((v >> n) & 1) === 1;
+
+  // Thermometer -> phone: CC DD 0A <type> <5 data bytes> <xor>
+  function parseFrame(f) {
+    if (!f || f.length !== 10 || f[0] !== 0xcc || f[1] !== 0xdd || f[2] !== 0x0a) return null;
+    if (xor(f, 9) !== f[9]) return null;
+    const type = f[3];
+    if (type === 0x01 || type === 0x02) {
+      return {
+        type: 'probe', probe: type, tempRaw: f[4], tempC: f[4] - OFFSET, battRaw: f[5], food: f[6],
+        targetC: f[7] - OFFSET, status: f[8], lowBatt: bit(f[8], 0), targetReached: bit(f[8], 1),
+        received: bit(f[8], 2), noSignal: bit(f[8], 3), taste: f[8] >> 4,
+      };
+    }
+    if (type === 0x0f) {
+      return {
+        type: 'base', timerSec: (f[4] << 8) | f[5], battRaw: f[6], status: f[7], unitF: bit(f[7], 0),
+        sound: bit(f[7], 1), pairing: bit(f[7], 2), timerOn: bit(f[7], 3), mode: (f[7] >> 4) % 3,
+        alarm: bit(f[7], 6), probeCount: f[8],
+      };
+    }
+    if (type === 0xff) return { type: 'version', data: Array.from(f.slice(4, 9)) };
+    return { type: 'ukendt', code: type, data: Array.from(f.slice(4, 9)) };
+  }
+
+  // Phone -> thermometer: CC AA 0A <type> <5 data bytes> <xor>. Mirrors the original app byte for byte.
+  function buildProbeFrame(probe, p) {
+    const target = Math.max(0, Math.min(255, Math.round(p.targetC) + OFFSET));
+    return withChecksum(Uint8Array.from([0xcc, 0xaa, 0x0a, probe, p.tempRaw & 0xff,
+      (p.battRaw + VOLT_OFFSET) & 0xff, p.food & 0xff, target, ((p.taste || 0) << 4) & 0xff]));
+  }
+  function buildBaseFrame(s) {
+    const flags = (s.unitF ? 1 : 0) + (s.sound ? 2 : 0) + (s.timerOn ? 8 : 0) + (s.alarm ? 64 : 0);
+    return withChecksum(Uint8Array.from([0xcc, 0xaa, 0x0a, 0x0f, (s.timerSec >> 8) & 0xff, s.timerSec & 0xff, 0, flags, 0]));
+  }
+  function buildSyncFrame() { return withChecksum(Uint8Array.from([0xcc, 0xaa, 0x0a, 0xbb, 1, 0, 0, 0, 0])); }
+
+  function battLevel(kind, raw) {
+    const v = raw + VOLT_OFFSET; const th = kind === 'base' ? [275, 258, 220] : [260, 242, 212];
+    return v >= th[0] ? 3 : v >= th[1] ? 2 : v >= th[2] ? 1 : 0;
+  }
+
+  // ---- Time to goal -------------------------------------------------------
+  // Core temperature of a slab / cylinder / sphere heated from outside (heat conduction, Biot 2.4):
+  // remaining fraction of the gap to oven temperature as a function of dimensionless time.
+  const TPL = {"flad":{"fo":[0.0,0.00603,0.01829,0.03499,0.05544,0.07922,0.10606,0.13572,0.16805,0.2029,0.24016,0.27972,0.32151,0.36543,0.41144,0.45946,0.50944,0.56133,0.61509,0.67066,0.72803,0.78714,0.84796,0.91047,0.97463,1.04041,1.10779,1.17674,1.24725,1.31928,1.39282,1.46784,1.54433,1.62227,1.70163,1.78241,1.86459,1.94815,2.03308,2.11935,2.20697,2.2959,2.38615,2.4777,2.57054,2.66465,2.76002,2.85665,2.95451,3.05361,3.15393,3.25546,3.35819,3.46211,3.56722,3.6735],"th":[1.0,1.0,1.0,0.99996,0.99901,0.9943,0.98286,0.96364,0.93722,0.90499,0.86851,0.82918,0.78817,0.74636,0.70443,0.66287,0.62204,0.58222,0.54361,0.50635,0.47057,0.43633,0.40369,0.37269,0.34335,0.31566,0.28961,0.26517,0.24232,0.221,0.20118,0.18278,0.16575,0.15004,0.13556,0.12226,0.11007,0.09892,0.08874,0.07948,0.07106,0.06342,0.05651,0.05027,0.04464,0.03958,0.03504,0.03097,0.02733,0.02408,0.02118,0.0186,0.01631,0.01428,0.01249,0.0109],"kt":1.2783},"aflang":{"fo":[0.0,0.00284,0.00861,0.01648,0.02611,0.03731,0.04995,0.06392,0.07915,0.09556,0.11311,0.13174,0.15142,0.17211,0.19378,0.21639,0.23993,0.26437,0.28969,0.31587,0.34288,0.37072,0.39937,0.42881,0.45902,0.49001,0.52174,0.55422,0.58742,0.62135,0.65598,0.69131,0.72734,0.76405,0.80143,0.83947,0.87818,0.91753,0.95753,0.99816,1.03943,1.08131,1.12382,1.16694,1.21066,1.25498,1.2999,1.34541,1.3915,1.43817,1.48542,1.53324,1.58162,1.63057,1.68007,1.73013],"th":[1.0,1.0,1.0,1.0,0.99999,0.99966,0.99765,0.99159,0.97932,0.95983,0.93327,0.90056,0.86299,0.8219,0.77853,0.73396,0.68906,0.6445,0.60082,0.5584,0.51752,0.47836,0.44107,0.40572,0.37234,0.34095,0.31152,0.28403,0.25842,0.23464,0.21262,0.19228,0.17354,0.15633,0.14055,0.12613,0.11297,0.101,0.09013,0.08029,0.07139,0.06337,0.05615,0.04967,0.04385,0.03866,0.03402,0.02989,0.02621,0.02295,0.02006,0.01751,0.01526,0.01327,0.01153,0.01],"kt":2.846},"rund":{"fo":[0.0,0.00179,0.00543,0.0104,0.01647,0.02354,0.03151,0.04033,0.04993,0.06029,0.07136,0.08311,0.09553,0.10858,0.12225,0.13652,0.15137,0.16679,0.18276,0.19927,0.21632,0.23388,0.25195,0.27053,0.28959,0.30913,0.32916,0.34964,0.37059,0.39199,0.41384,0.43614,0.45886,0.48202,0.5056,0.52961,0.55402,0.57885,0.60408,0.62972,0.65575,0.68218,0.70899,0.7362,0.76378,0.79174,0.82008,0.84879,0.87787,0.90731,0.93712,0.96729,0.99781,1.02869,1.05992,1.0915],"th":[1.0,1.0,1.0,1.0,1.0,0.99998,0.99971,0.99815,0.99338,0.98334,0.96661,0.94279,0.91234,0.87627,0.83584,0.79233,0.74695,0.7007,0.65446,0.60888,0.56447,0.52163,0.48062,0.44161,0.40472,0.36999,0.33745,0.30707,0.27881,0.25261,0.22839,0.20607,0.18555,0.16674,0.14954,0.13386,0.11959,0.10664,0.09492,0.08432,0.07477,0.06619,0.05848,0.05158,0.04541,0.03991,0.03502,0.03067,0.02682,0.02341,0.0204,0.01775,0.01542,0.01337,0.01157,0.01],"kt":4.6163}};
+  function theta(tp, fo) {
+    if (fo <= 0) return 1;
+    const F = tp.fo, H = tp.th, n = F.length;
+    if (fo >= F[n - 1]) return H[n - 1] * Math.exp(-(fo - F[n - 1]) * tp.kt);
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m] <= fo) lo = m; else hi = m; }
+    return H[lo] + ((H[hi] - H[lo]) * (fo - F[lo])) / (F[hi] - F[lo]);
+  }
+  function thetaInv(tp, th) {
+    if (th >= 1) return 0;
+    let lo = 0, hi = tp.fo[tp.fo.length - 1] * 8;
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (theta(tp, m) > th) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  function regress(xs, ys) {
+    const n = xs.length; let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
+    const mx = sx / n, my = sy / n; let sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+    if (sxx === 0) return null;
+    const slope = sxy / sxx; return { slope, icpt: my - slope * mx };
+  }
+  function geom(a, b, n) { const out = []; for (let i = 0; i < n; i++) out.push(a * Math.pow(b / a, i / (n - 1))); return out; }
+  function lin(a, b, n) { const out = []; for (let i = 0; i < n; i++) out.push(a + ((b - a) * i) / (n - 1)); return out; }
+  const TS_GRID = geom(300, 300000, 60);
+  const modelTemp = (fit, t) => fit.ovenC - (fit.ovenC - fit.T0) * theta(TPL[fit.shape], (t - fit.t0) / fit.ts);
+
+  // Fit time scale and start time of the heating model to the log (grid search, least squares).
+  function fitModel(samples, ovenC, shape) {
+    const tp = TPL[shape] ? shape : 'rund'; const first = samples[0];
+    const step = Math.max(1, Math.ceil(samples.length / 120)); const pts = [];
+    for (let i = samples.length - 1; i >= 0; i -= step) if (samples[i].c < ovenC - 0.5) pts.push(samples[i]);
+    if (pts.length < 6) return null;
+    // Start temperature: the first reading, or a colder start further back if logging began mid-cook.
+    const cands = [{ T0: first.c, t0s: lin(first.t - 1800, first.t + 900, 19) }];
+    for (const T0 of [5, 20]) if (T0 < first.c - 2) cands.push({ T0, t0s: lin(first.t - 10800, first.t, 37) });
+    let best = null;
+    for (const cand of cands) for (const t0 of cand.t0s) for (const ts of TS_GRID) {
+      let e = 0; const gap = ovenC - cand.T0;
+      for (let i = 0; i < pts.length; i++) { const d = ovenC - gap * theta(TPL[tp], (pts[i].t - t0) / ts) - pts[i].c; e += d * d; }
+      if (!best || e < best.sse) best = { sse: e, ts, t0, T0: cand.T0, ovenC, shape: tp };
+    }
+    return best;
+  }
+  const MIN_SPAN = 240, MIN_POINTS = 8, MIN_RISE = 3, FLAT_AFTER = 900, LIN_WINDOW = 600;
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+  // samples: [{t: seconds, c: degrees}], oldest first. Returns a state plus seconds to goal with a range.
+  // Early on the heating model carries the estimate; near the goal a straight line through the last
+  // 10 minutes takes over. Range widths come from how the method did on simulated cooks.
+  function predictEta(samples, opts) {
+    const goal = opts.goalC, oven = opts.ovenC;
+    if (!samples || samples.length < MIN_POINTS) return { state: 'mangler-data' };
+    const first = samples[0], last = samples[samples.length - 1];
+    if (last.t - first.t < MIN_SPAN) return { state: 'mangler-data' };
+    if (last.c >= goal) return { state: 'naaet' };
+    const useModel = oven != null && isFinite(oven);
+    if (useModel && oven <= goal + 1) return { state: 'ovn-for-kold' };
+    if (last.c - first.c < MIN_RISE) return { state: last.t - first.t >= FLAT_AFTER ? 'stiger-ikke' : 'for-tidligt' };
+    const progress = clamp01((last.c - first.c) / (goal - first.c));
+
+    let etaLin = null;
+    const recent = samples.filter((s) => s.t >= last.t - LIN_WINDOW);
+    if (recent.length >= 6) {
+      const r = regress(recent.map((s) => s.t - last.t), recent.map((s) => s.c));
+      if (r && r.slope > 0) { const e = (goal - r.icpt) / r.slope; if (e > 0 && isFinite(e)) etaLin = e; }
+    }
+    let etaModel = null, fit = null;
+    if (useModel) {
+      fit = fitModel(samples, oven, opts.shape);
+      if (fit) {
+        const fo = thetaInv(TPL[fit.shape], (oven - goal) / (oven - fit.T0));
+        const e = fit.t0 + fo * fit.ts - last.t; if (e > 0 && isFinite(e)) etaModel = e;
+      }
+    }
+    if (etaLin == null && etaModel == null) return { state: 'stiger-ikke' };
+    let eta, method, band;
+    if (etaModel != null && etaLin != null) {
+      const w = clamp01((progress - 0.55) / 0.3); eta = w * etaLin + (1 - w) * etaModel;
+      method = w === 0 ? 'model' : w === 1 ? 'linje' : 'blandet';
+      band = progress < 0.2 ? 0.45 : progress < 0.55 ? 0.3 : progress < 0.8 ? 0.2 : 0.12;
+    } else if (etaModel != null) { eta = etaModel; method = 'model'; band = progress < 0.2 ? 0.45 : 0.3; }
+    else { eta = etaLin; method = 'linje'; band = progress < 0.6 ? 0.4 : 0.15; }
+    return { state: 'ok', method, etaSec: eta, lowSec: eta * (1 - band), highSec: eta * (1 + band), progress, fit };
+  }
+
+  // n points from now to the predicted moment the goal is reached, for drawing the dashed forecast.
+  function forecast(p, now, goalC, n) {
+    const out = []; const fit = p.fit; let g = null;
+    if (fit) {
+      const fo = thetaInv(TPL[fit.shape], (fit.ovenC - goalC) / (fit.ovenC - fit.T0)); const tEnd = fit.t0 + fo * fit.ts;
+      const tStart = Math.min(Math.max(fit.t0, tEnd - p.etaSec), tEnd - 1);
+      const c0 = modelTemp(fit, tStart), c1 = modelTemp(fit, tEnd);
+      if (c1 - c0 > 0.5) g = (s) => (modelTemp(fit, tStart + s * (tEnd - tStart)) - c0) / (c1 - c0);
+    }
+    for (let i = 0; i < n; i++) { const s = i / (n - 1); out.push({ t: now.t + s * p.etaSec, c: now.c + (goalC - now.c) * (g ? g(s) : s) }); }
+    return out;
+  }
+
+  // ---- Carry-over ---------------------------------------------------------
+  // Rise after removal, as a fraction of (oven - core at removal). The size and shape scaling comes
+  // from a heat-conduction simulation; the overall level (LEVEL) is set to common kitchen experience
+  // and is corrected per shape from the user's own measured rests (calib).
+  const LEVEL = 0.18, DENSITY = 1050;
+  const SHAPES = { rund: [0.112, 0.43], aflang: [0.0894, 0.44], flad: [0.0433, 0.68] };
+  const REST = { utildaekket: 1, folie: 1.15, indpakket: 1.3 };
+  function radiusCm(o) {
+    if (o.shape === 'flad') return o.thicknessCm > 0 ? o.thicknessCm / 2 : null;
+    if (!(o.weightKg > 0)) return null;
+    const vol = o.weightKg / DENSITY;
+    const r = o.shape === 'aflang' ? Math.cbrt(vol / (5 * Math.PI)) : Math.cbrt((3 * vol) / (4 * Math.PI));
+    return r * 100;
+  }
+  function carryOverK(o) {
+    const shape = SHAPES[o.shape] || SHAPES.rund; const r = radiusCm(o);
+    if (r == null) return null;
+    return LEVEL * shape[0] * Math.pow(r, shape[1]) * (REST[o.rest] || 1) * (o.calib || 1);
+  }
+  function pullTemp(goalC, ovenC, k) {
+    if (ovenC == null || !isFinite(ovenC) || !k || ovenC <= goalC) return { pullC: goalC, riseC: 0 };
+    let pull = (goalC - k * ovenC) / (1 - k);
+    pull = Math.max(pull, goalC - 15);
+    return { pullC: pull, riseC: goalC - pull };
+  }
+  function updateCalib(calib, predictedRise, measuredRise) {
+    if (!(predictedRise > 0) || !(measuredRise >= 0)) return calib;
+    return Math.max(0.2, Math.min(3, calib * (0.5 + 0.5 * (measuredRise / predictedRise))));
+  }
+  const PEAK_HOLD = 480;
+  function restPeak(samples, pullC) {
+    if (!samples || !samples.length) return { peaked: false, peakC: pullC, riseC: 0 };
+    let peak = -Infinity, tPeak = 0;
+    for (const s of samples) if (s.c > peak) { peak = s.c; tPeak = s.t; }
+    const last = samples[samples.length - 1];
+    return { peaked: last.t - tPeak >= PEAK_HOLD || last.c <= peak - 1, peakC: peak, riseC: peak - pullC, tPeak };
+  }
+
+  return { OFFSET, xor, withChecksum, hex, parseFrame, buildProbeFrame, buildBaseFrame, buildSyncFrame,
+    battLevel, predictEta, forecast, fitModel, modelTemp, carryOverK, pullTemp, updateCalib, restPeak, radiusCm };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const S = self.Steg;
+  const SVC = '01020304-0506-1000-8000-00805f9b34fb';
+  const CMD = '000084cf-f7e3-55b4-6c4c-9fd140100a16';
+  const DATA = '000084cf-f7e3-55b4-6c4c-9fd140100a17';
+  const DEMO_SPEED = 40;
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  };
+
+  const cfg = Object.assign({ ovenC: 180, goalC: 55, shape: 'rund', weightKg: 1.2, thicknessCm: 3, rest: 'utildaekket',
+    calib: { rund: 1, aflang: 1, flad: 1 }, autoSend: false, awake: true }, store.get('steg.cfg', {}));
+  cfg.calib = Object.assign({ rund: 1, aflang: 1, flad: 1 }, cfg.calib || {});
+
+  let conn = 'fra';            // fra | forbinder | til | igen | demo
+  let transport = null, device = null, demo = null, userClosed = false, retry = 0, retryTimer = null;
+  let probe = null, probe2 = null, base = null, lastHeard = 0;
+  let session = null, plan = { k: null, pullC: cfg.goalC, riseC: 0 }, pred = { state: 'mangler-data' };
+  let alarmState = null, fired = {}, pending = null, draftTarget = null, draftTimer = null;
+  let rawLog = [], writeChain = Promise.resolve(), audio = null, beepTimer = null, wake = null, lastSave = 0;
+  let demoBase = 0, demoReal = 0, syncTries = 0, syncTimer = null;
+
+  const clock = () => (conn === 'demo' ? demoBase + (Date.now() - demoReal) * DEMO_SPEED : Date.now());
+  const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+  const deg = (v) => Math.round(v) + '°';
+  const dk = (v, d) => v.toFixed(d).replace('.', ',');
+  function dur(sec) {
+    const m = Math.max(1, Math.round(sec / 60));
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60), r = m % 60; return h + ' t' + (r ? ' ' + r + ' min' : '');
+  }
+  function clockTime(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'); }
+
+  // ---------- incoming data ----------
+  function onBytes(u8) {
+    if (u8.length % 10 !== 0) { logRaw('ind', u8, 'uventet længde'); return; }
+    for (let i = 0; i + 10 <= u8.length; i += 10) handleFrame(u8.slice(i, i + 10));
+  }
+  function handleFrame(f) {
+    const m = S.parseFrame(f);
+    logRaw('ind', f, m ? describe(m) : 'ugyldig ramme');
+    if (!m) return;
+    lastHeard = Date.now();
+    if (m.type === 'probe') { if (m.probe === 1) { probe = m; onProbe(m); } else probe2 = m; }
+    else if (m.type === 'base') {
+      base = m;
+      if (!base.alarm) fired.dev = false;
+      else if (!fired.dev && !(alarmState && alarmState.loop)) { fired.dev = true; raise('enhed', 'Termometeret giver alarm.', true); }
+    }
+    render();
+  }
+  function describe(m) {
+    if (m.type === 'probe') return 'probe ' + m.probe + ': ' + m.tempC + '°, alarm ' + m.targetC + '°, batteri ' + (m.battRaw + 122) +
+      (m.noSignal ? ', intet signal' : '') + (m.targetReached ? ', mål nået' : '') + (m.lowBatt ? ', lavt batteri' : '');
+    if (m.type === 'base') return 'base: batteri ' + (m.battRaw + 122) + ', timer ' + m.timerSec + ' s' + (m.timerOn ? ' (kører)' : '') +
+      (m.alarm ? ', alarm aktiv' : '') + (m.sound ? ', lyd til' : ', lyd fra') + (m.unitF ? ', °F' : ', °C') + ', prober ' + m.probeCount;
+    if (m.type === 'version') return 'version ' + m.data.join('.');
+    return 'ukendt type ' + m.code;
+  }
+  function onProbe(m) {
+    if (pending && m.targetC === pending.value) pending = { value: pending.value, at: pending.at, state: 'ok' };
+    if (m.noSignal) { if (!fired.lost) { fired.lost = true; raise('signal', 'Proben har mistet forbindelsen til basen.', true); } return; }
+    if (fired.lost) { fired.lost = false; if (alarmState && alarmState.kind === 'signal') clearAlarm(); }
+    if (m.lowBatt && !fired.lowBatt) { fired.lowBatt = true; raise('batteri', 'Proben har lavt batteri.', false); }
+    if (!session) session = { start: clock(), samples: [], phase: 'steger', pull: null, result: null };
+    const t = Math.round((clock() - session.start) / 1000), sm = session.samples, last = sm[sm.length - 1];
+    if (!last || t - last.t >= 15 || m.tempC !== last.c) { if (last && last.t === t) last.c = m.tempC; else sm.push({ t, c: m.tempC }); }
+    recompute(); checkAlerts(); saveSession(false);
+  }
+
+  // ---------- estimates ----------
+  function recompute() {
+    const k = S.carryOverK({ shape: cfg.shape, weightKg: cfg.weightKg, thicknessCm: cfg.thicknessCm, rest: cfg.rest, calib: cfg.calib[cfg.shape] });
+    plan = cfg.goalC == null ? { k, pullC: null, riseC: 0 } : Object.assign({ k }, S.pullTemp(cfg.goalC, cfg.ovenC, k));
+    if (!session) return;
+    if (session.phase === 'steger') {
+      pred = plan.pullC == null ? { state: 'intet-maal' } : S.predictEta(session.samples, { ovenC: cfg.ovenC, goalC: plan.pullC, shape: cfg.shape });
+      pred.at = clock();
+      if (cfg.autoSend && probe && plan.pullC != null && Math.round(plan.pullC) !== probe.targetC &&
+          (!pending || Date.now() - pending.at > 5000)) sendTarget(Math.round(plan.pullC));
+    } else if (session.phase === 'hviler') {
+      const since = session.samples.filter((s) => s.t >= session.pull.t);
+      const rp = S.restPeak(since, session.pull.c); session.rest = rp;
+      const last = since[since.length - 1];
+      if (rp.peaked && last && last.t - session.pull.t >= 300) finishRest(rp);
+    }
+  }
+  function remaining() { return pred.state === 'ok' ? pred.etaSec - (clock() - pred.at) / 1000 : null; }
+  function checkAlerts() {
+    if (!session || session.phase !== 'steger' || !probe || plan.pullC == null) return;
+    const pullInt = Math.round(plan.pullC);
+    if (probe.tempC >= pullInt) {
+      if (!fired.pull) {
+        fired.pull = true;
+        raise('pull', plan.riseC > 0.5 ? 'Tag kødet ud nu. Kernen er ' + probe.tempC + '°.' : 'Måltemperaturen er nået: ' + probe.tempC + '°.', true);
+      }
+    } else {
+      if (probe.tempC < pullInt - 1) fired.pull = false;
+      const rem = remaining();
+      if (rem != null && rem <= 300 && !fired.five) { fired.five = true; raise('snart', 'Cirka 5 minutter til kødet skal ud.', false); }
+      if (rem != null && rem > 480) fired.five = false;
+    }
+  }
+  function markPulled() {
+    if (!session || !session.samples.length) return;
+    const last = session.samples[session.samples.length - 1];
+    const rise = plan.k && cfg.ovenC != null && cfg.ovenC > last.c ? plan.k * (cfg.ovenC - last.c) : 0;
+    session.phase = 'hviler'; session.pull = { t: last.t, c: last.c, rise }; session.rest = null;
+    clearAlarm(); if (demo) demo.pulled(last.t, last.c);
+    saveSession(true); render();
+  }
+  function undoPull() {
+    if (!session || session.phase === 'steger') return;
+    session.phase = 'steger'; session.pull = null; session.result = null; fired.pull = true;
+    if (demo) demo.unpull();
+    recompute(); saveSession(true); render();
+  }
+  function finishRest(rp) {
+    session.phase = 'faerdig'; session.result = { peakC: rp.peakC, riseC: rp.riseC, predicted: session.pull.rise };
+    if (session.pull.rise > 0) { cfg.calib[cfg.shape] = S.updateCalib(cfg.calib[cfg.shape], session.pull.rise, rp.riseC); store.set('steg.cfg', cfg); }
+    raise('top', 'Hvilen har toppet ved ' + rp.peakC + '°.', false); saveSession(true);
+  }
+
+  // ---------- alarm ----------
+  function raise(kind, text, loop) {
+    alarmState = { kind, text, loop };
+    beep(); if (navigator.vibrate) navigator.vibrate(loop ? [400, 100, 400, 100, 400] : [200]);
+    clearInterval(beepTimer); beepTimer = null;
+    if (loop) beepTimer = setInterval(() => { beep(); if (navigator.vibrate) navigator.vibrate([400, 100, 400]); }, 1500);
+    render();
+  }
+  function clearAlarm() { alarmState = null; clearInterval(beepTimer); beepTimer = null; if (navigator.vibrate) navigator.vibrate(0); render(); }
+  function stopAlarm() {
+    const wasDevice = base && base.alarm; clearAlarm();
+    if (wasDevice && transport) write(S.buildBaseFrame({ timerSec: base.timerSec, unitF: base.unitF, sound: base.sound, timerOn: false, alarm: false }));
+  }
+  function unlockAudio() {
+    try { const AC = self.AudioContext || self.webkitAudioContext; if (!audio && AC) audio = new AC(); if (audio && audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; }
+  }
+  function beep() {
+    if (!audio) return;
+    try {
+      [0, 0.28].forEach((d, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + d;
+        o.type = 'square'; o.frequency.value = i ? 1175 : 880; g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        o.connect(g); g.connect(audio.destination); o.start(t0); o.stop(t0 + 0.25);
+      });
+    } catch (e) { /* no sound available */ }
+  }
+
+  // ---------- outgoing ----------
+  function write(bytes) {
+    logRaw('ud', bytes, '');
+    const tr = transport; if (!tr) return;
+    writeChain = writeChain.then(() => tr.write(bytes)).catch((e) => logRaw('fejl', new Uint8Array(0), 'kunne ikke sende: ' + (e && e.message ? e.message : e)));
+  }
+  function sendTarget(v) {
+    if (!probe || !transport) return;
+    v = Math.max(1, Math.min(120, Math.round(v)));
+    write(S.buildProbeFrame(1, { tempRaw: probe.tempRaw, battRaw: probe.battRaw, food: probe.food, targetC: v, taste: probe.taste }));
+    const mine = pending = { value: v, at: Date.now(), state: 'sendt' };
+    setTimeout(() => { if (pending === mine && pending.state === 'sendt') { pending = { value: v, at: mine.at, state: 'tavs' }; render(); } }, 6000);
+    render();
+  }
+  function nudgeTarget(step) {
+    if (!probe) return;
+    draftTarget = Math.max(1, Math.min(120, (draftTarget == null ? probe.targetC : draftTarget) + step));
+    clearTimeout(draftTimer); draftTimer = setTimeout(() => { const v = draftTarget; draftTarget = null; sendTarget(v); }, 700);
+    render();
+  }
+  function startSync() {
+    clearInterval(syncTimer); syncTries = 0;
+    syncTimer = setInterval(() => {
+      if (!transport || (probe && base) || syncTries++ >= 10) { clearInterval(syncTimer); return; }
+      write(S.buildSyncFrame());
+    }, 3000);
+  }
+
+  // ---------- Bluetooth ----------
+  async function connect() {
+    unlockAudio();
+    if (!navigator.bluetooth) { $('startText').textContent = 'Denne browser kan ikke bruge Bluetooth. Åbn siden i Chrome på Android, og hent den over https.'; return; }
+    try {
+      userClosed = false; setConn('forbinder');
+      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'JOYBIBIQ' }], optionalServices: [SVC] });
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+      await openGatt();
+    } catch (e) {
+      setConn('fra');
+      $('startText').textContent = e && e.name === 'NotFoundError' ? 'Intet termometer valgt. Tænd termometeret, og prøv igen.' : 'Kunne ikke forbinde: ' + (e && e.message ? e.message : e);
+    }
+  }
+  async function openGatt() {
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    const cmd = await svc.getCharacteristic(CMD);
+    const data = await svc.getCharacteristic(DATA);
+    data.addEventListener('characteristicvaluechanged', (ev) => {
+      const v = ev.target.value; onBytes(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)));
+    });
+    await data.startNotifications();
+    transport = { write: (b) => (cmd.writeValueWithoutResponse ? cmd.writeValueWithoutResponse(b) : cmd.writeValue(b)) };
+    retry = 0; lastHeard = Date.now(); fired.gone = false; setConn('til'); startSync(); keepAwake();
+  }
+  function onDisconnected() {
+    transport = null;
+    if (userClosed) { setConn('fra'); return; }
+    setConn('igen');
+    if (!fired.gone) { fired.gone = true; raise('forbindelse', 'Forbindelsen til termometeret er væk. Prøver igen.', false); }
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(async () => {
+      try { await openGatt(); if (alarmState && alarmState.kind === 'forbindelse') clearAlarm(); }
+      catch (e) { retry++; onDisconnected(); }
+    }, Math.min(30000, 2000 * Math.pow(2, retry)));
+  }
+  function disconnect() {
+    userClosed = true; clearTimeout(retryTimer); clearInterval(syncTimer); transport = null;
+    if (demo) { demo = null; session = null; probe = base = probe2 = null; pred = { state: 'mangler-data' }; }
+    if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+    clearAlarm(); releaseAwake(); setConn('fra');
+  }
+  function setConn(c) { conn = c; render(); }
+
+  // ---------- simulated thermometer ----------
+  function startDemo() {
+    unlockAudio(); disconnect(); userClosed = false;
+    demoReal = Date.now(); demoBase = Date.now(); conn = 'demo';
+    session = null; probe = base = probe2 = null; fired = {}; pending = null;
+    const d = { target: 75, quiet: false, pullT: null, pullC: null, fit: { ovenC: 180, T0: 8, ts: 29500, t0: 0, shape: 'rund' } };
+    d.tempAt = (t) => {
+      if (d.pullT == null) return S.modelTemp(d.fit, t);
+      const r = t - d.pullT; return d.pullC + 6 * (1 - Math.exp(-r / 420)) - Math.max(0, r - 1500) / 500;
+    };
+    d.pulled = (t, c) => { d.pullT = (clock() - demoBase) / 1000; d.pullC = c; };
+    d.unpull = () => { d.pullT = null; };
+    d.emit = () => {
+      const c = Math.round(d.tempAt((clock() - demoBase) / 1000)), hit = c >= d.target; if (!hit) d.quiet = false;
+      onBytes(S.withChecksum(Uint8Array.from([0xcc, 0xdd, 0x0a, 0x0f, 1, 0x2c, 0xbb, hit && !d.quiet ? 0x40 : 0, 1])));
+      onBytes(S.withChecksum(Uint8Array.from([0xcc, 0xdd, 0x0a, 1, c + 50, 0x8b, 0, d.target + 50, 4 | (hit ? 2 : 0)])));
+    };
+    d.write = (b) => {
+      if (b[0] !== 0xcc || b[1] !== 0xaa) return Promise.resolve();
+      if (b[3] === 1) d.target = b[7] - 50;
+      if (b[3] === 0x0f && !(b[7] & 0x40)) d.quiet = true;
+      setTimeout(() => { if (demo === d) d.emit(); }, 50); return Promise.resolve();
+    };
+    demo = d; transport = { write: d.write };
+    d.timer = setInterval(() => { if (demo !== d) { clearInterval(d.timer); return; } d.emit(); }, 500);
+    keepAwake(); render();
+  }
+
+  // ---------- keep the screen on ----------
+  async function keepAwake() {
+    if (!cfg.awake || wake || !navigator.wakeLock || (conn !== 'til' && conn !== 'demo')) return;
+    try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { wake = null; }
+  }
+  function releaseAwake() { if (wake) { try { wake.release(); } catch (e) { /* already released */ } wake = null; } }
+
+  // ---------- storage, log, export ----------
+  function saveSession(force) {
+    if (conn === 'demo' || !session) return;
+    if (!force && Date.now() - lastSave < 10000) return;
+    lastSave = Date.now(); store.set('steg.session', session);
+  }
+  function logRaw(dir, bytes, note) {
+    const line = S.hex(bytes) + (note ? '  ' + note : ''), top = rawLog[0];
+    if (top && top.dir === dir && top.line === line) { top.n++; top.at = Date.now(); } else rawLog.unshift({ dir, line, n: 1, at: Date.now() });
+    if (rawLog.length > 40) rawLog.length = 40;
+  }
+  function exportCsv() {
+    if (!session) return;
+    const rows = ['sekunder;klokkeslaet;kerne_c;fase'];
+    for (const s of session.samples) {
+      const fase = session.pull && s.t >= session.pull.t ? 'hviler' : 'steger';
+      rows.push(s.t + ';' + new Date(session.start + s.t * 1000).toISOString() + ';' + s.c + ';' + fase);
+    }
+    const url = URL.createObjectURL(new Blob([rows.join('\r\n')], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'stegning-' + new Date(session.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  let newCookArmed = false;
+  function newCook() {
+    if (!newCookArmed) { newCookArmed = true; $('newCook').textContent = 'Tryk igen for at slette loggen og starte forfra'; setTimeout(() => { newCookArmed = false; render(); }, 4000); return; }
+    newCookArmed = false; session = null; pred = { state: 'mangler-data' }; fired = {}; clearAlarm(); store.set('steg.session', null);
+    if (demo) startDemo(); else render();
+  }
+
+  // ---------- drawing ----------
+  function render() {
+    const live = conn === 'til' || conn === 'demo' || conn === 'igen';
+    const hasData = !!(session && session.samples.length);
+    const st = $('status');
+    st.textContent = '';
+    const label = { fra: 'Ikke forbundet', forbinder: 'Forbinder …', til: 'Forbundet', igen: 'Forbinder igen …', demo: 'Simuleret termometer' }[conn];
+    const b = document.createElement('b'); b.textContent = label; st.appendChild(b);
+    const bits = [];
+    if (live && base) bits.push('base ' + ['næsten tom', 'lav', 'halv', 'fuld'][S.battLevel('base', base.battRaw)]);
+    if (live && probe) bits.push('probe ' + ['næsten tom', 'lav', 'halv', 'fuld'][S.battLevel('probe', probe.battRaw)]);
+    if (probe2 && probe2.received) bits.push('probe 2: ' + probe2.tempC + '°');
+    if (bits.length) { st.appendChild(document.createElement('br')); st.appendChild(document.createTextNode('Batteri: ' + bits.join(', '))); }
+
+    const al = $('alarm'); al.hidden = !alarmState;
+    if (alarmState) {
+      al.className = 'alarm' + (alarmState.loop ? '' : ' note'); $('alarmText').textContent = alarmState.text;
+      $('alarmPrimary').hidden = !(alarmState.kind === 'pull' && session && session.phase === 'steger');
+      $('alarmStop').textContent = alarmState.loop ? 'Stop alarm' : 'OK';
+    }
+
+    $('start').hidden = live || conn === 'forbinder' ? true : false;
+    if (conn === 'fra' && hasData) $('startText').textContent = 'Den seneste stegning er gemt. Forbind igen for at fortsætte den.';
+    $('hero').hidden = !hasData; $('chartBlock').hidden = !hasData;
+    $('phase').hidden = !hasData; $('deviceBlock').hidden = !(live && probe);
+    $('csv').hidden = !hasData; $('newCook').hidden = !hasData; $('disconnect').hidden = !(live || conn === 'forbinder');
+    if (!newCookArmed) $('newCook').textContent = 'Start en ny stegning';
+    $('disconnect').textContent = conn === 'demo' ? 'Stop simuleringen' : 'Afbryd forbindelsen';
+
+    renderPlan();
+    if (hasData) { renderHero(); renderPhase(); drawChart(); }
+    if (live && probe) renderDevice();
+    $('raw').textContent = rawLog.length ? rawLog.map((r) => ({ ind: '← ', ud: '→ ', fejl: '!  ' }[r.dir]) + r.line + (r.n > 1 ? '  ×' + r.n : '')).join('\n') : 'Ingen data endnu.';
+  }
+  function renderPlan() {
+    $('weightField').hidden = cfg.shape === 'flad'; $('thickField').hidden = cfg.shape !== 'flad';
+    let t;
+    if (cfg.goalC == null) t = 'Skriv den temperatur, kødet skal ende på.';
+    else if (cfg.ovenC == null) t = 'Uden ovntemperatur bliver tiden kun et groft skøn, og eftervarmen kan ikke beregnes.';
+    else if (cfg.ovenC <= cfg.goalC) t = 'Ovnen er ikke varmere end målet, så kødet når det ikke.';
+    else if (plan.k == null) t = cfg.shape === 'flad' ? 'Skriv tykkelsen for at få eftervarmen regnet med.' : 'Skriv vægten for at få eftervarmen regnet med.';
+    else {
+      t = 'Forventet eftervarme: ' + dk(plan.riseC, 1) + '°. Tag kødet ud ved ' + deg(plan.pullC) + ' for at ende på ' + deg(cfg.goalC) + '.';
+      const c = cfg.calib[cfg.shape]; if (Math.abs(c - 1) > 0.02) t += ' Justeret efter dine tidligere stegninger.';
+    }
+    $('planText').textContent = t;
+  }
+  function renderHero() {
+    const sm = session.samples, last = sm[sm.length - 1];
+    $('temp').textContent = last.c;
+    let lead = '', eta = '', sub = '';
+    if (session.phase === 'steger') {
+      if (plan.pullC == null) lead = 'Intet mål sat';
+      else lead = plan.riseC > 0.5 ? 'Tag ud ved ' + deg(plan.pullC) : 'Mål ' + deg(plan.pullC);
+      const rem = remaining();
+      if (plan.pullC != null && last.c >= Math.round(plan.pullC)) {
+        lead = plan.riseC > 0.5 ? 'Tag kødet ud nu' : 'Målet er nået';
+        if (plan.riseC > 0.5) eta = 'Det stiger til omkring ' + deg(cfg.goalC) + ', mens det hviler.';
+      } else if (pred.state === 'ok' && rem != null) {
+        if (rem < 45) eta = 'Lige om lidt';
+        else {
+          eta = 'om ca. ' + dur(rem) + ', kl. ' + clockTime(clock() + rem * 1000);
+          const f = rem / pred.etaSec; sub = 'Sandsynligvis mellem ' + dur(pred.lowSec * f) + ' og ' + dur(pred.highSec * f) + '.';
+          if (pred.method === 'linje' && cfg.ovenC == null) sub += ' Groft skøn uden ovntemperatur.';
+        }
+      } else {
+        eta = { 'mangler-data': 'Samler målinger …', 'for-tidligt': 'For tidligt at spå om tiden', 'stiger-ikke': 'Temperaturen stiger ikke endnu',
+          'ovn-for-kold': 'Ovnen er ikke varm nok til målet', naaet: 'Temperaturen er nået', 'intet-maal': '' }[pred.state] || '';
+        if (pred.state === 'for-tidligt') sub = 'Estimatet kommer, når kernen er steget et par grader.';
+      }
+    } else if (session.phase === 'hviler') {
+      const rp = session.rest || { riseC: 0 };
+      lead = 'Hviler'; eta = 'Steget ' + Math.max(0, rp.riseC) + '° siden udtagning ved ' + session.pull.c + '°';
+      if (session.pull.rise > 0) sub = 'Forventet top omkring ' + deg(session.pull.c + session.pull.rise) + '.';
+    } else {
+      const r = session.result; lead = 'Toppede ved ' + r.peakC + '°';
+      eta = 'Steg ' + r.riseC + '° under hvilen';
+      if (r.predicted > 0) sub = 'Forventet var ' + dk(r.predicted, 1) + '°. Næste skøn for samme form er justeret.';
+    }
+    $('lead').textContent = lead; $('eta').textContent = eta; $('sub').textContent = sub;
+    drawRail(last.c);
+  }
+  function renderPhase() {
+    const ph = session.phase;
+    $('pulled').hidden = ph !== 'steger'; $('undoPull').hidden = ph === 'steger';
+    $('phaseText').textContent = ph === 'steger' ? '' : ph === 'hviler' ? 'Lad proben sidde i, så måler appen, hvor meget kernen stiger.' : 'Loggen er gemt, til du starter en ny stegning.';
+  }
+  function renderDevice() {
+    const shown = draftTarget != null ? draftTarget : pending && pending.state !== 'ok' ? pending.value : probe.targetC;
+    $('devTarget').textContent = shown;
+    const canPull = plan.pullC != null; $('usePull').disabled = !canPull;
+    $('usePull').textContent = canPull ? 'Sæt til udtagningstemperaturen, ' + deg(plan.pullC) : 'Sæt til udtagningstemperaturen';
+    let n = 'Termometeret bipper selv ved denne temperatur.';
+    if (pending && pending.state === 'sendt') n = 'Sender ' + pending.value + '° …';
+    else if (pending && pending.state === 'tavs') n = 'Termometeret har ikke bekræftet ' + pending.value + '°. Det viser stadig ' + probe.targetC + '°.';
+    else if (pending && pending.state === 'ok') n = 'Termometeret har bekræftet ' + pending.value + '°.';
+    $('devNote').textContent = n;
+  }
+  function scaleFor(lastC) {
+    const sm = session.samples; let lo = Infinity, hi = -Infinity;
+    for (const s of sm) { if (s.c < lo) lo = s.c; if (s.c > hi) hi = s.c; }
+    if (cfg.goalC != null) hi = Math.max(hi, cfg.goalC);
+    lo = Math.floor((Math.min(lo, lastC) - 2) / 10) * 10; hi = Math.ceil((hi + 3) / 10) * 10; if (hi - lo < 30) hi = lo + 30;
+    return { lo, hi };
+  }
+  function drawRail(c) {
+    const rail = $('rail'), sc = scaleFor(c), pct = (v) => Math.max(0, Math.min(100, ((v - sc.lo) / (sc.hi - sc.lo)) * 100));
+    rail.textContent = '';
+    const track = document.createElement('div'); track.className = 'track';
+    const fill = document.createElement('div'); fill.className = 'fill'; fill.style.height = pct(c) + '%';
+    const grad = document.createElement('i'); grad.style.height = (pct(c) > 0 ? 10000 / pct(c) : 100) + '%'; fill.appendChild(grad); track.appendChild(fill); rail.appendChild(track);
+    const inner = (p) => 'calc(8px + (100% - 16px) * ' + (p / 100) + ')';
+    for (let v = sc.lo; v <= sc.hi; v += 10) { const t = document.createElement('div'); t.className = 'tick'; t.style.bottom = inner(pct(v)); t.textContent = v; rail.appendChild(t); }
+    const mark = (v, cls, text) => { const m = document.createElement('div'); m.className = 'mark ' + cls; m.style.bottom = inner(pct(v)); const s = document.createElement('span'); s.textContent = text; m.appendChild(s); rail.appendChild(m); };
+    if (cfg.goalC != null) mark(cfg.goalC, 'goal', 'mål');
+    if (plan.pullC != null && plan.riseC > 0.5 && cfg.goalC - plan.pullC >= 2) mark(plan.pullC, 'pull', 'ud');
+  }
+  function drawChart() {
+    const cv = $('chart'); if (!cv.getContext) return;
+    const w = cv.clientWidth || 320, h = cv.clientHeight || 230, dpr = self.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d'); if (!g) return;
+    const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim() || '#888';
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const sm = session.samples, last = sm[sm.length - 1], sc = scaleFor(last.c), L = 30, R = 8, T = 8, B = 22;
+    const rem = session.phase === 'steger' ? remaining() : null;
+    const tMax = Math.max(600, last.t * 1.05, rem != null && rem > 0 ? last.t + rem * 1.08 : 0);
+    const x = (t) => L + ((w - L - R) * t) / tMax, y = (c) => T + (h - T - B) * (1 - (c - sc.lo) / (sc.hi - sc.lo));
+    g.font = '11px system-ui, sans-serif'; g.lineWidth = 1; g.textBaseline = 'middle';
+    for (let v = sc.lo; v <= sc.hi; v += 10) { g.strokeStyle = col('--line'); g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); g.fillStyle = col('--muted'); g.textAlign = 'right'; g.fillText(v, L - 5, y(v)); }
+    const stepMin = [5, 10, 15, 30, 60, 120, 240].find((s) => tMax / 60 / s <= 5) || 480;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    for (let m = stepMin; m * 60 <= tMax; m += stepMin) g.fillText(m < 60 ? m + ' min' : dk(m / 60, m % 60 ? 1 : 0) + ' t', x(m * 60), h - 6);
+    const hline = (v, color, dash) => { g.save(); g.strokeStyle = color; g.setLineDash(dash); g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); g.restore(); };
+    if (cfg.goalC != null) hline(cfg.goalC, col('--ink'), []);
+    if (plan.pullC != null && plan.riseC > 0.5) hline(plan.pullC, col('--accent'), [5, 4]);
+    if (session.pull) { g.save(); g.strokeStyle = col('--muted'); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x(session.pull.t), T); g.lineTo(x(session.pull.t), h - B); g.stroke(); g.restore(); }
+    if (rem != null && rem > 30 && pred.state === 'ok') {
+      const fc = S.forecast(Object.assign({}, pred, { etaSec: rem }), last, plan.pullC, 18);
+      g.save(); g.strokeStyle = col('--accent'); g.setLineDash([3, 4]); g.lineWidth = 1.5; g.beginPath();
+      fc.forEach((p, i) => (i ? g.lineTo(x(p.t), y(p.c)) : g.moveTo(x(p.t), y(p.c)))); g.stroke(); g.restore();
+    }
+    g.strokeStyle = col('--accent'); g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
+    sm.forEach((s, i) => (i ? g.lineTo(x(s.t), y(s.c)) : g.moveTo(x(s.t), y(s.c)))); g.stroke();
+    g.fillStyle = col('--accent'); g.beginPath(); g.arc(x(last.t), y(last.c), 4, 0, Math.PI * 2); g.fill();
+    let lg = 'Fuld streg er målt kernetemperatur.';
+    if (rem != null && rem > 30 && pred.state === 'ok') lg += ' Prikket er det forventede forløb.';
+    if (plan.pullC != null && plan.riseC > 0.5) lg += ' Stiplet vandret er udtagning, fuld vandret er målet.';
+    if (session.pull) lg += ' Lodret streg er udtagningen.';
+    $('legend').textContent = lg;
+  }
+
+  // ---------- inputs ----------
+  function bindForm() {
+    for (const id of ['ovenC', 'goalC', 'weightKg', 'thicknessCm']) {
+      const el = $(id); el.value = cfg[id] == null ? '' : String(cfg[id]).replace('.', ',');
+      el.addEventListener('input', () => { cfg[id] = num(el.value); changed(); });
+    }
+    for (const id of ['shape', 'rest']) { const el = $(id); el.value = cfg[id]; el.addEventListener('change', () => { cfg[id] = el.value; changed(); }); }
+    $('autoSend').checked = !!cfg.autoSend; $('autoSend').addEventListener('change', () => { cfg.autoSend = $('autoSend').checked; changed(); });
+    $('awake').checked = !!cfg.awake; $('awake').addEventListener('change', () => { cfg.awake = $('awake').checked; store.set('steg.cfg', cfg); if (cfg.awake) keepAwake(); else releaseAwake(); });
+  }
+  function changed() { store.set('steg.cfg', cfg); recompute(); checkAlerts(); render(); }
+
+  function tick() {
+    if (conn === 'til' && lastHeard && Date.now() - lastHeard > 90000 && !fired.silent) { fired.silent = true; raise('stille', 'Intet nyt fra termometeret i over halvandet minut.', true); }
+    if (fired.silent && Date.now() - lastHeard < 90000) { fired.silent = false; if (alarmState && alarmState.kind === 'stille') clearAlarm(); }
+    if (session && session.samples.length) { checkAlerts(); renderHero(); }
+  }
+
+  function init() {
+    const saved = store.get('steg.session', null);
+    if (saved && saved.samples && saved.samples.length && Date.now() - (saved.start + saved.samples[saved.samples.length - 1].t * 1000) < 8 * 3600 * 1000) session = saved;
+    bindForm(); recompute();
+    $('connect').addEventListener('click', connect); $('demo').addEventListener('click', startDemo);
+    $('pulled').addEventListener('click', markPulled); $('alarmPrimary').addEventListener('click', markPulled);
+    $('undoPull').addEventListener('click', undoPull); $('alarmStop').addEventListener('click', stopAlarm);
+    $('tMinus').addEventListener('click', () => nudgeTarget(-1)); $('tPlus').addEventListener('click', () => nudgeTarget(1));
+    $('usePull').addEventListener('click', () => { if (plan.pullC != null) sendTarget(Math.round(plan.pullC)); });
+    $('csv').addEventListener('click', exportCsv); $('newCook').addEventListener('click', newCook); $('disconnect').addEventListener('click', disconnect);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); render(); } });
+    self.addEventListener('resize', () => { if (session && session.samples.length) drawChart(); });
+    if (!navigator.bluetooth) $('startText').textContent = 'Denne browser kan ikke bruge Bluetooth. Åbn siden i Chrome på Android over https, eller prøv simuleringen her.';
+    setInterval(tick, 1000); render();
+  }
+  self.__steg = { state: () => ({ conn, session, plan, pred, probe, base, alarmState, pending, cfg, rawLog }), startDemo, markPulled, stopAlarm, sendTarget, undoPull, exportCsv };
+  init();
+})();
+</script>
+</body>
+</html>
