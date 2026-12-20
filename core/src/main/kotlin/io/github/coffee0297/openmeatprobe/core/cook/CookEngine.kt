@@ -190,7 +190,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         if (!currentPlan.autoSend || phase != Phase.COOKING) return null
         val want = Units.jsRound(pullC).toInt()
         val p = setpoint.pending
-        return if (want != pr.targetC && (p == null || nowMs - p.atMs > AUTO_RESEND_MS)) want else null
+        return if (want != pr.targetC && (p == null || nowMs - p.atMs >= AUTO_RESEND_MS)) want else null
     }
 
     fun remainingSec(nowMs: Long): Double? {
