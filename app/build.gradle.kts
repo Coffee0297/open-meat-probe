@@ -72,4 +72,7 @@ dependencies {
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // room-testing's schema reader needs a serialization runtime as new as the one it was built with; the
+    // androidTest classpath is aligned to the debug runtime classpath, so raising it here fixes both
+    debugImplementation(libs.kotlinx.serialization.json)
 }

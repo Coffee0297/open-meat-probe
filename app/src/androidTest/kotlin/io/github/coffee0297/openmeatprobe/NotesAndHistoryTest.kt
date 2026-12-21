@@ -38,15 +38,20 @@ class NotesAndHistoryTest {
         rule.onNodeWithTag("cook_chart").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("add_note").performScrollTo().performClick()
         rule.onNodeWithTag("note_chip_2").performClick() // "Turned"
-        rule.onNodeWithTag("note_text").performTextInput(" at the grate")
         rule.onNodeWithTag("note_save").performClick()
         rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("note_row").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("note_row").performScrollTo().assertIsDisplayed()
-        rule.onNode(hasTestTag("note_row") and hasText("Turned at the grate", substring = true)).assertIsDisplayed()
+        rule.onNode(hasTestTag("note_row") and hasText("Turned", substring = true)).assertIsDisplayed()
+        // a typed note
+        rule.onNodeWithTag("add_note").performScrollTo().performClick()
+        rule.onNodeWithTag("note_text").performTextInput("Probe moved")
+        rule.onNodeWithTag("note_save").performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("note_row").fetchSemanticsNodes().size == 2 }
+        rule.onNode(hasTestTag("note_row") and hasText("Probe moved", substring = true)).performScrollTo().assertIsDisplayed()
         // the chart's description now mentions the note
-        rule.onNode(hasTestTag("cook_chart")).assertContentDescriptionContains("Notes: 1")
+        rule.onNode(hasTestTag("cook_chart")).assertContentDescriptionContains("Notes: 2")
         // tapping the row opens the note
-        rule.onNodeWithTag("note_row").performClick()
+        rule.onNode(hasTestTag("note_row") and hasText("Turned", substring = true)).performClick()
         rule.onNodeWithTag("note_view_text").assertIsDisplayed()
         rule.onNodeWithTag("note_view_close").performClick()
         // simulated cooks are not stored
