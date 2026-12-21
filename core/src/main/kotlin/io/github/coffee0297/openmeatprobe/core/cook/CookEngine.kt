@@ -18,6 +18,8 @@ data class AlertEvent(
     val cleared: Boolean = false,
     val tempC: Int? = null,
     val riseC: Double? = null,
+    /** The user's label for a CUSTOM alert. */
+    val label: String? = null,
 )
 
 /** Which alert kinds may raise events. Kinds not in [enabled] are tracked but stay silent. */
@@ -36,6 +38,8 @@ data class CookPlan(
     val rest: RestMethod? = null,
     val calib: Double? = null,
     val autoSend: Boolean = false,
+    /** Which food-safety table the pasteurisation card uses; OFF hides the card. */
+    val category: PasteurCategory = PasteurCategory.OFF,
 )
 
 data class PlanResult(val k: Double?, val pullC: Double?, val riseC: Double)
@@ -57,6 +61,7 @@ data class CookState(
     val probe: InFrame.Probe? = null,
     val base: InFrame.Base? = null,
     val pendingSetpoint: PendingSetpoint? = null,
+    val pendingBase: Map<BaseControl, PendingBase> = emptyMap(),
 )
 
 /**
@@ -72,6 +77,9 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         private set
 
     private val setpoint = SetpointTracker()
+    private val baseTracker = BaseControlTracker()
+    private val customEval = CustomAlertEvaluator()
+    private var customAlerts: List<CustomAlert> = emptyList()
     private val samples = ArrayList<Sample>()
     private var phase = Phase.COOKING
     private var startMs: Long? = null
@@ -127,6 +135,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
             else samples.add(Sample(t, f.tempC.toDouble()))
         }
         recompute(nowMs, out); checkAlerts(nowMs, out)
+        checkCustom(nowMs, out)
         publish()
         return out
     }
@@ -135,6 +144,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
     fun onBase(f: InFrame.Base, nowMs: Long, otherLoopingAlarm: Boolean = false): List<AlertEvent> {
         val out = ArrayList<AlertEvent>()
         base = f
+        baseTracker.onBase(f)
         if (Frames.battLevel(BattKind.BASE, f.battRaw) == 0 && !firedLowBase) { firedLowBase = true; raise(out, AlertKind.LOW_BATTERY) }
         if (!f.alarm) firedDevice = false
         else if (!firedDevice && !otherLoopingAlarm) { firedDevice = true; raise(out, AlertKind.DEVICE_ALARM) }
@@ -154,7 +164,9 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         if (lost && !firedConnection) { firedConnection = true; raise(out, AlertKind.CONNECTION_LOST) }
         else if (!lost && firedConnection) { firedConnection = false; out += AlertEvent(AlertKind.CONNECTION_LOST, cleared = true) }
         setpoint.update(nowMs)
+        baseTracker.update(nowMs)
         if (samples.isNotEmpty()) checkAlerts(nowMs, out)
+        checkCustom(nowMs, out)
         publish()
         return out
     }
@@ -193,8 +205,19 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         rest = null; calibration = null
         firedPull = this.phase != Phase.COOKING
         recompute(nowMs, ArrayList())
+        // Custom alerts whose condition already holds count as met: a resume does not raise them again.
+        customEval.seed(customAlerts, samples.lastOrNull()?.c, elapsedSec(nowMs))
         publish()
     }
+
+    /** The custom alerts to watch. An alert whose condition already holds when it is added does not fire. */
+    fun setCustomAlerts(list: List<CustomAlert>, nowMs: Long) {
+        customAlerts = list
+        customEval.seed(list, currentTemp(), elapsedSec(nowMs))
+    }
+
+    /** Records a base-unit write so a later base frame can confirm it. Sends nothing itself. */
+    fun sendBase(control: BaseControl, value: Int, nowMs: Long): PendingBase = baseTracker.send(control, value, nowMs).also { publish() }
 
     /** Sends nothing itself: records the write so the echo can confirm it. */
     fun sendSetpoint(value: Int, nowMs: Long): PendingSetpoint = setpoint.send(value, nowMs).also { publish() }
@@ -274,14 +297,26 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         }
     }
 
-    private fun raise(out: MutableList<AlertEvent>, kind: AlertKind, tempC: Int? = null, riseC: Double? = null) {
-        if (alertSettings.isEnabled(kind)) out += AlertEvent(kind, false, tempC, riseC)
+    private fun raise(out: MutableList<AlertEvent>, kind: AlertKind, tempC: Int? = null, riseC: Double? = null, label: String? = null) {
+        if (alertSettings.isEnabled(kind)) out += AlertEvent(kind, false, tempC, riseC, label)
+    }
+
+    private fun elapsedSec(nowMs: Long): Double? = startMs?.let { (nowMs - it) / 1000.0 }
+
+    /** Probe 1's temperature, unless the probe reports no signal. */
+    private fun currentTemp(): Double? = probe?.takeIf { !it.noSignal }?.tempC?.toDouble()
+
+    private fun checkCustom(nowMs: Long, out: MutableList<AlertEvent>) {
+        if (customAlerts.isEmpty()) return
+        for (a in customEval.evaluate(customAlerts, currentTemp(), elapsedSec(nowMs))) {
+            raise(out, AlertKind.CUSTOM, currentTemp()?.toInt(), null, a.label)
+        }
     }
 
     private fun publish() {
         state = CookState(
             phase, startMs, samples.toList(), planResult, prediction, predictionAt, pull, rest, result,
-            calibration, probe, base, setpoint.pending,
+            calibration, probe, base, setpoint.pending, baseTracker.pending,
         )
     }
 
