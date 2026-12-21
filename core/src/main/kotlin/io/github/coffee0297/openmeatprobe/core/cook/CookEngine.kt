@@ -180,6 +180,22 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         return out
     }
 
+    /**
+     * Puts back a stored cook (app restart, like the web app's init): the samples, the phase and, when resting or
+     * done, the pull and result. A restored cook does not re-raise the pull alert and never re-updates the calibration.
+     */
+    fun restore(startMs: Long, stored: List<Sample>, phase: Phase, pull: PullInfo?, result: CookResult?, nowMs: Long) {
+        this.startMs = startMs
+        samples.clear(); samples.addAll(stored)
+        this.phase = if (phase != Phase.COOKING && pull == null) Phase.COOKING else phase
+        this.pull = if (this.phase == Phase.COOKING) null else pull
+        this.result = if (this.phase == Phase.DONE) result else null
+        rest = null; calibration = null
+        firedPull = this.phase != Phase.COOKING
+        recompute(nowMs, ArrayList())
+        publish()
+    }
+
     /** Sends nothing itself: records the write so the echo can confirm it. */
     fun sendSetpoint(value: Int, nowMs: Long): PendingSetpoint = setpoint.send(value, nowMs).also { publish() }
 
