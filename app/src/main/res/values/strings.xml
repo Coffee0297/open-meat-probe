@@ -219,4 +219,98 @@
     <string name="delete_cook_text">The readings, notes and photos of this cook are deleted. This cannot be undone.</string>
     <string name="delete_cook_confirm">Delete the cook</string>
     <string name="resume_hint">The latest cook is saved. Connect again to carry on with it.</string>
+
+    <!-- Presets -->
+    <string name="preset_title">Preset</string>
+    <string name="preset_hint">Pick meat, cut and doneness to fill the finished temperature, shape and rest method.</string>
+    <string name="preset_below_minimum_chip">%1$s (below USDA minimum)</string>
+    <string name="preset_below_minimum">This goal, %1$s, is below the USDA safe minimum of %2$s for this food. It is your choice, but the meat may not be safe to eat.</string>
+    <string name="preset_applied">Preset applied: goal %1$s.</string>
+    <string name="meat_beef">Beef</string>
+    <string name="meat_lamb">Lamb</string>
+    <string name="meat_pork">Pork</string>
+    <string name="meat_poultry">Poultry</string>
+    <string name="meat_fish">Fish</string>
+    <string name="cut_steak">Steak</string>
+    <string name="cut_chop">Chop</string>
+    <string name="cut_roast">Roast</string>
+    <string name="cut_brisket">Brisket</string>
+    <string name="cut_shoulder">Shoulder</string>
+    <string name="cut_ground">Ground</string>
+    <string name="cut_breast">Breast</string>
+    <string name="cut_thigh">Thigh or drumstick</string>
+    <string name="cut_whole">Whole bird</string>
+    <string name="cut_fillet">Fillet</string>
+    <string name="done_rare">Rare</string>
+    <string name="done_medium_rare">Medium rare</string>
+    <string name="done_medium">Medium</string>
+    <string name="done_medium_well">Medium well</string>
+    <string name="done_well">Well done</string>
+    <string name="done_done">Done</string>
+    <string name="done_tender">Tender</string>
+    <string name="done_sliceable">Sliceable</string>
+    <string name="done_pulled">Pulled</string>
+
+    <!-- Food safety card -->
+    <string name="safety_category">Food safety guidance</string>
+    <string name="category_off">Off</string>
+    <string name="category_other_meat">Beef, pork, lamb</string>
+    <string name="category_poultry">Poultry</string>
+    <string name="pasteur_title">Pasteurisation guidance</string>
+    <string name="pasteur_progress">%1$d %% of the time needed at the temperatures reached</string>
+    <string name="pasteur_held">Held %1$s of %2$s at or above %3$s</string>
+    <string name="pasteur_instant_reached">Reached %1$s, where the table needs no hold time.</string>
+    <string name="pasteur_held_instant">Held %1$s at or above %2$s.</string>
+    <string name="pasteur_below_table">The core is below %1$s, the lowest temperature in the table, so nothing counts yet.</string>
+    <string name="pasteur_done">The table time is reached.</string>
+    <string name="pasteur_not_done">Not yet reached.</string>
+    <string name="pasteur_disclaimer">Guidance based on USDA FSIS industry tables; probe placement and your thermometer\'s accuracy matter; not a guarantee.</string>
+    <string name="pasteur_no_data">No readings yet.</string>
+
+    <!-- Custom alerts -->
+    <string name="custom_title">Custom alerts</string>
+    <string name="custom_none">No custom alerts yet.</string>
+    <string name="custom_add">Add alert</string>
+    <string name="custom_edit_title">Custom alert</string>
+    <string name="custom_trigger_rises">Temperature rises to</string>
+    <string name="custom_trigger_falls">Temperature falls to</string>
+    <string name="custom_trigger_after">After minutes</string>
+    <string name="custom_trigger_every">Every minutes</string>
+    <string name="custom_value_temp">Temperature (°%1$s)</string>
+    <string name="custom_value_minutes">Minutes</string>
+    <string name="custom_label">Label</string>
+    <string name="custom_repeat">Repeat</string>
+    <string name="custom_save">Save</string>
+    <string name="custom_delete">Delete</string>
+    <string name="custom_summary_rises">At or above %1$s</string>
+    <string name="custom_summary_falls">At or below %1$s</string>
+    <string name="custom_summary_after">After %1$s min</string>
+    <string name="custom_summary_every">Every %1$s min</string>
+    <string name="custom_summary_repeat">, repeats</string>
+    <string name="alert_switch_custom">Custom alerts</string>
+    <string name="alert_custom_labelled">%1$s</string>
+
+    <!-- Base controls -->
+    <string name="base_title">Base unit</string>
+    <string name="base_wait">Waiting for the base unit to report.</string>
+    <string name="base_sound">Sound on the base</string>
+    <string name="base_unit">Display on the base</string>
+    <string name="base_timer_value">Timer value (unit unverified, probably seconds)</string>
+    <string name="base_timer_set">Set timer</string>
+    <string name="base_timer_start">Start timer</string>
+    <string name="base_timer_stop">Stop timer</string>
+    <string name="base_note_sending">Sending …</string>
+    <string name="base_note_confirmed">Confirmed by the thermometer.</string>
+    <string name="base_note_silent">Not confirmed by the thermometer.</string>
+
+    <!-- Probe 2 -->
+    <string name="probe2_title">Probe 2</string>
+    <string name="probe2_temp">Probe 2 core: %1$s</string>
+    <string name="probe2_setpoint">Probe 2 alarm temperature</string>
+    <string name="probe2_battery">Probe 2 battery: %1$s</string>
+    <string name="probe2_signal_ok">Probe 2 signal: good</string>
+    <string name="probe2_signal_lost">Probe 2 signal: lost</string>
+    <string name="probe_variant_hint">This base reports %1$d probes. That is unverified: please share diagnostics.</string>
+    <string name="probe_count_line">Probes reported by the base: %1$d</string>
+    <string name="chart_legend_probe2">The thin line is probe 2.</string>
 </resources>

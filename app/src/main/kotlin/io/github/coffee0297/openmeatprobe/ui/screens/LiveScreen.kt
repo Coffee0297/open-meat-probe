@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -140,9 +141,22 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
                 }
             }
 
+            if (base != null && base.probeCount != 1) {
+                Text(
+                    stringResource(R.string.probe_variant_hint, base.probeCount),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clickable(onClick = onDiagnostics).heightIn(min = 48.dp).testTag("variant_hint"),
+                )
+            }
+            PasteurCard(cook.samples, state.plan.category, unit)
+            Probe2Card(state, unit, controller)
+
             DeviceCard(state, unit, controller) { on -> container.updatePlan(state.plan.copy(autoSend = on)) }
 
             PlanCard(state.plan, PlanHints.of(state.plan, cook.plan), unit, container::updatePlan)
+
+            BaseControlsCard(state, controller)
+            CustomAlertsCard(unit)
 
             // batteries
             base?.let { Text(stringResource(R.string.base_battery, batteryText(Frames.battLevel(BattKind.BASE, it.battRaw)))) }

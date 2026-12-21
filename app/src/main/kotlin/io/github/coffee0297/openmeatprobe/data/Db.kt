@@ -1,6 +1,7 @@
 package io.github.coffee0297.openmeatprobe.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -44,6 +45,8 @@ data class CookEntity(
     val weightKg: Double? = null,
     val thicknessCm: Double? = null,
     val rest: String? = null,
+    /** `PasteurCategory` name: which food-safety table the card uses. */
+    @ColumnInfo(defaultValue = "'OFF'") val category: String = "OFF",
     val phase: String = "COOKING",
     val pullT: Double? = null,
     val pullC: Double? = null,
@@ -57,7 +60,7 @@ data class CookEntity(
 @Entity(
     tableName = "reading",
     foreignKeys = [ForeignKey(CookEntity::class, ["id"], ["cookId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index(value = ["cookId", "t"], unique = true)],
+    indices = [Index(value = ["cookId", "probe", "t"], unique = true)],
 )
 data class ReadingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -79,6 +82,24 @@ data class NoteEntity(
     val text: String,
     val photoPath: String? = null,
 )
+
+/** A custom alert on probe 1; [kind] is a `CustomTrigger` name, [value] °C or minutes. */
+@Entity(tableName = "custom_alert")
+data class CustomAlertEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val value: Double,
+    val repeat: Boolean,
+    val label: String,
+)
+
+@Dao
+interface CustomAlertDao {
+    @Query("SELECT * FROM custom_alert ORDER BY id") fun flow(): Flow<List<CustomAlertEntity>>
+    @Query("SELECT * FROM custom_alert ORDER BY id") suspend fun all(): List<CustomAlertEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(a: CustomAlertEntity): Long
+    @Query("DELETE FROM custom_alert WHERE id = :id") suspend fun delete(id: Long)
+}
 
 /** A history row: the cook with its reading count and last reading time. */
 data class CookSummary(
@@ -102,15 +123,16 @@ interface CookDao {
     suspend fun openCook(): CookEntity?
 
     @Query("SELECT * FROM cook WHERE id = :id") suspend fun cook(id: Long): CookEntity?
-    @Query("SELECT * FROM reading WHERE cookId = :id ORDER BY t") suspend fun readings(id: Long): List<ReadingEntity>
+    @Query("SELECT * FROM reading WHERE cookId = :id AND probe = 1 ORDER BY t") suspend fun readings(id: Long): List<ReadingEntity>
+    @Query("SELECT * FROM reading WHERE cookId = :id AND probe = 2 ORDER BY t") suspend fun readings2(id: Long): List<ReadingEntity>
     @Query("SELECT * FROM note WHERE cookId = :id ORDER BY t") suspend fun notes(id: Long): List<NoteEntity>
     @Query("SELECT * FROM note WHERE cookId = :id ORDER BY t") fun notesFlow(id: Long): Flow<List<NoteEntity>>
 
     @Query(
-        "SELECT cook.*, (SELECT COUNT(*) FROM reading WHERE cookId = cook.id) AS readings, " +
-            "(SELECT MAX(t) FROM reading WHERE cookId = cook.id) AS lastT, " +
-            "(SELECT MAX(c) FROM reading WHERE cookId = cook.id) AS maxC " +
-            "FROM cook WHERE simulated = 0 AND EXISTS (SELECT 1 FROM reading WHERE cookId = cook.id) ORDER BY startMs DESC",
+        "SELECT cook.*, (SELECT COUNT(*) FROM reading WHERE cookId = cook.id AND probe = 1) AS readings, " +
+            "(SELECT MAX(t) FROM reading WHERE cookId = cook.id AND probe = 1) AS lastT, " +
+            "(SELECT MAX(c) FROM reading WHERE cookId = cook.id AND probe = 1) AS maxC " +
+            "FROM cook WHERE simulated = 0 AND EXISTS (SELECT 1 FROM reading WHERE cookId = cook.id AND probe = 1) ORDER BY startMs DESC",
     )
     fun summaries(): Flow<List<CookSummary>>
 
@@ -130,18 +152,29 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** Version 3: custom alerts, the food-safety category of a cook, and readings of probe 2 (unique per probe and time). */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `cook` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'OFF'")
+        db.execSQL("DROP INDEX IF EXISTS `index_reading_cookId_t`")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_reading_cookId_probe_t` ON `reading` (`cookId`, `probe`, `t`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `custom_alert` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `value` REAL NOT NULL, `repeat` INTEGER NOT NULL, `label` TEXT NOT NULL)")
+    }
+}
+
 @Database(
-    entities = [CalibrationEntity::class, CookEntity::class, ReadingEntity::class, NoteEntity::class],
-    version = 2,
+    entities = [CalibrationEntity::class, CookEntity::class, ReadingEntity::class, NoteEntity::class, CustomAlertEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun calibrations(): CalibrationDao
     abstract fun cooks(): CookDao
+    abstract fun customAlerts(): CustomAlertDao
 
     companion object {
         const val NAME = "open-meat-probe.db"
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2).build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }

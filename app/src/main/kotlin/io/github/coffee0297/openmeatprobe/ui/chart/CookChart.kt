@@ -52,6 +52,8 @@ data class ChartData(
     /** Seconds until the pull temperature; widens the time axis for the forecast. */
     val remainingSec: Double? = null,
     val notes: List<CookNote> = emptyList(),
+    /** Probe 2's readings, drawn as a second, thinner curve. */
+    val samples2: List<Sample> = emptyList(),
 )
 
 private class Geo(val w: Float, val h: Float, val l: Float, val r: Float, val t: Float, val b: Float, val tMax: Double, val scale: RailScale) {
@@ -61,7 +63,7 @@ private class Geo(val w: Float, val h: Float, val l: Float, val r: Float, val t:
 
 private fun geo(data: ChartData, w: Float, h: Float, l: Float, r: Float, t: Float, b: Float): Geo {
     val last = data.samples.last()
-    return Geo(w, h, l, r, t, b, ChartMath.tMax(last.t, data.remainingSec), Rail.scale(data.samples, data.goalC, last.c))
+    return Geo(w, h, l, r, t, b, ChartMath.tMax(last.t, data.remainingSec), Rail.scale(data.samples + data.samples2, data.goalC, last.c))
 }
 
 /** The chart's text for screen readers: latest temperature, goal and time left. */
@@ -86,6 +88,7 @@ fun chartLegend(data: ChartData): String {
     parts += stringResource(if (data.pullC != null) R.string.chart_legend_pull else R.string.chart_legend_goal)
     if (data.pullT != null) parts += stringResource(R.string.chart_legend_pulled)
     if (data.notes.isNotEmpty()) parts += stringResource(R.string.chart_legend_notes)
+    if (data.samples2.size > 1) parts += stringResource(R.string.chart_legend_probe2)
     return parts.joinToString(" ")
 }
 
@@ -108,6 +111,7 @@ fun CookChart(data: ChartData, unit: TempUnit, onNoteClick: ((CookNote) -> Unit)
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     val noteColor = MaterialTheme.colorScheme.tertiary
+    val probe2Color = MaterialTheme.colorScheme.secondary
     val description = chartDescription(data, unit)
     val density = androidx.compose.ui.platform.LocalDensity.current
     fun px(d: Dp) = with(density) { d.toPx() }
@@ -145,6 +149,7 @@ fun CookChart(data: ChartData, unit: TempUnit, onNoteClick: ((CookNote) -> Unit)
         if (data.forecast.size > 1) {
             drawCurve(g, data.forecast, accent, 1.5.dp.toPx(), PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f))
         }
+        if (data.samples2.size > 1) drawCurve(g, data.samples2, probe2Color, 1.5.dp.toPx(), null)
         drawCurve(g, data.samples, accent, 2.5.dp.toPx(), null)
         val last = data.samples.last()
         drawCircle(accent, 4.dp.toPx(), Offset(g.x(last.t), g.y(last.c)))

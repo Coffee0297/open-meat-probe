@@ -10,6 +10,7 @@ import io.github.coffee0297.openmeatprobe.cook.CookController
 import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.AlertSettings
 import io.github.coffee0297.openmeatprobe.core.CookPlan
+import io.github.coffee0297.openmeatprobe.core.PasteurCategory
 import io.github.coffee0297.openmeatprobe.core.RestMethod
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.core.TempUnit
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.map
 /** The alert kinds that have a switch on the settings screen, in display order. */
 val SWITCHABLE_ALERTS = listOf(
     AlertKind.FIVE_MINUTES, AlertKind.PULL, AlertKind.SIGNAL_LOST, AlertKind.CONNECTION_LOST,
-    AlertKind.LOW_BATTERY, AlertKind.DEVICE_ALARM, AlertKind.REST_PEAK,
+    AlertKind.LOW_BATTERY, AlertKind.DEVICE_ALARM, AlertKind.REST_PEAK, AlertKind.CUSTOM,
 )
 
 /** Everything kept in DataStore besides the remembered device. Plan temperatures are °C. */
@@ -39,6 +40,7 @@ private object Keys {
     val thickness = doublePreferencesKey("plan_thickness_cm")
     val rest = stringPreferencesKey("plan_rest")
     val autoSend = booleanPreferencesKey("plan_auto_send")
+    val category = stringPreferencesKey("plan_category")
     val planSaved = booleanPreferencesKey("plan_saved")
 }
 
@@ -55,6 +57,7 @@ fun Preferences.toSettings(): Settings {
         thicknessCm = this[Keys.thickness],
         rest = RestMethod.entries.firstOrNull { it.name == this[Keys.rest] } ?: def.rest,
         autoSend = this[Keys.autoSend] == true,
+        category = PasteurCategory.entries.firstOrNull { it.name == this[Keys.category] } ?: PasteurCategory.OFF,
     )
     return Settings(
         unit = if (this[Keys.unit] == TempUnit.F.name) TempUnit.F else TempUnit.C,
@@ -80,6 +83,7 @@ class SettingsRepository(private val context: Context) {
             val r = p.rest
             if (r == null) it.remove(Keys.rest) else it[Keys.rest] = r.name
             it[Keys.autoSend] = p.autoSend
+            it[Keys.category] = p.category.name
         }
     }
 }

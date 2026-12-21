@@ -43,7 +43,7 @@ private fun label(k: AlertKind): Int = when (k) {
     AlertKind.LOW_BATTERY -> R.string.alert_switch_low_battery
     AlertKind.DEVICE_ALARM -> R.string.alert_switch_device_alarm
     AlertKind.REST_PEAK -> R.string.alert_switch_rest_peak
-    AlertKind.CUSTOM -> R.string.alert_custom
+    AlertKind.CUSTOM -> R.string.alert_switch_custom
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

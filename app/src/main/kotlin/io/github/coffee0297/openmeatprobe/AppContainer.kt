@@ -20,6 +20,9 @@ import androidx.core.content.FileProvider
 import io.github.coffee0297.openmeatprobe.core.RestMethod
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.data.CookEntity
+import io.github.coffee0297.openmeatprobe.data.CustomAlertEntity
+import io.github.coffee0297.openmeatprobe.core.CustomAlert
+import io.github.coffee0297.openmeatprobe.core.CustomTrigger
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -42,12 +45,15 @@ class AppContainer(private val app: Context) {
     /** Clock speed of the simulated thermometer; instrumented tests raise it to reach the pull alarm quickly. */
     @Volatile var simulatedSpeed = SimulatedThermometerLink.DEFAULT_SPEED
 
+    /** Test hook: the simulated thermometer also reports a second probe. */
+    @Volatile var simulatedProbe2 = false
+
     val controller = CookController(
         scope = scope,
         store = DataStoreDeviceStore(app),
         factory = object : LinkFactory {
             override fun gatt(): ThermometerLink = GattThermometerLink(app, scope)
-            override fun simulated(): ThermometerLink = SimulatedThermometerLink(scope, speed = simulatedSpeed)
+            override fun simulated(): ThermometerLink = SimulatedThermometerLink(scope, speed = simulatedSpeed, probe2 = simulatedProbe2)
         },
         calibrations = db.calibrations(),
         cooks = db.cooks(),
@@ -57,12 +63,26 @@ class AppContainer(private val app: Context) {
         scope.launch {
             val first = settings.settings.first()
             controller.setAlerts(first.alerts)
+            controller.setCustomAlerts(db.customAlerts().all().map(::customOf))
             controller.setPlan(first.plan)
             controller.loadCalibrations()
             controller.resume()
             settings.settings.map { it.alerts }.distinctUntilChanged().collect { controller.setAlerts(it) }
         }
+        scope.launch { db.customAlerts().flow().collect { controller.setCustomAlerts(it.map(::customOf)) } }
     }
+
+    private fun customOf(e: CustomAlertEntity) = CustomAlert(
+        e.id, CustomTrigger.entries.firstOrNull { it.name == e.kind } ?: CustomTrigger.RISES_TO, e.value, e.repeat, e.label,
+    )
+
+    val customAlerts get() = db.customAlerts().flow()
+
+    fun saveCustomAlert(a: CustomAlert) {
+        scope.launch { db.customAlerts().upsert(CustomAlertEntity(a.id, a.trigger.name, a.value, a.repeat, a.label)) }
+    }
+
+    fun deleteCustomAlert(id: Long) { scope.launch { db.customAlerts().delete(id) } }
 
     /** Applies a plan edit to the running cook and remembers it as the default for the next one. */
     fun updatePlan(plan: CookPlan) {
@@ -104,6 +124,7 @@ class AppContainer(private val app: Context) {
                 ovenC = c.ovenC, goalC = c.goalC, shape = Shape.entries.firstOrNull { it.name == c.shape } ?: old.shape,
                 weightKg = c.weightKg, thicknessCm = c.thicknessCm,
                 rest = RestMethod.entries.firstOrNull { it.name == c.rest }, autoSend = old.autoSend,
+                category = io.github.coffee0297.openmeatprobe.core.PasteurCategory.entries.firstOrNull { it.name == c.category } ?: io.github.coffee0297.openmeatprobe.core.PasteurCategory.OFF,
             ),
         )
     }

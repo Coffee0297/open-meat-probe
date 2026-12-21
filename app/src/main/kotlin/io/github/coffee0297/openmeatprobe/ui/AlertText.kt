@@ -19,7 +19,7 @@ object AlertText {
             AlertKind.LOW_BATTERY -> context.getString(R.string.alert_low_battery)
             AlertKind.DEVICE_ALARM -> context.getString(R.string.alert_device_alarm)
             AlertKind.REST_PEAK -> context.getString(R.string.alert_rest_peak, t)
-            AlertKind.CUSTOM -> context.getString(R.string.alert_custom)
+            AlertKind.CUSTOM -> if (a.label.isNullOrBlank()) context.getString(R.string.alert_custom) else context.getString(R.string.alert_custom_labelled, a.label)
         }
     }
 }

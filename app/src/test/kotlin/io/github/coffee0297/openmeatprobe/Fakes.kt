@@ -35,8 +35,13 @@ fun probeFrame(temp: Int, target: Int = 75, status: Int = 4): ByteArray = Frames
     0xcc.toByte(), 0xdd.toByte(), 0x0a, 1, (temp + 50).toByte(), 0x8b.toByte(), 0, (target + 50).toByte(), status.toByte(),
 ))
 
-fun baseFrame(alarm: Boolean = false): ByteArray = Frames.withChecksum(byteArrayOf(
-    0xcc.toByte(), 0xdd.toByte(), 0x0a, 0x0f, 1, 0x2c, 0xbb.toByte(), if (alarm) 0x40 else 0, 1,
+fun baseFrame(alarm: Boolean = false, sound: Boolean = false, unitF: Boolean = false, timerOn: Boolean = false, timerSec: Int = 300, probes: Int = 1): ByteArray = Frames.withChecksum(byteArrayOf(
+    0xcc.toByte(), 0xdd.toByte(), 0x0a, 0x0f, (timerSec shr 8).toByte(), timerSec.toByte(), 0xbb.toByte(),
+    ((if (alarm) 0x40 else 0) + (if (sound) 2 else 0) + (if (unitF) 1 else 0) + (if (timerOn) 8 else 0)).toByte(), probes.toByte(),
+))
+
+fun probe2Frame(temp: Int, target: Int = 60, status: Int = 4): ByteArray = Frames.withChecksum(byteArrayOf(
+    0xcc.toByte(), 0xdd.toByte(), 0x0a, 2, (temp + 50).toByte(), 0x8b.toByte(), 0, (target + 50).toByte(), status.toByte(),
 ))
 
 fun versionFrame(): ByteArray = Frames.withChecksum(byteArrayOf(
@@ -52,14 +57,15 @@ class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
     override suspend fun insertCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity): Long { val id = next++; cooks[id] = c.copy(id = id); return id }
     override suspend fun updateCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity) { cooks[c.id] = c }
     override suspend fun insertReadings(r: List<io.github.coffee0297.openmeatprobe.data.ReadingEntity>) {
-        for (x in r) { readings.removeAll { it.cookId == x.cookId && it.t == x.t }; readings += x }
+        for (x in r) { readings.removeAll { it.cookId == x.cookId && it.probe == x.probe && it.t == x.t }; readings += x }
     }
     override suspend fun insertNote(n: io.github.coffee0297.openmeatprobe.data.NoteEntity): Long { val id = next++; notes += n.copy(id = id); return id }
     override suspend fun deleteNote(id: Long) { notes.removeAll { it.id == id } }
     override suspend fun endOpenCooks() { for ((k, v) in cooks) if (!v.ended) cooks[k] = v.copy(ended = true) }
     override suspend fun openCook() = cooks.values.filter { !it.simulated && !it.ended }.maxByOrNull { it.startMs }
     override suspend fun cook(id: Long) = cooks[id]
-    override suspend fun readings(id: Long) = readings.filter { it.cookId == id }.sortedBy { it.t }
+    override suspend fun readings(id: Long) = readings.filter { it.cookId == id && it.probe == 1 }.sortedBy { it.t }
+    override suspend fun readings2(id: Long) = readings.filter { it.cookId == id && it.probe == 2 }.sortedBy { it.t }
     override suspend fun notes(id: Long) = notes.filter { it.cookId == id }.sortedBy { it.t }
     override fun notesFlow(id: Long) = kotlinx.coroutines.flow.flowOf(notes.filter { it.cookId == id })
     override fun summaries() = kotlinx.coroutines.flow.flowOf(emptyList<io.github.coffee0297.openmeatprobe.data.CookSummary>())

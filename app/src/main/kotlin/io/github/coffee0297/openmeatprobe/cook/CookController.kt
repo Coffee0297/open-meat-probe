@@ -7,7 +7,10 @@ import io.github.coffee0297.openmeatprobe.core.AlertEvent
 import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.AlertSettings
 import io.github.coffee0297.openmeatprobe.core.CalibrationChange
+import io.github.coffee0297.openmeatprobe.core.BaseControl
 import io.github.coffee0297.openmeatprobe.core.CookEngine
+import io.github.coffee0297.openmeatprobe.core.CustomAlert
+import io.github.coffee0297.openmeatprobe.core.PendingSetpoint
 import io.github.coffee0297.openmeatprobe.core.CookPlan
 import io.github.coffee0297.openmeatprobe.core.CookState
 import io.github.coffee0297.openmeatprobe.core.Frames
@@ -48,7 +51,7 @@ interface DeviceStore {
     suspend fun setLastDevice(address: String?)
 }
 
-data class AlarmInfo(val kind: AlertKind, val tempC: Int?, val riseC: Double?) {
+data class AlarmInfo(val kind: AlertKind, val tempC: Int?, val riseC: Double?, val label: String? = null) {
     val loops: Boolean get() = kind.loops
 }
 
@@ -69,6 +72,11 @@ data class ControllerState(
     val silenceFailed: Boolean = false,
     /** Notes pinned to the cook in progress (kept in memory for simulated cooks). */
     val notes: List<CookNote> = emptyList(),
+    /** Probe 2: the latest frame (null until one arrives), its logged readings and its alarm temperature write. */
+    val probe2: InFrame.Probe? = null,
+    val samples2: List<Sample> = emptyList(),
+    val pendingSetpoint2: PendingSetpoint? = null,
+    val draftTarget2C: Int? = null,
 ) {
     val active: Boolean get() = link != LinkState.DISCONNECTED
 }
@@ -94,6 +102,14 @@ class CookController(
     private var draft: Int? = null
     private var draftJob: Job? = null
     private var silenceFailed = false
+    private var customAlerts: List<CustomAlert> = emptyList()
+    private val setpoint2 = SetpointTracker()
+    private var probe2: InFrame.Probe? = null
+    private val samples2 = ArrayList<Sample>()
+    private var draft2: Int? = null
+    private var draftJob2: Job? = null
+    private var persistedSamples2 = 0
+    private var persistedLast2: Sample? = null
     private var link: ThermometerLink? = null
     private val jobs = ArrayList<Job>()
     private var syncJob: Job? = null
@@ -173,6 +189,18 @@ class CookController(
         setPlan(engine.currentPlan)
     }
 
+    /** The custom alerts (from the database). A condition that already holds when an alert appears does not fire. */
+    fun setCustomAlerts(list: List<CustomAlert>) {
+        customAlerts = list
+        engine.setCustomAlerts(list, nowMs())
+        publish()
+    }
+
+    private fun resetProbe2() {
+        probe2 = null; samples2.clear(); draft2 = null; draftJob2?.cancel()
+        setpoint2.clear(); persistedSamples2 = 0; persistedLast2 = null
+    }
+
     /** The alert switches from the settings screen. */
     fun setAlerts(a: AlertSettings) {
         alerts = a
@@ -183,6 +211,8 @@ class CookController(
     fun newCook() {
         endStoredCook()
         engine = CookEngine(engine.currentPlan, alerts)
+        engine.setCustomAlerts(customAlerts, nowMs())
+        resetProbe2()
         notes = emptyList()
         cookSimulated = false
         persistedCalibration = null
@@ -205,8 +235,8 @@ class CookController(
     private fun detach() {
         jobs.forEach { it.cancel() }
         jobs.clear()
-        syncJob?.cancel(); silenceJob?.cancel(); draftJob?.cancel()
-        draft = null
+        syncJob?.cancel(); silenceJob?.cancel(); draftJob?.cancel(); draftJob2?.cancel()
+        draft = null; draft2 = null
         link?.disconnect()
         link = null
     }
@@ -247,7 +277,7 @@ class CookController(
         val now = nowMs()
         lastHeardMs = now
         val events = when (m) {
-            is InFrame.Probe -> { if (m.probe == 1) gotProbe = true; engine.onProbe(m, now) }
+            is InFrame.Probe -> if (m.probe == 2) { onProbe2(m, now); emptyList() } else { gotProbe = true; engine.onProbe(m, now) }
             is InFrame.Base -> { gotBase = true; if (!m.alarm) silenceFailed = false; engine.onBase(m, now, otherLoopingAlarm = alarm?.loops == true) }
             is InFrame.Version -> { gotVersion = true; emptyList() }
             is InFrame.Unknown -> emptyList()
@@ -258,6 +288,7 @@ class CookController(
     }
 
     private fun tick() {
+        setpoint2.update(nowMs())
         apply(engine.tick(nowMs(), lastHeardMs, link?.state?.value ?: LinkState.DISCONNECTED))
         publish()
     }
@@ -265,8 +296,64 @@ class CookController(
     private fun apply(events: List<AlertEvent>) {
         for (e in events) {
             if (e.cleared) { if (alarm?.kind == e.kind) alarm = null }
-            else alarm = AlarmInfo(e.kind, e.tempC, e.riseC)
+            else alarm = AlarmInfo(e.kind, e.tempC, e.riseC, e.label)
         }
+    }
+
+    /** Probe 2 frames: kept apart from the engine (ETA and plan stay on probe 1); logged like probe 1 once the cook runs. */
+    private fun onProbe2(f: InFrame.Probe, now: Long) {
+        probe2 = f
+        setpoint2.onProbeTarget(f.targetC)
+        val start = engine.state.startMs ?: return
+        if (f.noSignal) return
+        val t = Units.jsRound((now - start) / 1000.0).toDouble()
+        val last = samples2.lastOrNull()
+        if (last == null || t - last.t >= CookEngine.SAMPLE_EVERY_S || f.tempC.toDouble() != last.c) {
+            if (last != null && last.t == t) samples2[samples2.size - 1] = Sample(t, f.tempC.toDouble()) else samples2.add(Sample(t, f.tempC.toDouble()))
+        }
+    }
+
+    /** Sets probe 2's alarm temperature; the thermometer's echo confirms it (state.pendingSetpoint2). */
+    fun sendSetpoint2(valueC: Int) {
+        val p = probe2 ?: return
+        if (link == null) return
+        val v = setpoint2.send(valueC, nowMs()).value
+        scope.launch { send(Frames.buildProbeFrame(2, p.tempRaw, p.battRaw, p.food, v.toDouble(), p.status shr 4)) }
+        publish()
+    }
+
+    fun nudgeSetpoint2(step: Int) {
+        val p = probe2 ?: return
+        draft2 = ((draft2 ?: p.targetC) + step).coerceIn(SetpointTracker.MIN, SetpointTracker.MAX)
+        draftJob2?.cancel()
+        draftJob2 = scope.launch {
+            delay(DRAFT_DEBOUNCE_MS)
+            val v = draft2
+            draft2 = null
+            if (v != null) sendSetpoint2(v)
+            publish()
+        }
+        publish()
+    }
+
+    /**
+     * Changes one base-unit setting with a `0F` frame built from the base's CURRENT status (the other fields,
+     * including the alarm bit, stay as the base last reported them). The next base frames confirm it
+     * (state.cook.pendingBase). Does nothing until a base frame has arrived. Never sends type FD.
+     */
+    fun setBaseControl(control: BaseControl, value: Int) {
+        val b = engine.state.base ?: return
+        if (link == null) return
+        var sec = b.timerSec; var unitF = b.unitF; var sound = b.sound; var timerOn = b.timerOn
+        when (control) {
+            BaseControl.SOUND -> sound = value == 1
+            BaseControl.UNIT_F -> unitF = value == 1
+            BaseControl.TIMER_RUN -> timerOn = value == 1
+            BaseControl.TIMER_VALUE -> sec = value.coerceIn(0, 0xffff)
+        }
+        engine.sendBase(control, if (control == BaseControl.TIMER_VALUE) sec else value, nowMs())
+        scope.launch { send(Frames.buildBaseFrame(sec, unitF, sound, timerOn, b.alarm)) }
+        publish()
     }
 
     // ---- user actions ----
@@ -406,6 +493,9 @@ class CookController(
         val pull = if (row.pullT != null && row.pullC != null) PullInfo(row.pullT, row.pullC, row.pullRise ?: 0.0) else null
         val result = if (row.peakC != null && row.riseC != null) CookResult(row.peakC, row.riseC, row.pullRise ?: 0.0) else null
         engine.restore(row.startMs, samples, phase, pull, result, now)
+        resetProbe2()
+        samples2.addAll(dao.readings2(row.id).map { Sample(it.t, it.c) })
+        persistedSamples2 = samples2.size; persistedLast2 = samples2.lastOrNull()
         notes = dao.notes(row.id).map { CookNote(it.t, it.text, it.photoPath, it.id) }
         cookSimulated = false
         cookRef = CookRef().also { it.id = row.id }
@@ -419,6 +509,7 @@ class CookController(
         return CookEntity(
             id = id ?: 0, startMs = c.startMs ?: 0, simulated = false,
             ovenC = p.ovenC, goalC = p.goalC, shape = p.shape.name, weightKg = p.weightKg, thicknessCm = p.thicknessCm, rest = p.rest?.name,
+            category = p.category.name,
             phase = c.phase.name, pullT = c.pull?.t, pullC = c.pull?.c, pullRise = c.pull?.rise,
             peakC = c.result?.peakC, riseC = c.result?.riseC,
         )
@@ -433,6 +524,7 @@ class CookController(
         if (ref == null) {
             ref = CookRef(); cookRef = ref
             persistedSamples = 0; persistedLast = null; persistedRow = null
+            persistedSamples2 = 0; persistedLast2 = null
             writes.trySend { dao.endOpenCooks() }
         }
         val row = rowOf(ref.id)
@@ -453,6 +545,14 @@ class CookController(
             val r = ref
             writes.trySend { r.id?.let { id -> dao.insertReadings(batch.map { ReadingEntity(cookId = id, t = it.t, c = it.c) }) } }
         }
+        val n2 = samples2.size
+        val from2 = if (persistedSamples2 in 1..n2 && persistedLast2 == samples2[persistedSamples2 - 1]) persistedSamples2 else maxOf(0, persistedSamples2 - 1)
+        if (from2 < n2) {
+            val batch2 = samples2.subList(from2, n2).toList()
+            persistedSamples2 = n2; persistedLast2 = samples2.last()
+            val r = ref
+            writes.trySend { r.id?.let { id -> dao.insertReadings(batch2.map { ReadingEntity(cookId = id, t = it.t, c = it.c, probe = 2) }) } }
+        }
     }
 
     /** The stored cook stays in history but is not resumed. */
@@ -460,6 +560,7 @@ class CookController(
         val dao = cooks ?: return
         if (cookRef != null) writes.trySend { dao.endOpenCooks() }
         cookRef = null; persistedSamples = 0; persistedLast = null; persistedRow = null
+        persistedSamples2 = 0; persistedLast2 = null
     }
 
     // ---- state and log ----
@@ -479,6 +580,10 @@ class CookController(
             draftTargetC = draft,
             silenceFailed = silenceFailed,
             notes = notes,
+            probe2 = probe2,
+            samples2 = samples2.toList(),
+            pendingSetpoint2 = setpoint2.pending,
+            draftTarget2C = draft2,
         )
     }
 

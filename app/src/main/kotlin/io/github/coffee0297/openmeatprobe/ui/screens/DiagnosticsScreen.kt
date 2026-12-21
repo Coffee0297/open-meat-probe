@@ -45,6 +45,7 @@ import java.util.Locale
 fun DiagnosticsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val log by context.container.controller.log.collectAsStateWithLifecycle()
+    val state by context.container.controller.state.collectAsStateWithLifecycle()
     val newestFirst = remember(log) { log.asReversed() }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     Scaffold(topBar = {
@@ -72,6 +73,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.share_diagnostics), modifier = Modifier.padding(start = 8.dp))
             }
             Text(stringResource(R.string.diagnostics_intro), style = MaterialTheme.typography.bodyMedium)
+            val base = state.cook.base
+            if (base != null) {
+                Text(stringResource(R.string.probe_count_line, base.probeCount), modifier = Modifier.testTag("probe_count"))
+                if (base.probeCount != 1) Text(stringResource(R.string.probe_variant_hint, base.probeCount), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("variant_hint_diag"))
+            }
             if (newestFirst.isEmpty()) Text(stringResource(R.string.diagnostics_empty))
             LazyColumn(Modifier.fillMaxSize().testTag("frame_list")) {
                 items(newestFirst, key = { it.id }) { e ->

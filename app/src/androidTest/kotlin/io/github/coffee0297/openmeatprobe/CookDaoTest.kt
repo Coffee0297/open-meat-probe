@@ -7,6 +7,7 @@ import io.github.coffee0297.openmeatprobe.data.AppDatabase
 import io.github.coffee0297.openmeatprobe.data.CookDao
 import io.github.coffee0297.openmeatprobe.data.CookEntity
 import io.github.coffee0297.openmeatprobe.data.NoteEntity
+import io.github.coffee0297.openmeatprobe.data.CustomAlertEntity
 import io.github.coffee0297.openmeatprobe.data.ReadingEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,6 +37,27 @@ class CookDaoTest {
         dao.insertReadings(listOf(ReadingEntity(cookId = id, t = 30.0, c = 22.0), ReadingEntity(cookId = id, t = 15.0, c = 21.0)))
         dao.insertReadings(listOf(ReadingEntity(cookId = id, t = 30.0, c = 23.0)))
         assertEquals(listOf(15.0 to 21.0, 30.0 to 23.0), dao.readings(id).map { it.t to it.c })
+    }
+
+    @Test fun probe_2_readings_are_kept_apart_and_do_not_replace_probe_1_at_the_same_second() = runBlocking {
+        val id = dao.insertCook(CookEntity(startMs = 1000, category = "POULTRY"))
+        dao.insertReadings(listOf(ReadingEntity(cookId = id, t = 0.0, c = 20.0), ReadingEntity(cookId = id, t = 0.0, c = 18.0, probe = 2)))
+        assertEquals(listOf(20.0), dao.readings(id).map { it.c })
+        assertEquals(listOf(18.0), dao.readings2(id).map { it.c })
+        assertEquals("POULTRY", dao.cook(id)!!.category)
+        // the history row only counts probe 1
+        dao.insertReadings(listOf(ReadingEntity(cookId = id, t = 60.0, c = 90.0, probe = 2)))
+        val row = dao.summaries().first().single()
+        assertEquals(1, row.readings); assertEquals(20.0, row.maxC!!, 0.0)
+    }
+
+    @Test fun custom_alerts_can_be_saved_edited_and_deleted() = runBlocking {
+        val c = db.customAlerts()
+        val id = c.upsert(CustomAlertEntity(kind = "RISES_TO", value = 60.0, repeat = false, label = "Glaze"))
+        c.upsert(CustomAlertEntity(id = id, kind = "FALLS_TO", value = 50.0, repeat = true, label = "Cool"))
+        assertEquals(listOf("FALLS_TO"), c.all().map { it.kind })
+        c.delete(id)
+        assertEquals(0, c.all().size)
     }
 
     @Test fun deleting_a_cook_deletes_its_readings_and_notes() = runBlocking {

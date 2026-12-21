@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.core.CookNote
+import io.github.coffee0297.openmeatprobe.core.PasteurCategory
 import io.github.coffee0297.openmeatprobe.core.CsvCook
 import io.github.coffee0297.openmeatprobe.core.Sample
 import io.github.coffee0297.openmeatprobe.core.TempUnit
@@ -48,7 +49,7 @@ import io.github.coffee0297.openmeatprobe.ui.chart.ChartData
 import io.github.coffee0297.openmeatprobe.ui.chart.CookChartBlock
 import kotlinx.coroutines.launch
 
-private class Loaded(val cook: CookEntity, val samples: List<Sample>, val notes: List<CookNote>)
+private class Loaded(val cook: CookEntity, val samples: List<Sample>, val notes: List<CookNote>, val samples2: List<Sample> = emptyList())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +60,7 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
     val loaded by produceState<Loaded?>(null, id) {
         val dao = container.db.cooks()
         val c = dao.cook(id)
-        value = c?.let { Loaded(it, dao.readings(id).map { r -> Sample(r.t, r.c) }, dao.notes(id).map { n -> CookNote(n.t, n.text, n.photoPath, n.id) }) }
+        value = c?.let { Loaded(it, dao.readings(id).map { r -> Sample(r.t, r.c) }, dao.notes(id).map { n -> CookNote(n.t, n.text, n.photoPath, n.id) }, dao.readings2(id).map { r -> Sample(r.t, r.c) }) }
     }
     var confirmDelete by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<CookNote?>(null) }
@@ -93,8 +94,9 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
                 Text(stringResource(R.string.detail_result, Format.degUnit(c.peakC, unit), Format.delta(c.riseC, unit), Format.delta(c.pullRise ?: 0.0, unit)), modifier = Modifier.testTag("detail_result"))
             }
             if (l.samples.isNotEmpty()) {
-                CookChartBlock(ChartData(l.samples, c.goalC, null, c.pullT, notes = l.notes), unit, onNoteClick = { viewing = it })
+                CookChartBlock(ChartData(l.samples, c.goalC, null, c.pullT, notes = l.notes, samples2 = l.samples2), unit, onNoteClick = { viewing = it })
             }
+            PasteurCard(l.samples, PasteurCategory.entries.firstOrNull { it.name == c.category } ?: PasteurCategory.OFF, unit)
             Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall)
             if (l.notes.isEmpty()) Text(stringResource(R.string.detail_no_notes), style = MaterialTheme.typography.bodyMedium)
             else NoteList(l.notes, onOpen = { viewing = it })

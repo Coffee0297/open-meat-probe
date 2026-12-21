@@ -43,6 +43,7 @@ fun PlanCard(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) 
     Card(modifier.fillMaxWidth().testTag("plan_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium)
+            PresetPicker(plan, unit, onPlan)
             NumberField(
                 label = stringResource(R.string.plan_oven, unit.name), value = plan.ovenC, unit = unit, tag = "plan_oven",
                 toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) },

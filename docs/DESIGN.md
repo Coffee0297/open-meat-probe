@@ -175,3 +175,44 @@ No INTERNET permission, no analytics, no accounts.
   to the start screen, or to the live screen when a thermometer is connected.
 - Tests: `ChartAndCsvTest` (core), `CookPersistenceTest` (JVM, fake DAO), androidTest `CookDaoTest` (in-memory Room),
   `MigrationTest` (`MigrationTestHelper`, 1 to 2), `NotesAndHistoryTest` (simulated cook, note, history empty state).
+
+## Milestone 6 notes (how it was built)
+
+- **Presets** (`presets/Presets.kt`): meat, cut and doneness give the finished temperature, shape and rest method;
+  choosing one fills the plan (`Presets.apply`) and sets the food-safety category. `Preset.belowSafeMinimum` is computed
+  from the USDA minimum (`goalC < safeMinC`), so a level below it stays selectable but is marked "below USDA minimum"
+  in the chip and with a warning line. The culinary doneness numbers are this project's own, rounded to whole degrees.
+  Food-safety minimums used: whole beef, pork, lamb and fish 145 F (63 C); ground meat 160 F (71 C); poultry 165 F (74 C),
+  from the USDA FSIS "Safe Minimum Internal Temperature Chart"
+  (https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart,
+  also https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures). Both pages answered HTTP 403
+  to the build tooling, so the chart was NOT read: the figures come from the project brief's statement of it. Check
+  them against the chart before relying on them.
+- **Pasteurisation** (`foodsafety/Pasteurization.kt`): tables are kept in published degrees F and converted to C in
+  code: Table 2 (meat, 7-log column, FSIS-GD-2021-14 p.35) and the derived poultry maximum of Tables 3 and 4 (12 % fat,
+  p.37-38, the derivation follows p.36 and p.39). For each interval of readings the temperature is the lower of the two,
+  the row is the last table row at or below it (never interpolated up; below the lowest row counts nothing), and
+  `fraction += dt / required`. Any reading at or above the "instant" row (70 C meat, 74 C poultry) means done.
+  Intervals longer than 90 s count for nothing (lost connection, resumed cook). The "held X of Y min at or above T" line
+  uses the row of the latest reading. The card is guidance only: the guideline is written for industrial plants and
+  assumes humidity and come-up conditions a probe cannot measure.
+- **Custom alerts**: `CustomAlert` / `CustomAlertEvaluator` in `:core`, stored in Room (`custom_alert`), evaluated by
+  `CookEngine` on every probe 1 frame and every tick (so a time alert fires without a new reading) and raised as
+  `AlertKind.CUSTOM` with the label through the normal alarm path. CUSTOM has a switch in Settings. A condition that
+  already holds when an alert is added or a cook is restored does not fire. "Falls to" only arms after the
+  temperature has been above the value. Only probe 1 is evaluated.
+- **Base controls**: `Frames.buildBaseFrame` is called with the base's CURRENT status (alarm bit included) and one field
+  changed; nothing is sent before a base frame has arrived. `BaseControlTracker` confirms from the next base frames
+  (sound, unit, timer running; the timer value is compared while the timer is not running); SENT, CONFIRMED,
+  SILENT after 6 s like the setpoint. The timer unit is unverified (probably seconds).
+- **Probe 2**: frames of type 02 are kept out of the engine (ETA and plan stay on probe 1): the controller holds the
+  latest frame, a sample list and its own setpoint tracker; readings are stored with `probe = 2` and drawn as a
+  thinner second curve. Room version 3 (`MIGRATION_2_3`): `cook.category`, `custom_alert`, and the reading index is now
+  unique on (cookId, probe, t); every query for probe 1 filters `probe = 1`. The live screen and Diagnostics show the
+  base's probe count and, when it is not 1, a hint to share diagnostics. CSV export still holds probe 1 only.
+- **Simulator**: `SimulatedThermometerLink(probe2 = true)` also emits probe 2 frames and a probe count of 2; the base
+  frame now carries real sound, unit, timer and timer flags and honours `0F` writes. `AppContainer.simulatedProbe2` is
+  the test hook.
+- Tests: `PresetsTest`, `PasteurizationTest` (every table row), `CustomAlertTest` (also base tracker) in `:core`;
+  `Milestone6ControllerTest` (JVM, fake link); androidTest `Milestone6FlowTest`, `MigrationTest` 2 to 3, `CookDaoTest`.
+
