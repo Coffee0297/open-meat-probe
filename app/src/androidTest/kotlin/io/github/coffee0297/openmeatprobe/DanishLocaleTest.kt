@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,7 +32,7 @@ class DanishLocaleTest {
     }
 
     private fun show(ctx: Context) = rule.setContent {
-        CompositionLocalProvider(LocalContext provides ctx) {
+        CompositionLocalProvider(LocalContext provides ctx, LocalActivityResultRegistryOwner provides rule.activity) {
             OpenMeatProbeTheme { StartScreen(false, {}, {}, {}, {}, {}, {}) }
         }
     }
