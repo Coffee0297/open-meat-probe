@@ -5,7 +5,8 @@ import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,7 +21,7 @@ import org.junit.runner.RunWith
 /** The start screen follows the language: with a Danish configuration it shows the Danish wording. */
 @RunWith(AndroidJUnit4::class)
 class DanishLocaleTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun localized(tag: String): Context {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
