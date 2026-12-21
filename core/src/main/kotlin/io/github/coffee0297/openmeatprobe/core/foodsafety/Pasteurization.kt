@@ -69,16 +69,31 @@ data class PasteurResult(
 object Pasteurization {
     /** Intervals longer than this (a lost connection, a resumed cook) count for nothing: nobody measured them. */
     const val MAX_GAP_S = 90.0
+
+    /**
+     * The thermometer reports whole degrees and its rounding is unknown (a shown 63 may be 62.5 to 63.5), so every
+     * reading is evaluated as (reading - 0.5 C) before it is rounded down to a table row.
+     */
+    const val READING_MARGIN_C = 0.5
+
+    /** The instant row only counts after the core stayed at or above it, with readings at both ends, this long in a row. */
+    const val INSTANT_HOLD_S = 30.0
+
     private const val EPS = 1e-9
 
     /** The row for [c]: the last row at or below it ("round down toward safety"), or null below the table. */
     fun rowFor(rows: List<PasteurRow>, c: Double): PasteurRow? = rows.lastOrNull { it.tempC <= c + EPS }
 
+    /** The temperature a reading is evaluated as. */
+    fun effective(readingC: Double): Double = readingC - READING_MARGIN_C
+
     /**
-     * Accumulates lethality over [samples] (time in seconds, core °C). For each interval the temperature is the
-     * lower of its two readings, the required time is the table time at the row at or below it, and
-     * `fraction += dt / required`. At or above the instant row the cook counts as done. Null for [PasteurCategory.OFF]
-     * or without readings.
+     * Accumulates lethality over [samples] (time in seconds, core °C). Each reading counts as [effective]. For each
+     * interval the temperature is the lower of its two readings, the required time is the table time at the row at or
+     * below it (no interpolation), and `fraction += dt / required`. The instant row (no dwell time) counts only for an
+     * interval whose both ends are at or above it, and finishes the cook once such intervals have followed each other
+     * for [INSTANT_HOLD_S]. Intervals over [MAX_GAP_S] count for nothing and break that run. Null for
+     * [PasteurCategory.OFF] or without readings.
      */
     fun evaluate(samples: List<Sample>, category: PasteurCategory): PasteurResult? {
         val rows = PasteurTables.rows(category)
@@ -86,22 +101,32 @@ object Pasteurization {
         val instantC = rows.first { it.instant }.tempC
         var fraction = 0.0
         var instant = false
-        for (s in samples) if (s.c + EPS >= instantC) instant = true
+        var run = 0.0   // length of the current run of instant intervals
         for (i in 1 until samples.size) {
             val a = samples[i - 1]; val b = samples[i]
             val dt = b.t - a.t
-            if (dt <= 0 || dt > MAX_GAP_S) continue
-            val row = rowFor(rows, minOf(a.c, b.c)) ?: continue
-            if (row.instant) continue
-            fraction += dt / row.seconds
+            if (dt <= 0 || dt > MAX_GAP_S) { run = 0.0; continue }
+            val row = rowFor(rows, effective(minOf(a.c, b.c)))
+            if (row == null) { run = 0.0; continue }
+            if (row.instant) {
+                run += dt
+                if (run + EPS >= INSTANT_HOLD_S) instant = true
+            } else {
+                run = 0.0
+                fraction += dt / row.seconds
+            }
         }
-        val last = samples.last().c
+        val last = effective(samples.last().c)
         val ref = rowFor(rows, last) ?: rows.first()
-        var held = 0.0
-        for (i in 1 until samples.size) {
-            val a = samples[i - 1]; val b = samples[i]
-            val dt = b.t - a.t
-            if (dt > 0 && dt <= MAX_GAP_S && minOf(a.c, b.c) + EPS >= ref.tempC) held += dt
+        // seconds at or above the reference row (for an instant reference: the run in progress, towards INSTANT_HOLD_S)
+        val held = if (ref.instant) run else {
+            var h = 0.0
+            for (i in 1 until samples.size) {
+                val a = samples[i - 1]; val b = samples[i]
+                val dt = b.t - a.t
+                if (dt > 0 && dt <= MAX_GAP_S && effective(minOf(a.c, b.c)) + EPS >= ref.tempC) h += dt
+            }
+            h
         }
         val done = instant || fraction >= 1.0 - EPS
         return PasteurResult(

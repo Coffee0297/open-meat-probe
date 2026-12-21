@@ -131,6 +131,8 @@ class AppContainer(private val app: Context) {
 
     fun setAlert(kind: AlertKind, on: Boolean) { scope.launch { settings.setAlert(kind, on) } }
 
+    fun dismissFullScreenHint() { scope.launch { settings.setFullScreenHintSeen() } }
+
     fun setUnit(unit: TempUnit) { scope.launch { settings.setUnit(unit) } }
 
     /** Connects to a real thermometer and keeps the cook alive in the foreground service. */

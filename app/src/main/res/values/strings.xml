@@ -30,6 +30,7 @@
     <string name="status_connecting">Connecting …</string>
     <string name="status_connected">Connected</string>
     <string name="status_reconnecting">Connection lost, trying again …</string>
+    <string name="status_bluetooth_off">Bluetooth is off. Turn it on to reconnect.</string>
     <string name="status_simulated">Simulated thermometer</string>
     <string name="status_syncing">Asking the thermometer for its state …</string>
     <string name="signal_lost_banner">The probe has lost its connection to the base.</string>
@@ -123,6 +124,8 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="fullscreen_hint">The pull alarm will only be a heads-up notification, not a full-screen alarm over the lock screen, until you allow full-screen notifications.</string>
+    <string name="fullscreen_open_settings">Allow full-screen alarm</string>
     <string name="settings_unit">Temperature unit</string>
     <string name="unit_celsius">°C</string>
     <string name="unit_fahrenheit">°F</string>
@@ -153,6 +156,7 @@
     <string name="notification_title">Core %1$s</string>
     <string name="notification_waiting_title">Waiting for the thermometer</string>
     <string name="notification_text_waiting">No time estimate yet</string>
+    <string name="notification_bluetooth_off">Bluetooth is off</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
@@ -258,12 +262,12 @@
     <string name="pasteur_title">Pasteurisation guidance</string>
     <string name="pasteur_progress">%1$d %% of the time needed at the temperatures reached</string>
     <string name="pasteur_held">Held %1$s of %2$s at or above %3$s</string>
-    <string name="pasteur_instant_reached">Reached %1$s, where the table needs no hold time.</string>
+    <string name="pasteur_instant_reached">Held at or above %1$s for 30 s, where the table needs no more hold time.</string>
     <string name="pasteur_held_instant">Held %1$s at or above %2$s.</string>
     <string name="pasteur_below_table">The core is below %1$s, the lowest temperature in the table, so nothing counts yet.</string>
     <string name="pasteur_done">The table time is reached.</string>
     <string name="pasteur_not_done">Not yet reached.</string>
-    <string name="pasteur_disclaimer">Guidance based on USDA FSIS industry tables; probe placement and your thermometer\'s accuracy matter; not a guarantee.</string>
+    <string name="pasteur_disclaimer">Guidance based on USDA FSIS industry tables. Readings are whole degrees, so each counts 0.5 °C lower, and the instant row counts only after 30 s. Probe placement and your thermometer\'s accuracy matter; not a guarantee.</string>
     <string name="pasteur_no_data">No readings yet.</string>
 
     <!-- Custom alerts -->

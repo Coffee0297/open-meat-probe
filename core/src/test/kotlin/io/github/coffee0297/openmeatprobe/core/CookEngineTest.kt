@@ -212,6 +212,15 @@ class CookEngineTest {
         assertTrue(back.single().cleared)
     }
 
+    @Test fun connection_lost_while_waiting_for_bluetooth_and_recovers() {
+        val e = engine()
+        e.onProbe(probe(20), t0)
+        assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(e.tick(t0 + 5_000, t0, LinkState.WAITING_FOR_BLUETOOTH)))
+        assertTrue(e.tick(t0 + 6_000, t0, LinkState.WAITING_FOR_BLUETOOTH).isEmpty())   // once, stays raised
+        val back = e.tick(t0 + 8_000, t0 + 7_000, LinkState.CONNECTED)
+        assertTrue(back.single().cleared)
+    }
+
     @Test fun silence_is_not_checked_when_never_connected() {
         val e = engine()
         assertTrue(e.tick(t0 + 500_000, null, LinkState.DISCONNECTED).isEmpty())

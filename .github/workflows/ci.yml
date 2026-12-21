@@ -15,7 +15,9 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest lint
+      # assembleRelease builds the minified, shrunk variant (R8 rules, resource shrinking, lintVital) without the real
+      # key, so it is left unsigned here; the release workflow signs it. A break in the release build shows up on every push.
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease lint
       - uses: actions/upload-artifact@v4
         with:
           name: open-meat-probe-debug

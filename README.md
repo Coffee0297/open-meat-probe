@@ -47,7 +47,7 @@ The time estimate has only been checked against simulated cooks: typically withi
 The app gives guidance, not a guarantee, and is not a food-safety device.
 
 - Safe minimum temperatures come from the USDA FSIS "Safe Minimum Internal Temperature Chart" (fetched and read 2026-12-21): https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart. Beef, pork, veal and lamb cuts and fish 145 °F (62.8 °C, with a 3 minute rest for the meat cuts); ground meat 160 °F (71.1 °C); poultry 165 °F (73.9 °C). A preset below the minimum is marked, never hidden.
-- The optional pasteurisation card follows FSIS-GD-2021-14 (Revised Appendix A, December 2021), Tables 2-4: time at temperature for a 7-log reduction of Salmonella in meat and poultry. The guideline is written for industrial plants; probe placement and thermometer accuracy matter. Sources and how the tables were read: [docs/FOOD_SAFETY_SOURCE.md](docs/FOOD_SAFETY_SOURCE.md).
+- The optional pasteurisation card follows FSIS-GD-2021-14 (Revised Appendix A, December 2021), Tables 2-4: time at temperature for a 7-log reduction of Salmonella in meat and poultry. Readings are whole degrees, so each is counted 0.5 °C lower before it is rounded down to a table row (no interpolation); the instant row (no hold time) only counts once the core has stayed at or above it for 30 seconds, and a gap of more than 90 seconds in the readings counts for nothing. The guideline is written for industrial plants; probe placement and thermometer accuracy matter. Sources and how the tables were read: [docs/FOOD_SAFETY_SOURCE.md](docs/FOOD_SAFETY_SOURCE.md).
 
 ## Privacy
 

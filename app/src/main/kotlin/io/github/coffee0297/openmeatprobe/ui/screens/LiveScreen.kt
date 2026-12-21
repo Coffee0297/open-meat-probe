@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import android.os.Build
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
@@ -57,12 +58,13 @@ import io.github.coffee0297.openmeatprobe.cook.ControllerState
 import io.github.coffee0297.openmeatprobe.core.CookNote
 import io.github.coffee0297.openmeatprobe.ui.AlertText
 import io.github.coffee0297.openmeatprobe.ui.Export
+import io.github.coffee0297.openmeatprobe.ui.FullScreenHint
 import io.github.coffee0297.openmeatprobe.ui.chart.CookChartBlock
 import io.github.coffee0297.openmeatprobe.ui.chart.liveChartData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit, onSettings: () -> Unit) {
+fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit, onSettings: () -> Unit, fullScreenHintSeen: Boolean = true) {
     val context = LocalContext.current
     val container = context.container
     val controller = container.controller
@@ -106,6 +108,10 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
                         }
                     }
                 }
+            }
+
+            if (FullScreenHint.showOnLive(Build.VERSION.SDK_INT, rememberFullScreenAllowed(), fullScreenHintSeen)) {
+                FullScreenCard(onDismiss = container::dismissFullScreenHint)
             }
 
             Text(statusText(state), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("connection_status"))
@@ -205,6 +211,7 @@ private fun statusText(s: ControllerState): String = when (s.link) {
     LinkState.CONNECTING -> stringResource(R.string.status_connecting)
     LinkState.CONNECTED -> if (s.syncing) stringResource(R.string.status_syncing) else stringResource(R.string.status_connected)
     LinkState.RECONNECTING -> stringResource(R.string.status_reconnecting)
+    LinkState.WAITING_FOR_BLUETOOTH -> stringResource(R.string.status_bluetooth_off)
     LinkState.SIMULATED -> stringResource(R.string.status_simulated)
 }
 

@@ -1,6 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ble
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -9,7 +10,10 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import io.github.coffee0297.openmeatprobe.cook.Clock
 import io.github.coffee0297.openmeatprobe.core.LinkState
@@ -26,7 +30,10 @@ import kotlinx.coroutines.launch
  * The real thermometer over Bluetooth LE: connectGatt with autoConnect=false on the LE transport,
  * one serialised [GattQueue], notifications on the data characteristic, writes (without response)
  * to the command characteristic only (see [WriteGuard]). Reconnects with [Backoff] after a loss.
- * Callers hold BLUETOOTH_CONNECT before calling [connect]; a missing permission ends in DISCONNECTED.
+ * Callers hold BLUETOOTH_CONNECT before calling [connect]. Only [disconnect] ends the session: with Bluetooth off the
+ * state is WAITING_FOR_BLUETOOTH and the link reconnects when the adapter turns on; a failed or hung attempt
+ * (no callback within [ConnectWatchdog.DEFAULT_MS], connectGatt returning null) and a timed-out GATT operation
+ * close the gatt and retry with back-off.
  */
 @SuppressLint("MissingPermission")
 class GattThermometerLink(
@@ -35,7 +42,8 @@ class GattThermometerLink(
 ) : ThermometerLink {
     private val _state = MutableStateFlow(LinkState.DISCONNECTED)
     private val _incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
-    private val queue = GattQueue()
+    private val queue = GattQueue(onTimeout = { resetLink() })
+    private val watchdog = ConnectWatchdog(scope) { resetLink() }
 
     @Volatile private var gatt: BluetoothGatt? = null
     @Volatile private var command: BluetoothGattCharacteristic? = null
@@ -44,6 +52,17 @@ class GattThermometerLink(
     private var retry = 0
     private var everConnected = false
     private var retryJob: Job? = null
+    private var receiverRegistered = false
+
+    private val adapterReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            if (userClosed) return
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> waitForBluetooth()
+                BluetoothAdapter.STATE_ON -> if (_state.value == LinkState.WAITING_FOR_BLUETOOTH) { retry = 0; open() }
+            }
+        }
+    }
 
     override val state: StateFlow<LinkState> = _state
     override val incoming: SharedFlow<ByteArray> = _incoming
@@ -57,32 +76,78 @@ class GattThermometerLink(
         retry = 0
         everConnected = false
         _state.value = LinkState.CONNECTING
+        registerReceiver()
         open()
+    }
+
+    private fun registerReceiver() {
+        if (receiverRegistered) return
+        context.registerReceiver(adapterReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        receiverRegistered = true
+    }
+
+    private fun unregisterReceiver() {
+        if (!receiverRegistered) return
+        receiverRegistered = false
+        try { context.unregisterReceiver(adapterReceiver) } catch (e: IllegalArgumentException) { /* not registered */ }
     }
 
     private fun open() {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         val addr = address
-        if (adapter == null || !adapter.isEnabled || addr == null) { giveUp(); return }
+        when (OpenPlan.decide(adapter != null, adapter?.isEnabled == true, addr != null)) {
+            OpenAction.GIVE_UP -> { giveUp(); return }
+            OpenAction.WAIT_FOR_BLUETOOTH -> { waitForBluetooth(); return }
+            OpenAction.CONNECT -> Unit
+        }
         try {
             gatt?.close()
-            val device = adapter.getRemoteDevice(addr)
-            gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+            gatt = null
+            val g = adapter!!.getRemoteDevice(addr!!).connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+            if (g == null) { onLost(); return }   // the stack refused: a failed attempt, retry with back-off
+            gatt = g
+            watchdog.start()
         } catch (e: SecurityException) {
-            giveUp()
+            onLost()   // permission revoked or not yet effective: keep trying, the cook goes on
         } catch (e: IllegalArgumentException) {
-            giveUp()
+            giveUp()   // not a Bluetooth address: nothing to retry
         }
+    }
+
+    /** Bluetooth is off (or restarting): stay in a lost state, keep the session, reconnect when the adapter is on. */
+    private fun waitForBluetooth() {
+        if (userClosed) return
+        retryJob?.cancel()
+        watchdog.cancel()
+        command = null
+        queue.abort()
+        val g = gatt
+        gatt = null
+        try { g?.close() } catch (e: SecurityException) { /* permission revoked */ }
+        _state.value = LinkState.WAITING_FOR_BLUETOOTH
     }
 
     private fun giveUp() {
         userClosed = true
+        watchdog.cancel()
+        unregisterReceiver()
         _state.value = LinkState.DISCONNECTED
+    }
+
+    /** A hung attempt or GATT operation: drop this gatt and go through the normal lost path (back-off, retry). */
+    private fun resetLink() {
+        if (userClosed) return
+        val g = gatt
+        gatt = null
+        try { g?.disconnect(); g?.close() } catch (e: SecurityException) { /* permission revoked */ }
+        onLost()
     }
 
     override fun disconnect() {
         userClosed = true
         retryJob?.cancel()
+        watchdog.cancel()
+        unregisterReceiver()
         queue.abort()
         command = null
         val g = gatt
@@ -93,8 +158,10 @@ class GattThermometerLink(
 
     private fun onLost() {
         command = null
+        watchdog.cancel()
         queue.abort()
         if (userClosed) return
+        if (context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false) { waitForBluetooth(); return }
         _state.value = if (everConnected) LinkState.RECONNECTING else LinkState.CONNECTING
         retryJob?.cancel()
         retryJob = scope.launch {
@@ -109,7 +176,7 @@ class GattThermometerLink(
         val c = command ?: return false
         if (_state.value != LinkState.CONNECTED) return false
         if (!WriteGuard.allowsFrameWrite(c.service?.uuid, c.uuid, frame)) return false
-        return queue.run { writeCommand(g, c, frame) } == BluetoothGatt.GATT_SUCCESS
+        return queue.run(GattQueue.Op(GattQueue.Kind.WRITE_CHARACTERISTIC, c.uuid)) { writeCommand(g, c, frame) } == BluetoothGatt.GATT_SUCCESS
     }
 
     private fun writeCommand(g: BluetoothGatt, c: BluetoothGattCharacteristic, frame: ByteArray): Boolean =
@@ -127,10 +194,12 @@ class GattThermometerLink(
     private suspend fun enableNotifications(g: BluetoothGatt, data: BluetoothGattCharacteristic) {
         val cccd = data.getDescriptor(Uuids.CCCD)
         if (!WriteGuard.allowsNotifyEnable(data.service?.uuid, data.uuid) || cccd == null) { g.disconnect(); return }
-        val status = queue.run {
+        val status = queue.run(GattQueue.Op(GattQueue.Kind.WRITE_DESCRIPTOR, cccd.uuid)) {
             g.setCharacteristicNotification(data, true) && writeDescriptor(g, cccd)
         }
+        if (g !== gatt) return   // the link was reset or closed meanwhile
         if (status != BluetoothGatt.GATT_SUCCESS) { g.disconnect(); return }
+        watchdog.cancel()
         retry = 0
         everConnected = true
         _state.value = LinkState.CONNECTED
@@ -165,9 +234,13 @@ class GattThermometerLink(
             scope.launch { enableNotifications(g, data) }
         }
 
-        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) = queue.complete(status)
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            if (g === gatt) queue.complete(GattQueue.Op(GattQueue.Kind.WRITE_DESCRIPTOR, d.uuid), status)
+        }
 
-        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = queue.complete(status)
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (g === gatt) queue.complete(GattQueue.Op(GattQueue.Kind.WRITE_CHARACTERISTIC, c.uuid), status)
+        }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
             if (c.uuid == Uuids.DATA) _incoming.tryEmit(value.copyOf())

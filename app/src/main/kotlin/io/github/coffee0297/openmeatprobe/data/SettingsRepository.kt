@@ -28,6 +28,8 @@ data class Settings(
     val unit: TempUnit = TempUnit.C,
     val alerts: AlertSettings = AlertSettings.ALL,
     val plan: CookPlan = CookController.DEFAULT_PLAN,
+    /** The one-time full-screen alarm hint on the live screen was dismissed. */
+    val fullScreenHintSeen: Boolean = false,
 )
 
 private object Keys {
@@ -42,6 +44,7 @@ private object Keys {
     val autoSend = booleanPreferencesKey("plan_auto_send")
     val category = stringPreferencesKey("plan_category")
     val planSaved = booleanPreferencesKey("plan_saved")
+    val fullScreenHintSeen = booleanPreferencesKey("fullscreen_hint_seen")
 }
 
 fun Preferences.toSettings(): Settings {
@@ -63,6 +66,7 @@ fun Preferences.toSettings(): Settings {
         unit = if (this[Keys.unit] == TempUnit.F.name) TempUnit.F else TempUnit.C,
         alerts = AlertSettings(enabled),
         plan = plan,
+        fullScreenHintSeen = this[Keys.fullScreenHintSeen] == true,
     )
 }
 
@@ -70,6 +74,8 @@ class SettingsRepository(private val context: Context) {
     val settings: Flow<Settings> = context.settingsStore.data.map { it.toSettings() }
 
     suspend fun setUnit(unit: TempUnit) { context.settingsStore.edit { it[Keys.unit] = unit.name } }
+
+    suspend fun setFullScreenHintSeen() { context.settingsStore.edit { it[Keys.fullScreenHintSeen] = true } }
 
     suspend fun setAlert(kind: AlertKind, on: Boolean) { context.settingsStore.edit { it[Keys.alert(kind)] = on } }
 

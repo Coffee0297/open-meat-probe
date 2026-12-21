@@ -30,6 +30,7 @@
     <string name="status_connecting">Forbinder …</string>
     <string name="status_connected">Forbundet</string>
     <string name="status_reconnecting">Forbindelsen er væk. Prøver igen …</string>
+    <string name="status_bluetooth_off">Bluetooth er slået fra. Slå det til for at oprette forbindelsen igen.</string>
     <string name="status_simulated">Simuleret termometer</string>
     <string name="status_syncing">Spørger termometeret om dets tilstand …</string>
     <string name="signal_lost_banner">Proben har mistet forbindelsen til basen.</string>
@@ -123,6 +124,8 @@
 
     <!-- Settings -->
     <string name="settings_title">Indstillinger</string>
+    <string name="fullscreen_hint">Trækalarmen bliver kun en pop-op-notifikation og ikke en alarm i fuld skærm over låseskærmen, før du tillader notifikationer i fuld skærm.</string>
+    <string name="fullscreen_open_settings">Tillad alarm i fuld skærm</string>
     <string name="settings_unit">Temperaturenhed</string>
     <string name="unit_celsius">°C</string>
     <string name="unit_fahrenheit">°F</string>
@@ -153,6 +156,7 @@
     <string name="notification_title">Kerne %1$s</string>
     <string name="notification_waiting_title">Venter på termometeret</string>
     <string name="notification_text_waiting">Ingen tidsvurdering endnu</string>
+    <string name="notification_bluetooth_off">Bluetooth er slået fra</string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostik</string>
@@ -258,12 +262,12 @@
     <string name="pasteur_title">Vejledning om pasteurisering</string>
     <string name="pasteur_progress">%1$d %% af den nødvendige tid ved de opnåede temperaturer</string>
     <string name="pasteur_held">Holdt %1$s af %2$s ved eller over %3$s</string>
-    <string name="pasteur_instant_reached">Nåede %1$s, hvor tabellen ikke kræver holdetid.</string>
+    <string name="pasteur_instant_reached">Holdt ved eller over %1$s i 30 s, hvor tabellen ikke kræver mere holdetid.</string>
     <string name="pasteur_held_instant">Holdt %1$s ved eller over %2$s.</string>
     <string name="pasteur_below_table">Kernen er under %1$s, den laveste temperatur i tabellen, så der tælles ikke noget med endnu.</string>
     <string name="pasteur_done">Tabellens tid er nået.</string>
     <string name="pasteur_not_done">Endnu ikke nået.</string>
-    <string name="pasteur_disclaimer">Vejledning baseret på USDA FSIS\' tabeller til industrien. Probens placering og dit termometers nøjagtighed har betydning. Ingen garanti.</string>
+    <string name="pasteur_disclaimer">Vejledning baseret på USDA FSIS\' tabeller til industrien. Målingerne er hele grader, så hver tæller 0,5 °C lavere, og den øjeblikkelige række tæller først efter 30 s. Probens placering og dit termometers nøjagtighed har betydning. Ingen garanti.</string>
     <string name="pasteur_no_data">Ingen målinger endnu.</string>
 
     <!-- Custom alerts -->

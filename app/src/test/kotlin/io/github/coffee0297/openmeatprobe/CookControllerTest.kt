@@ -179,4 +179,20 @@ class CookControllerTest {
         repeat(250) { r.fake.emit(probeFrame(20)); runCurrent() }
         assertEquals(CookController.LOG_SIZE, r.controller.log.value.size)
     }
+
+    @Test fun bluetooth_off_mid_cook_keeps_the_session_and_the_lost_alarm() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        r.fake.emit(probeFrame(30), baseFrame()); runCurrent()
+        r.fake._state.value = LinkState.WAITING_FOR_BLUETOOTH
+        advanceTimeBy(2_000)
+        val s = r.controller.state.value
+        assertTrue("the session stays active (the service keeps running)", s.active)
+        assertEquals(AlertKind.CONNECTION_LOST, s.alarm?.kind)
+        r.fake._state.value = LinkState.CONNECTED
+        advanceTimeBy(2_000)
+        assertNull(r.controller.state.value.alarm)
+        r.controller.disconnect()
+        assertTrue(!r.controller.state.value.active)   // only an explicit disconnect ends it
+    }
 }

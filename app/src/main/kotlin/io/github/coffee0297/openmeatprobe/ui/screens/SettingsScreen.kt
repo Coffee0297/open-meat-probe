@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import android.os.Build
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.data.SWITCHABLE_ALERTS
 import io.github.coffee0297.openmeatprobe.data.Settings
+import io.github.coffee0297.openmeatprobe.ui.FullScreenHint
 
 private fun label(k: AlertKind): Int = when (k) {
     AlertKind.FIVE_MINUTES -> R.string.alert_switch_five_minutes
@@ -66,6 +68,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (FullScreenHint.showInSettings(Build.VERSION.SDK_INT, rememberFullScreenAllowed())) FullScreenCard(onDismiss = null)
             Text(stringResource(R.string.settings_unit), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(

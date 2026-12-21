@@ -2,7 +2,11 @@ package io.github.coffee0297.openmeatprobe.core
 
 enum class Phase { COOKING, RESTING, DONE }
 
-enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING, SIMULATED }
+/**
+ * [WAITING_FOR_BLUETOOTH]: the adapter is off (or was restarted); the link waits for it and reconnects by itself.
+ * Only [DISCONNECTED] means the user ended the session.
+ */
+enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING, WAITING_FOR_BLUETOOTH, SIMULATED }
 
 enum class AlertKind(val loops: Boolean) {
     PULL(true), FIVE_MINUTES(false), SIGNAL_LOST(true), CONNECTION_LOST(true),
@@ -160,7 +164,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val out = ArrayList<AlertEvent>()
         val connected = link == LinkState.CONNECTED || link == LinkState.SIMULATED
         val silent = connected && lastHeardMs != null && nowMs - lastHeardMs > SILENCE_MS
-        val lost = silent || link == LinkState.RECONNECTING
+        val lost = silent || link == LinkState.RECONNECTING || link == LinkState.WAITING_FOR_BLUETOOTH
         if (lost && !firedConnection) { firedConnection = true; raise(out, AlertKind.CONNECTION_LOST) }
         else if (!lost && firedConnection) { firedConnection = false; out += AlertEvent(AlertKind.CONNECTION_LOST, cleared = true) }
         setpoint.update(nowMs)

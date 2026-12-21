@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.AlarmInfo
+import io.github.coffee0297.openmeatprobe.core.LinkState
 import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.cook.ControllerState
 import io.github.coffee0297.openmeatprobe.ui.AlertText
@@ -78,7 +79,8 @@ class CookService : Service() {
     }
 
     private fun statusText(s: ControllerState): String =
-        s.remainingSec?.let { getString(R.string.time_left, Format.duration(this, it)) } ?: getString(R.string.notification_text_waiting)
+        if (s.link == LinkState.WAITING_FOR_BLUETOOTH) getString(R.string.notification_bluetooth_off)
+        else s.remainingSec?.let { getString(R.string.time_left, Format.duration(this, it)) } ?: getString(R.string.notification_text_waiting)
 
     private fun render(s: ControllerState) {
         val nm = getSystemService(NotificationManager::class.java)

@@ -189,11 +189,13 @@ No INTERNET permission, no analytics, no accounts.
   the ground-meat presets finish at 72 C.
 - **Pasteurisation** (`foodsafety/Pasteurization.kt`): tables are kept in published degrees F and converted to C in
   code: Table 2 (meat, 7-log column, FSIS-GD-2021-14 p.35) and the derived poultry maximum of Tables 3 and 4 (12 % fat,
-  p.37-38, the derivation follows p.36 and p.39). For each interval of readings the temperature is the lower of the two,
+  p.37-38, the derivation follows p.36 and p.39). Each reading is evaluated as (reading - 0.5 C), because the thermometer
+  reports whole degrees with unknown rounding. For each interval the temperature is the lower of the two,
   the row is the last table row at or below it (never interpolated up; below the lowest row counts nothing), and
-  `fraction += dt / required`. Any reading at or above the "instant" row (70 C meat, 74 C poultry) means done.
-  Intervals longer than 90 s count for nothing (lost connection, resumed cook). The "held X of Y min at or above T" line
-  uses the row of the latest reading. The card is guidance only: the guideline is written for industrial plants and
+  `fraction += dt / required`. The "instant" row (70 C meat, 74 C poultry, as published) counts only for an interval whose
+  both endpoints are at or above it, and finishes the cook once such intervals have followed each other for 30 s.
+  Intervals longer than 90 s count for nothing and break that run (lost connection, resumed cook). The "held X of Y min at
+  or above T" line uses the row of the latest reading (for the instant row: the run so far out of 30 s). The card is guidance only: the guideline is written for industrial plants and
   assumes humidity and come-up conditions a probe cannot measure.
 - **Custom alerts**: `CustomAlert` / `CustomAlertEvaluator` in `:core`, stored in Room (`custom_alert`), evaluated by
   `CookEngine` on every probe 1 frame and every tick (so a time alert fires without a new reading) and raised as
@@ -234,3 +236,24 @@ No INTERNET permission, no analytics, no accounts.
   GitHub secrets and in a backup folder outside the repo; `*.jks` is git-ignored. `.github/workflows/release.yml` runs on
   tags `v*`: tests, decode key, `assembleRelease`, `apksigner verify`, release with the APK and a `.sha256`.
 - **Food-safety figures**: USDA chart read 2026-12-21 (see Milestone 6 notes); ground-meat presets finish at 72 C.
+
+## Release 0.1.1 fixes
+
+- **Bluetooth off or restarted mid-cook**: `LinkState.WAITING_FOR_BLUETOOTH` (core). `GattThermometerLink` no longer gives up when
+  the adapter is disabled; it enters that state, keeps the session (`ControllerState.active` stays true, so `CookService` keeps
+  running and the engine keeps the CONNECTION_LOST alarm: the engine treats RECONNECTING and WAITING_FOR_BLUETOOTH as lost) and
+  a `BluetoothAdapter.ACTION_STATE_CHANGED` receiver (registered in `connect`, removed in `disconnect`) reconnects when the
+  adapter turns on. Only `disconnect()` (the user) ends a session; an invalid address or a device without a Bluetooth adapter
+  still gives up. `SecurityException` is a failed attempt (back-off retry). The live screen says "Bluetooth is off. Turn it on
+  to reconnect." and the foreground notification "Bluetooth is off". The decision lives in `OpenPlan` (tested on the JVM).
+- **Failed or hung connect**: `connectGatt` returning null is a failed attempt (back-off). `ConnectWatchdog` (20 s from
+  `connectGatt` until notifications are enabled) closes the gatt and retries.
+- **GattQueue**: each pending operation is tagged with `Op(kind, uuid)`; `complete` ignores callbacks that do not match the
+  operation in flight, and the link ignores callbacks from a gatt that is no longer current. A timeout (5 s) calls
+  `onTimeout`, which resets the link (disconnect, close, back-off reconnect) instead of carrying on.
+- **Full-screen alarm (Android 14+)**: `FullScreenHint` checks `NotificationManager.canUseFullScreenIntent()`. When it is false a
+  one-line card (button to `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`) is shown in Settings and, until dismissed, once on the
+  live screen (`fullScreenHintSeen` in DataStore).
+- **Release build in CI**: the push/PR job also runs `:app:assembleRelease` (minified, shrunk, unsigned without the key). The
+  instrumented tests still run on the debug build: running them against a minified build would need keep rules for the app's
+  own classes and a separate test build type; not done.

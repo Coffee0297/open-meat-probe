@@ -41,7 +41,8 @@ fun PasteurCard(samples: List<Sample>, category: PasteurCategory, unit: TempUnit
                 Text(stringResource(R.string.pasteur_progress, pct), modifier = Modifier.testTag("pasteur_progress"))
                 val line = when {
                     r.belowTable -> stringResource(R.string.pasteur_below_table, Format.degUnit(r.lowestC, unit))
-                    r.requiredSec <= 0.0 -> stringResource(R.string.pasteur_instant_reached, Format.degUnit(r.referenceC, unit))
+                    r.requiredSec <= 0.0 && r.done -> stringResource(R.string.pasteur_instant_reached, Format.degUnit(r.referenceC, unit))
+                    r.requiredSec <= 0.0 -> stringResource(R.string.pasteur_held, dur(context, r.heldSec), dur(context, Pasteurization.INSTANT_HOLD_S), Format.degUnit(r.referenceC, unit))
                     else -> stringResource(R.string.pasteur_held, dur(context, r.heldSec), dur(context, r.requiredSec), Format.degUnit(r.referenceC, unit))
                 }
                 Text(line, modifier = Modifier.testTag("pasteur_line"))

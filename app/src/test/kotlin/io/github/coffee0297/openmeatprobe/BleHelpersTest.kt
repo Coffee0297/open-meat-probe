@@ -2,12 +2,16 @@ package io.github.coffee0297.openmeatprobe
 
 import io.github.coffee0297.openmeatprobe.ble.Backoff
 import io.github.coffee0297.openmeatprobe.ble.FrameSplitter
+import io.github.coffee0297.openmeatprobe.ble.ConnectWatchdog
 import io.github.coffee0297.openmeatprobe.ble.GattQueue
 import io.github.coffee0297.openmeatprobe.ble.NameFilter
+import io.github.coffee0297.openmeatprobe.ble.OpenAction
+import io.github.coffee0297.openmeatprobe.ble.OpenPlan
 import io.github.coffee0297.openmeatprobe.ble.Uuids
 import io.github.coffee0297.openmeatprobe.ble.WriteGuard
 import io.github.coffee0297.openmeatprobe.core.Frames
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -69,22 +73,75 @@ class BleHelpersTest {
         assertFalse(NameFilter.isThermometer(null))
     }
 
+    private val writeA = GattQueue.Op(GattQueue.Kind.WRITE_CHARACTERISTIC, Uuids.COMMAND)
+    private val writeCccd = GattQueue.Op(GattQueue.Kind.WRITE_DESCRIPTOR, Uuids.CCCD)
+
     @Test fun gatt_queue_runs_one_operation_at_a_time() = runTest {
         val q = GattQueue(timeoutMs = 1000)
         val order = ArrayList<String>()
-        val a = async { q.run { order += "a-start"; true }.also { order += "a-done" } }
-        val b = async { q.run { order += "b-start"; true }.also { order += "b-done" } }
+        val a = async { q.run(writeA) { order += "a-start"; true }.also { order += "a-done" } }
+        val b = async { q.run(writeA) { order += "b-start"; true }.also { order += "b-done" } }
         runCurrent()
         assertEquals(listOf("a-start"), order)   // b must not start before a completes
-        q.complete(0); runCurrent()
+        assertTrue(q.complete(writeA, 0)); runCurrent()
         assertEquals(listOf("a-start", "a-done", "b-start"), order)
-        q.complete(0); runCurrent()
+        assertTrue(q.complete(writeA, 0)); runCurrent()
         assertEquals(0, a.await()); assertEquals(0, b.await())
     }
 
     @Test fun gatt_queue_times_out_and_reports_refusal() = runTest {
+        var timeouts = 0
+        val q = GattQueue(timeoutMs = 1000, onTimeout = { timeouts++ })
+        assertEquals(GattQueue.FAILED, q.run(writeA) { false })
+        assertEquals(0, timeouts)   // a refusal is not a timeout
+        assertEquals(GattQueue.FAILED, q.run(writeA) { true })   // nobody completes it: timeout (virtual time)
+        assertEquals(1, timeouts)   // the owner is told to reset the link
+    }
+
+    @Test fun a_callback_for_another_operation_is_ignored() = runTest {
         val q = GattQueue(timeoutMs = 1000)
-        assertEquals(GattQueue.FAILED, q.run { false })
-        assertEquals(GattQueue.FAILED, q.run { true })   // nobody completes it: timeout (virtual time)
+        val a = async { q.run(writeCccd) { true } }
+        runCurrent()
+        assertFalse(q.complete(writeA, 0))                                    // wrong kind and characteristic
+        assertFalse(q.complete(GattQueue.Op(GattQueue.Kind.WRITE_DESCRIPTOR, Uuids.DATA), 0))   // wrong descriptor
+        assertFalse(a.isCompleted)
+        assertTrue(q.complete(writeCccd, 0)); runCurrent()
+        assertEquals(0, a.await())
+    }
+
+    @Test fun a_late_callback_after_a_timeout_cannot_complete_the_next_operation() = runTest {
+        val q = GattQueue(timeoutMs = 1000)
+        val first = async { q.run(writeCccd) { true } }
+        advanceTimeBy(1001); runCurrent()
+        assertEquals(GattQueue.FAILED, first.await())
+        val second = async { q.run(writeA) { true } }
+        runCurrent()
+        assertFalse("the late descriptor callback must not complete the characteristic write", q.complete(writeCccd, 0))
+        runCurrent()
+        assertFalse(second.isCompleted)
+        assertTrue(q.complete(writeA, 0)); runCurrent()
+        assertEquals(0, second.await())
+    }
+
+    @Test fun open_decision_never_gives_up_just_because_bluetooth_is_off() {
+        assertEquals(OpenAction.CONNECT, OpenPlan.decide(adapterPresent = true, adapterEnabled = true, hasAddress = true))
+        assertEquals(OpenAction.WAIT_FOR_BLUETOOTH, OpenPlan.decide(adapterPresent = true, adapterEnabled = false, hasAddress = true))
+        assertEquals(OpenAction.GIVE_UP, OpenPlan.decide(adapterPresent = false, adapterEnabled = false, hasAddress = true))
+        assertEquals(OpenAction.GIVE_UP, OpenPlan.decide(adapterPresent = true, adapterEnabled = true, hasAddress = false))
+    }
+
+    @Test fun connect_watchdog_fires_after_the_timeout_unless_cancelled_or_restarted() = runTest {
+        var fired = 0
+        val w = ConnectWatchdog(backgroundScope, 20_000) { fired++ }
+        w.start(); advanceTimeBy(19_999); runCurrent()
+        assertEquals(0, fired)
+        advanceTimeBy(2); runCurrent()
+        assertEquals(1, fired)
+        w.start(); advanceTimeBy(10_000); w.cancel(); advanceTimeBy(30_000); runCurrent()
+        assertEquals(1, fired)
+        w.start(); advanceTimeBy(15_000); w.start(); advanceTimeBy(15_000); runCurrent()   // restart resets the clock
+        assertEquals(1, fired)
+        advanceTimeBy(5_001); runCurrent()
+        assertEquals(2, fired)
     }
 }
