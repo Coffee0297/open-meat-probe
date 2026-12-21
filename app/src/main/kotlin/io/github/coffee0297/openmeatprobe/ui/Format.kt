@@ -35,6 +35,17 @@ object Format {
         return (if (text.contains('.') || text.contains(',')) whole else text) + "°"
     }
 
+    /** Time since the start of a cook: "4:05" or "1:02:03". */
+    fun elapsed(seconds: Double): String {
+        val t = Math.round(seconds).coerceAtLeast(0)
+        val h = t / 3600; val m = t % 3600 / 60; val sec = t % 60
+        return if (h > 0) String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, sec) else String.format(java.util.Locale.ROOT, "%d:%02d", m, sec)
+    }
+
+    /** Date and time of a cook's start in the user's style. */
+    fun dateTime(context: Context, ms: Long): String =
+        DateFormat.getMediumDateFormat(context).format(Date(ms)) + " " + DateFormat.getTimeFormat(context).format(Date(ms))
+
     /** Clock time in the user's 12 or 24 hour style. */
     fun clock(context: Context, ms: Long): String = DateFormat.getTimeFormat(context).format(Date(ms))
 

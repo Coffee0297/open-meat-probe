@@ -42,3 +42,27 @@ fun baseFrame(alarm: Boolean = false): ByteArray = Frames.withChecksum(byteArray
 fun versionFrame(): ByteArray = Frames.withChecksum(byteArrayOf(
     0xcc.toByte(), 0xdd.toByte(), 0x0a, 0xff.toByte(), 0x10, 0x15, 0x0f, 2, 0,
 ))
+
+/** In-memory [io.github.coffee0297.openmeatprobe.data.CookDao] with the same replace and cascade rules as the real tables. */
+class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
+    val cooks = LinkedHashMap<Long, io.github.coffee0297.openmeatprobe.data.CookEntity>()
+    val readings = ArrayList<io.github.coffee0297.openmeatprobe.data.ReadingEntity>()
+    val notes = ArrayList<io.github.coffee0297.openmeatprobe.data.NoteEntity>()
+    private var next = 1L
+    override suspend fun insertCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity): Long { val id = next++; cooks[id] = c.copy(id = id); return id }
+    override suspend fun updateCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity) { cooks[c.id] = c }
+    override suspend fun insertReadings(r: List<io.github.coffee0297.openmeatprobe.data.ReadingEntity>) {
+        for (x in r) { readings.removeAll { it.cookId == x.cookId && it.t == x.t }; readings += x }
+    }
+    override suspend fun insertNote(n: io.github.coffee0297.openmeatprobe.data.NoteEntity): Long { val id = next++; notes += n.copy(id = id); return id }
+    override suspend fun deleteNote(id: Long) { notes.removeAll { it.id == id } }
+    override suspend fun endOpenCooks() { for ((k, v) in cooks) if (!v.ended) cooks[k] = v.copy(ended = true) }
+    override suspend fun openCook() = cooks.values.filter { !it.simulated && !it.ended }.maxByOrNull { it.startMs }
+    override suspend fun cook(id: Long) = cooks[id]
+    override suspend fun readings(id: Long) = readings.filter { it.cookId == id }.sortedBy { it.t }
+    override suspend fun notes(id: Long) = notes.filter { it.cookId == id }.sortedBy { it.t }
+    override fun notesFlow(id: Long) = kotlinx.coroutines.flow.flowOf(notes.filter { it.cookId == id })
+    override fun summaries() = kotlinx.coroutines.flow.flowOf(emptyList<io.github.coffee0297.openmeatprobe.data.CookSummary>())
+    override suspend fun notesWithPhotos(id: Long) = notes.filter { it.cookId == id && it.photoPath != null }
+    override suspend fun deleteCook(id: Long) { cooks.remove(id); readings.removeAll { it.cookId == id }; notes.removeAll { it.cookId == id } }
+}

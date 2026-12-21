@@ -136,3 +136,42 @@ No INTERNET permission, no analytics, no accounts.
   apart and the engine reports a lost connection).
 - CI has a second job, `UI tests (emulator)`, that runs `:app:connectedDebugAndroidTest` on an API 34 x86_64
   emulator (reactivecircus/android-emulator-runner, KVM enabled first).
+
+## Milestone 5 notes (how it was built)
+
+- **Chart**: `ui/chart/CookChart.kt`, a Compose Canvas port of `drawChart` (no chart library). The y scale is `Rail.scale`
+  (same as the rail), the time axis `ChartMath.tMax` / `stepMinutes` in `:core` (at least 10 minutes, last reading + 5 %,
+  forecast end + 8 %, at most 5 labels). Measured curve solid, forecast (`Eta.forecast`, 18 points, only while more than
+  30 s remain and the estimate is OK) dotted, goal line solid, pull temperature dashed (only when carry-over exceeds
+  0.5 degrees), pull time as a vertical dotted line, dot at the latest reading, notes as dots on the time axis (tap one to
+  open it). The `contentDescription` reads "Cook chart. Core temperature now ..., goal ..., about ... left, notes: n".
+  The legend sentences follow what is drawn. History rows use `MiniChart` (line and goal only).
+- **Database version 2** (`MIGRATION_1_2`, schemas 1.json and 2.json in `app/schemas`, also used as androidTest assets):
+  `cook` (id, startMs, simulated, title, plan fields ovenC/goalC/shape/weightKg/thicknessCm/rest, phase, pullT/pullC/pullRise,
+  peakC/riseC, ended), `reading` (cookId, t, c, probe; unique on cookId+t, replace on conflict, cascade delete), `note`
+  (cookId, t, text, photoPath nullable, cascade delete). Times are seconds since `cook.startMs` (epoch ms).
+- **Writing**: `CookController` queues every write on one channel (ordered): the cook row when the first reading arrives
+  and when phase, pull, result or plan change; new readings in batches (the last stored reading is rewritten if the same
+  second was overwritten); notes. A cook is real unless it was started with `startSimulated`; simulated cooks and their
+  notes live in memory only and their photo files are not kept in history. Starting another cook (`newCook`, or the
+  simulator) marks the stored cook `ended`; it stays in history. Disconnecting a real cook does not end it.
+- **Resume**: `CookController.resume()` (called by `AppContainer` after the calibrations load) restores the latest real,
+  not-ended cook through `CookEngine.restore` when its last reading is less than 8 hours old (`now - (start + lastT)`).
+  A restored cook does not re-raise the pull alert and never re-updates the calibration. The start screen then says the
+  cook is saved; connecting carries on with the same cook and appends readings.
+- **Notes**: `addNote(text, photoPath)` pins a note at the cook's current second (never before the last reading). Quick
+  chips fill the text field. Photos: Photo Picker (`PickVisualMedia`, copied to `files/photos/`) or `TakePicture` into a
+  `FileProvider` uri in the same folder; no CAMERA permission is declared. Photos are shown upright using EXIF.
+  Notes appear on the chart, in a list under it (live and detail) and open in a dialog with the photo.
+- **CSV** (`CookCsv` in `:core`, share sheet via `Export`, FileProvider `cache/exports/`, `ACTION_SEND` `text/csv`):
+  UTF-8, `;` separator, CRLF. File name `open-meat-probe-YYYY-MM-DD-HH-mm.csv` from the start time (UTC).
+  Block 1: header `seconds;iso_time;core_c;phase;probe`, one row per reading, `iso_time` UTC with milliseconds,
+  `phase` is `cooking` or `resting` (from the pull time on), `probe` is 1. If there are notes, an empty line follows and
+  block 2: header `seconds;iso_time;note;photo`, one row per note (text quoted when it holds `;`, `"` or a line break; the
+  photo column is the file name). Available from the live screen (also for a simulated cook, from memory) and cook detail.
+- **History** (start screen button): list with date, duration, goal, peak, thumbnail; detail has the full chart, plan,
+  pull and result, notes with photos, CSV export, delete (confirm dialog, also deletes the photo files) and
+  "Cook this again", which copies the stored plan into the current plan (the calibration stays per shape) and returns
+  to the start screen, or to the live screen when a thermometer is connected.
+- Tests: `ChartAndCsvTest` (core), `CookPersistenceTest` (JVM, fake DAO), androidTest `CookDaoTest` (in-memory Room),
+  `MigrationTest` (`MigrationTestHelper`, 1 to 2), `NotesAndHistoryTest` (simulated cook, note, history empty state).

@@ -15,6 +15,14 @@ import io.github.coffee0297.openmeatprobe.data.AppDatabase
 import io.github.coffee0297.openmeatprobe.data.DataStoreDeviceStore
 import io.github.coffee0297.openmeatprobe.data.SettingsRepository
 import io.github.coffee0297.openmeatprobe.service.CookService
+import android.net.Uri
+import androidx.core.content.FileProvider
+import io.github.coffee0297.openmeatprobe.core.RestMethod
+import io.github.coffee0297.openmeatprobe.core.Shape
+import io.github.coffee0297.openmeatprobe.data.CookEntity
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +37,7 @@ class AppContainer(private val app: Context) {
     val scanner = Scanner(app)
 
     val settings = SettingsRepository(app)
-    private val db by lazy { AppDatabase.create(app) }
+    val db by lazy { AppDatabase.create(app) }
 
     /** Clock speed of the simulated thermometer; instrumented tests raise it to reach the pull alarm quickly. */
     @Volatile var simulatedSpeed = SimulatedThermometerLink.DEFAULT_SPEED
@@ -42,6 +50,7 @@ class AppContainer(private val app: Context) {
             override fun simulated(): ThermometerLink = SimulatedThermometerLink(scope, speed = simulatedSpeed)
         },
         calibrations = db.calibrations(),
+        cooks = db.cooks(),
     )
 
     init {
@@ -50,6 +59,7 @@ class AppContainer(private val app: Context) {
             controller.setAlerts(first.alerts)
             controller.setPlan(first.plan)
             controller.loadCalibrations()
+            controller.resume()
             settings.settings.map { it.alerts }.distinctUntilChanged().collect { controller.setAlerts(it) }
         }
     }
@@ -58,6 +68,44 @@ class AppContainer(private val app: Context) {
     fun updatePlan(plan: CookPlan) {
         controller.setPlan(plan)
         scope.launch { settings.savePlan(plan) }
+    }
+
+    // ---- notes, photos, history ----
+
+    private val photoDir get() = File(app.filesDir, "photos").apply { mkdirs() }
+
+    /** A new empty file for a photo (camera target or copy of a picked image). */
+    fun newPhotoFile(): File = File(photoDir, "note-" + UUID.randomUUID() + ".jpg")
+
+    fun photoUri(file: File): Uri = FileProvider.getUriForFile(app, app.packageName + ".fileprovider", file)
+
+    /** Copies a picked image into the app's private photo folder; null when it cannot be read. */
+    suspend fun importPhoto(source: Uri): File? = withContext(Dispatchers.IO) {
+        val out = newPhotoFile()
+        try {
+            val input = app.contentResolver.openInputStream(source) ?: return@withContext null
+            input.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+            out
+        } catch (e: Exception) { out.delete(); null }
+    }
+
+    /** Deletes the photo files of a cook, then the cook with its readings and notes. */
+    suspend fun deleteCook(id: Long) = withContext(Dispatchers.IO) {
+        val dao = db.cooks()
+        for (n in dao.notesWithPhotos(id)) n.photoPath?.let { File(it).delete() }
+        dao.deleteCook(id)
+    }
+
+    /** "Cook this again": the stored plan becomes the current plan (the calibration stays per shape). */
+    fun cookAgain(c: CookEntity) {
+        val old = controller.state.value.plan
+        updatePlan(
+            CookPlan(
+                ovenC = c.ovenC, goalC = c.goalC, shape = Shape.entries.firstOrNull { it.name == c.shape } ?: old.shape,
+                weightKg = c.weightKg, thicknessCm = c.thicknessCm,
+                rest = RestMethod.entries.firstOrNull { it.name == c.rest }, autoSend = old.autoSend,
+            ),
+        )
     }
 
     fun setAlert(kind: AlertKind, on: Boolean) { scope.launch { settings.setAlert(kind, on) } }

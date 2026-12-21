@@ -48,7 +48,11 @@ import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.PlanHints
 import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.cook.ControllerState
+import io.github.coffee0297.openmeatprobe.core.CookNote
 import io.github.coffee0297.openmeatprobe.ui.AlertText
+import io.github.coffee0297.openmeatprobe.ui.Export
+import io.github.coffee0297.openmeatprobe.ui.chart.CookChartBlock
+import io.github.coffee0297.openmeatprobe.ui.chart.liveChartData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +64,8 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
     val probe = cook.probe
     val base = cook.base
     var confirmNew by remember { mutableStateOf(false) }
+    var addingNote by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<CookNote?>(null) }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.live_title)) },
@@ -101,6 +107,23 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
             HeroCard(state, unit)
             if (probe?.noSignal == true) Text(stringResource(R.string.signal_lost_banner), color = MaterialTheme.colorScheme.error)
 
+            liveChartData(state)?.let { data ->
+                CookChartBlock(data, unit, onNoteClick = { viewing = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { addingNote = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("add_note")) {
+                        Text(stringResource(R.string.add_note))
+                    }
+                    OutlinedButton(
+                        onClick = { controller.csvCook()?.let { Export.share(context, it) } },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("export_csv"),
+                    ) { Text(stringResource(R.string.export_csv)) }
+                }
+                if (state.notes.isNotEmpty()) {
+                    Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall)
+                    NoteList(state.notes, onOpen = { viewing = it })
+                }
+            }
+
             if (cook.phase == Phase.COOKING) {
                 Button(
                     onClick = controller::markPulled,
@@ -135,6 +158,13 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
             }
         }
     }
+    if (addingNote) {
+        AddNoteDialog(
+            onSave = { text, photo -> controller.addNote(text, photo?.path); addingNote = false },
+            onDismiss = { addingNote = false },
+        )
+    }
+    viewing?.let { NoteViewDialog(it, onDismiss = { viewing = null }) }
     if (confirmNew) {
         AlertDialog(
             onDismissRequest = { confirmNew = false },

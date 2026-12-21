@@ -163,4 +163,60 @@
     <string name="direction_in">Received</string>
     <string name="direction_out">Sent</string>
     <string name="direction_note">Note</string>
+    <!-- Chart -->
+    <string name="chart_desc_now">Cook chart. Core temperature now %1$s.</string>
+    <string name="chart_desc_goal">Goal %1$s.</string>
+    <string name="chart_desc_left">About %1$s left.</string>
+    <string name="chart_desc_notes">Notes: %1$d.</string>
+    <string name="chart_legend_measured">The solid line is the measured core temperature.</string>
+    <string name="chart_legend_forecast">The dotted line is the expected course.</string>
+    <string name="chart_legend_pull">The dashed horizontal line is the pull temperature, the solid one is the goal.</string>
+    <string name="chart_legend_goal">The solid horizontal line is the goal.</string>
+    <string name="chart_legend_pulled">The vertical line is when the meat came out.</string>
+    <string name="chart_legend_notes">Dots on the time axis are notes.</string>
+
+    <!-- Notes -->
+    <string name="add_note">Add note</string>
+    <string name="note_dialog_title">Add a note</string>
+    <string name="note_hint">What happened?</string>
+    <string name="note_chip_foil">Wrapped in foil</string>
+    <string name="note_chip_heat_down">Turned down the heat</string>
+    <string name="note_chip_turned">Turned</string>
+    <string name="note_chip_wood">Added wood</string>
+    <string name="note_choose_photo">Choose photo</string>
+    <string name="note_take_photo">Take photo</string>
+    <string name="note_photo_attached">Photo attached</string>
+    <string name="note_remove_photo">Remove photo</string>
+    <string name="note_save">Save note</string>
+    <string name="note_photo_failed">The photo could not be saved.</string>
+    <string name="note_time">At %1$s</string>
+    <string name="notes_title">Notes</string>
+    <string name="note_photo_description">Photo for the note at %1$s</string>
+    <string name="close">Close</string>
+
+    <!-- Export -->
+    <string name="export_csv">Export CSV</string>
+    <string name="export_csv_chooser">Share the cook as CSV</string>
+    <string name="export_failed">Could not export the cook.</string>
+
+    <!-- History -->
+    <string name="open_history">History</string>
+    <string name="history_title">History</string>
+    <string name="history_empty">No cooks yet. Cooks with a real thermometer are saved here.</string>
+    <string name="history_duration">Duration %1$s</string>
+    <string name="history_goal">Goal %1$s</string>
+    <string name="history_peak">Peak %1$s</string>
+    <string name="history_in_progress">In progress</string>
+    <string name="history_thumbnail">Chart of the cook</string>
+    <string name="detail_title">Cook</string>
+    <string name="detail_plan">Plan: oven %1$s, goal %2$s</string>
+    <string name="detail_pull">Taken out at %1$s, %2$s</string>
+    <string name="detail_result">Peak %1$s, rose %2$s during the rest (expected %3$s)</string>
+    <string name="detail_no_notes">No notes for this cook.</string>
+    <string name="cook_again">Cook this again</string>
+    <string name="delete_cook">Delete</string>
+    <string name="delete_cook_title">Delete this cook?</string>
+    <string name="delete_cook_text">The readings, notes and photos of this cook are deleted. This cannot be undone.</string>
+    <string name="delete_cook_confirm">Delete the cook</string>
+    <string name="resume_hint">The latest cook is saved. Connect again to carry on with it.</string>
 </resources>

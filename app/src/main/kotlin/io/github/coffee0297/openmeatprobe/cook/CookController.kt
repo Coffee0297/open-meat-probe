@@ -19,6 +19,16 @@ import io.github.coffee0297.openmeatprobe.core.SetpointTracker
 import io.github.coffee0297.openmeatprobe.core.Units
 import io.github.coffee0297.openmeatprobe.data.CalibrationDao
 import io.github.coffee0297.openmeatprobe.data.CalibrationEntity
+import io.github.coffee0297.openmeatprobe.data.CookDao
+import io.github.coffee0297.openmeatprobe.data.CookEntity
+import io.github.coffee0297.openmeatprobe.data.NoteEntity
+import io.github.coffee0297.openmeatprobe.data.ReadingEntity
+import io.github.coffee0297.openmeatprobe.core.CookNote
+import io.github.coffee0297.openmeatprobe.core.CookResult
+import io.github.coffee0297.openmeatprobe.core.CsvCook
+import io.github.coffee0297.openmeatprobe.core.PullInfo
+import io.github.coffee0297.openmeatprobe.core.Sample
+import kotlinx.coroutines.channels.Channel
 import io.github.coffee0297.openmeatprobe.core.Shape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -57,6 +67,8 @@ data class ControllerState(
     val draftTargetC: Int? = null,
     /** The base unit still showed its alarm after all silence attempts. */
     val silenceFailed: Boolean = false,
+    /** Notes pinned to the cook in progress (kept in memory for simulated cooks). */
+    val notes: List<CookNote> = emptyList(),
 ) {
     val active: Boolean get() = link != LinkState.DISCONNECTED
 }
@@ -73,6 +85,7 @@ class CookController(
     private val wallClock: Clock = Clock.System,
     plan: CookPlan = DEFAULT_PLAN,
     private val calibrations: CalibrationDao? = null,
+    private val cooks: CookDao? = null,
     private var alerts: AlertSettings = AlertSettings.ALL,
 ) {
     private var engine = CookEngine(plan, alerts)
@@ -91,6 +104,20 @@ class CookController(
     private var gotProbe = false
     private var alarm: AlarmInfo? = null
     private var logId = 0L
+    private var notes: List<CookNote> = emptyList()
+    private var cookSimulated = false
+    private var cookRef: CookRef? = null
+    private var persistedSamples = 0
+    private var persistedLast: Sample? = null
+    private var persistedRow: CookEntity? = null
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    /** The database id of the cook being stored, known once the first write ran. */
+    private class CookRef { @Volatile var id: Long? = null }
+
+    init {
+        if (cooks != null) scope.launch { for (w in writes) try { w() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e } }
+    }
 
     private val _state = MutableStateFlow(snapshot())
     val state: StateFlow<ControllerState> = _state
@@ -107,6 +134,7 @@ class CookController(
 
     fun connect(address: String) {
         scope.launch { store.setLastDevice(address) }
+        if (cookSimulated) newCook()
         attach(factory.gatt())
         link!!.connect(address)
         publish()
@@ -123,6 +151,7 @@ class CookController(
     fun startSimulated() {
         detach()
         newCook()
+        cookSimulated = true
         attach(factory.simulated())
         link!!.connect(null)
         publish()
@@ -152,7 +181,10 @@ class CookController(
 
     /** Throws away the cook in progress and starts a clean one with the same plan. */
     fun newCook() {
+        endStoredCook()
         engine = CookEngine(engine.currentPlan, alerts)
+        notes = emptyList()
+        cookSimulated = false
         persistedCalibration = null
         silenceFailed = false
         alarm = null
@@ -331,6 +363,105 @@ class CookController(
         return ok
     }
 
+    // ---- cook history, notes, resume ----
+
+    /** The cook in progress as CSV input (real or simulated), or null while there is no reading. */
+    fun csvCook(): CsvCook? {
+        val c = engine.state
+        val start = c.startMs ?: return null
+        if (c.samples.isEmpty()) return null
+        return CsvCook(start, c.samples, c.pull?.t, notes)
+    }
+
+    /** Pins a note to the current time of the cook; false when the cook has no reading yet. */
+    fun addNote(text: String, photoPath: String? = null): Boolean {
+        val start = engine.state.startMs ?: return false
+        val last = engine.state.samples.lastOrNull() ?: return false
+        val t = maxOf(last.t, Units.jsRound((nowMs() - start) / 1000.0).toDouble())
+        val note = CookNote(t, text.trim(), photoPath)
+        notes = notes + note
+        if (!cookSimulated && cooks != null) {
+            persist() // makes sure the cook row exists before the note
+            val ref = cookRef
+            if (ref != null) writes.trySend { ref.id?.let { id -> cooks.insertNote(NoteEntity(cookId = id, t = t, text = note.text, photoPath = photoPath)) } }
+        }
+        publish()
+        return true
+    }
+
+    /**
+     * Puts back the unfinished real cook if its last reading is less than 8 hours old (the web app's init).
+     * Returns true when one was restored. Call once at start-up, before any connection.
+     */
+    suspend fun resume(): Boolean {
+        val dao = cooks ?: return false
+        if (link != null || engine.state.samples.isNotEmpty()) return false
+        val row = dao.openCook() ?: return false
+        val readings = dao.readings(row.id)
+        val last = readings.lastOrNull() ?: return false
+        val now = wallClock.nowMs()
+        if (now - (row.startMs + Units.jsRound(last.t * 1000)) >= RESUME_MAX_AGE_MS) return false
+        val samples = readings.map { Sample(it.t, it.c) }
+        val phase = Phase.entries.firstOrNull { it.name == row.phase } ?: Phase.COOKING
+        val pull = if (row.pullT != null && row.pullC != null) PullInfo(row.pullT, row.pullC, row.pullRise ?: 0.0) else null
+        val result = if (row.peakC != null && row.riseC != null) CookResult(row.peakC, row.riseC, row.pullRise ?: 0.0) else null
+        engine.restore(row.startMs, samples, phase, pull, result, now)
+        notes = dao.notes(row.id).map { CookNote(it.t, it.text, it.photoPath, it.id) }
+        cookSimulated = false
+        cookRef = CookRef().also { it.id = row.id }
+        persistedSamples = samples.size; persistedLast = samples.last(); persistedRow = rowOf(row.id)
+        publish()
+        return true
+    }
+
+    private fun rowOf(id: Long?): CookEntity {
+        val c = engine.state; val p = engine.currentPlan
+        return CookEntity(
+            id = id ?: 0, startMs = c.startMs ?: 0, simulated = false,
+            ovenC = p.ovenC, goalC = p.goalC, shape = p.shape.name, weightKg = p.weightKg, thicknessCm = p.thicknessCm, rest = p.rest?.name,
+            phase = c.phase.name, pullT = c.pull?.t, pullC = c.pull?.c, pullRise = c.pull?.rise,
+            peakC = c.result?.peakC, riseC = c.result?.riseC,
+        )
+    }
+
+    /** Queues the new readings and any change of the cook row, in order, for a real cook. */
+    private fun persist() {
+        val dao = cooks ?: return
+        val c = engine.state
+        if (cookSimulated || link?.simulated == true || c.samples.isEmpty() || c.startMs == null) return
+        var ref = cookRef
+        if (ref == null) {
+            ref = CookRef(); cookRef = ref
+            persistedSamples = 0; persistedLast = null; persistedRow = null
+            writes.trySend { dao.endOpenCooks() }
+        }
+        val row = rowOf(ref.id)
+        if (persistedRow == null || row.copy(id = 0) != persistedRow!!.copy(id = 0)) {
+            persistedRow = row
+            val r = ref
+            writes.trySend {
+                val id = r.id
+                if (id == null) r.id = dao.insertCook(row.copy(id = 0)) else dao.updateCook(row.copy(id = id))
+            }
+        }
+        // Samples are appended, or the last one is overwritten (same second); rewrite the last stored one if it changed.
+        val n = c.samples.size
+        val from = if (persistedSamples in 1..n && persistedLast == c.samples[persistedSamples - 1]) persistedSamples else maxOf(0, persistedSamples - 1)
+        if (from < n) {
+            val batch = c.samples.subList(from, n).toList()
+            persistedSamples = n; persistedLast = c.samples.last()
+            val r = ref
+            writes.trySend { r.id?.let { id -> dao.insertReadings(batch.map { ReadingEntity(cookId = id, t = it.t, c = it.c) }) } }
+        }
+    }
+
+    /** The stored cook stays in history but is not resumed. */
+    private fun endStoredCook() {
+        val dao = cooks ?: return
+        if (cookRef != null) writes.trySend { dao.endOpenCooks() }
+        cookRef = null; persistedSamples = 0; persistedLast = null; persistedRow = null
+    }
+
     // ---- state and log ----
 
     private fun snapshot(): ControllerState {
@@ -347,11 +478,13 @@ class CookController(
             nowMs = now,
             draftTargetC = draft,
             silenceFailed = silenceFailed,
+            notes = notes,
         )
     }
 
     private fun publish() {
         syncCalibration()
+        persist()
         _state.value = snapshot()
     }
 
@@ -384,6 +517,7 @@ class CookController(
         const val SILENCE_TRIES = 6
         const val SILENCE_EVERY_MS = 300L
         const val DRAFT_DEBOUNCE_MS = 700L
+        const val RESUME_MAX_AGE_MS = 8 * 3600 * 1000L
 
         /** The web app's defaults, until the stored plan is loaded. */
         val DEFAULT_PLAN = CookPlan(

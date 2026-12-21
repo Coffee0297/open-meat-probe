@@ -34,7 +34,7 @@ import io.github.coffee0297.openmeatprobe.ui.Permissions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onPlan: () -> Unit) {
+fun StartScreen(hasSavedCook: Boolean, onHistory: () -> Unit, onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onPlan: () -> Unit) {
     val context = LocalContext.current
     var denied by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -49,6 +49,7 @@ fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: ()
         ) {
             Text(stringResource(R.string.start_title), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.start_body), style = MaterialTheme.typography.bodyLarge)
+            if (hasSavedCook) Text(stringResource(R.string.resume_hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resume_hint"))
             Button(
                 onClick = {
                     if (Permissions.hasConnect(context)) onConnect()
@@ -61,6 +62,9 @@ fun StartScreen(onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: ()
                 onClick = onSimulate,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("start_simulated"),
             ) { Text(stringResource(R.string.try_simulated)) }
+            TextButton(onClick = onHistory, modifier = Modifier.heightIn(min = 48.dp).testTag("open_history")) {
+                Text(stringResource(R.string.open_history))
+            }
             TextButton(onClick = onPlan, modifier = Modifier.heightIn(min = 48.dp).testTag("open_plan")) {
                 Text(stringResource(R.string.open_plan))
             }

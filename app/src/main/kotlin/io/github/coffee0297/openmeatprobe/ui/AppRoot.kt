@@ -12,7 +12,11 @@ import androidx.navigation.compose.rememberNavController
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.ui.screens.DiagnosticsScreen
 import io.github.coffee0297.openmeatprobe.data.Settings
+import io.github.coffee0297.openmeatprobe.ui.screens.CookDetailScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.HistoryScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.LiveScreen
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import io.github.coffee0297.openmeatprobe.ui.screens.PlanScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.SettingsScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.ScanScreen
@@ -25,6 +29,8 @@ object Routes {
     const val DIAGNOSTICS = "diagnostics"
     const val SETTINGS = "settings"
     const val PLAN = "plan"
+    const val HISTORY = "history"
+    const val DETAIL = "cook"
 }
 
 @Composable
@@ -51,6 +57,8 @@ fun AppRoot(alarmOpens: Int) {
     NavHost(nav, startDestination = startRoute) {
         composable(Routes.START) {
             StartScreen(
+                hasSavedCook = state.cook.samples.isNotEmpty(),
+                onHistory = { nav.navigate(Routes.HISTORY) },
                 onConnect = { nav.navigate(Routes.SCAN) },
                 onSimulate = { container.startSimulated() },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
@@ -70,6 +78,21 @@ fun AppRoot(alarmOpens: Int) {
                 unit = settings.unit,
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.HISTORY) {
+            HistoryScreen(settings.unit, onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("${Routes.DETAIL}/$id") })
+        }
+        composable("${Routes.DETAIL}/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            CookDetailScreen(
+                id = entry.arguments?.getLong("id") ?: 0L,
+                unit = settings.unit,
+                onBack = { nav.popBackStack() },
+                onCookAgain = { cook ->
+                    container.cookAgain(cook)
+                    // Back to the start screen, or the live screen when a thermometer is connected.
+                    nav.navigate(if (state.active) Routes.LIVE else Routes.START) { launchSingleTop = true; popUpTo(Routes.START) { inclusive = state.active } }
+                },
             )
         }
         composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack() }) }
