@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +58,7 @@ fun CustomAlertsCard(unit: TempUnit, modifier: Modifier = Modifier) {
     var editing by remember { mutableStateOf<CustomAlert?>(null) }
     Card(modifier.fillMaxWidth().testTag("custom_alerts_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (rows.isEmpty()) Text(stringResource(R.string.custom_none))
             for (e in rows) {
                 val a = fromEntity(e)

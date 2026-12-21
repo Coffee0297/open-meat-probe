@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +54,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
     val container = LocalContext.current.container
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.settings_title)) },
+            title = { Text(stringResource(R.string.settings_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -64,7 +66,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.settings_unit), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_unit), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = settings.unit == TempUnit.C, onClick = { container.setUnit(TempUnit.C) },
@@ -75,7 +77,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                     label = { Text(stringResource(R.string.unit_fahrenheit)) }, modifier = Modifier.testTag("unit_f"),
                 )
             }
-            Text(stringResource(R.string.settings_alerts), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_alerts), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.settings_alerts_hint), style = MaterialTheme.typography.bodyMedium)
             for (kind in SWITCHABLE_ALERTS) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {

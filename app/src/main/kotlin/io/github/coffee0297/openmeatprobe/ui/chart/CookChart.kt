@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +76,7 @@ fun chartDescription(data: ChartData, unit: TempUnit): String {
     parts += stringResource(R.string.chart_desc_now, Format.degUnit(last.c, unit))
     data.goalC?.let { parts += stringResource(R.string.chart_desc_goal, Format.degUnit(it, unit)) }
     if (ChartMath.showForecast(data.remainingSec)) parts += stringResource(R.string.chart_desc_left, Format.duration(context, data.remainingSec!!))
-    if (data.notes.isNotEmpty()) parts += stringResource(R.string.chart_desc_notes, data.notes.size)
+    if (data.notes.isNotEmpty()) parts += pluralStringResource(R.plurals.chart_desc_notes, data.notes.size, data.notes.size)
     return parts.joinToString(" ")
 }
 

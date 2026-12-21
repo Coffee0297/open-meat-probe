@@ -1,0 +1,353 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Open Meat Probe</string>
+
+    <!-- Start screen -->
+    <string name="start_title">Open Meat Probe</string>
+    <string name="start_body">Uofficiel app til trådløse stegetermometre fra JOYBIBIQ. Den forbinder aldrig til internettet.</string>
+    <string name="connect_thermometer">Forbind termometer</string>
+    <string name="try_simulated">Prøv med et simuleret termometer</string>
+    <string name="permission_needed">Der skal bruges Bluetooth-tilladelse for at finde og tale med termometeret. Du kan give den i systemindstillingerne for denne app.</string>
+    <string name="open_settings">Indstillinger</string>
+    <string name="open_plan">Stegeplan</string>
+    <string name="open_diagnostics">Diagnostik</string>
+    <string name="back">Tilbage</string>
+
+    <!-- Scan screen -->
+    <string name="scan_title">Find termometer</string>
+    <string name="scan_searching">Søger efter termometre i nærheden. Tænd termometeret, og hold det tæt på.</string>
+    <string name="scan_none_yet">Der er ikke fundet noget termometer endnu.</string>
+    <string name="scan_bluetooth_off">Bluetooth er slået fra.</string>
+    <string name="turn_on_bluetooth">Slå Bluetooth til</string>
+    <string name="signal_strength">Signal %1$d dBm</string>
+    <string name="connect_to_device">Forbind til %1$s</string>
+
+    <!-- Live screen -->
+    <string name="live_title">Stegning</string>
+    <string name="core_temperature">Kernetemperatur</string>
+    <string name="core_temp_none">Ingen måling endnu</string>
+    <string name="status_not_connected">Ikke forbundet</string>
+    <string name="status_connecting">Forbinder …</string>
+    <string name="status_connected">Forbundet</string>
+    <string name="status_reconnecting">Forbindelsen er væk. Prøver igen …</string>
+    <string name="status_simulated">Simuleret termometer</string>
+    <string name="status_syncing">Spørger termometeret om dets tilstand …</string>
+    <string name="signal_lost_banner">Proben har mistet forbindelsen til basen.</string>
+    <string name="setpoint_label">Alarm på termometeret</string>
+    <string name="setpoint_none">Ikke kendt endnu</string>
+    <string name="setpoint_decrease">Sæt alarmtemperaturen en grad ned</string>
+    <string name="setpoint_increase">Sæt alarmtemperaturen en grad op</string>
+    <string name="base_battery">Batteri i basen: %1$s</string>
+    <string name="probe_battery">Batteri i proben: %1$s</string>
+    <string name="battery_empty">næsten tomt</string>
+    <string name="battery_low">lavt</string>
+    <string name="battery_half">halvt</string>
+    <string name="battery_full">fuldt</string>
+    <string name="time_left">Cirka %1$s tilbage</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d t</string>
+    <string name="duration_hours_minutes">%1$d t %2$d min</string>
+    <string name="disconnect">Afbryd forbindelsen</string>
+
+    <!-- Hero -->
+    <string name="core_temp_value">%1$s</string>
+    <string name="lead_no_goal">Intet mål sat</string>
+    <string name="lead_pull_at">Tag ud ved %1$s</string>
+    <string name="lead_goal">Mål %1$s</string>
+    <string name="lead_pull_now">Tag kødet ud nu</string>
+    <string name="lead_goal_reached">Målet er nået</string>
+    <string name="lead_resting">Hviler</string>
+    <string name="lead_peaked">Toppede ved %1$s</string>
+    <string name="eta_rises_to">Det stiger til cirka %1$s under hvilen.</string>
+    <string name="eta_soon">Når som helst nu</string>
+    <string name="eta_in">om cirka %1$s, kl. %2$s</string>
+    <string name="eta_collecting">Samler målinger …</string>
+    <string name="eta_too_early">For tidligt at spå om tiden</string>
+    <string name="eta_not_rising">Temperaturen stiger ikke endnu</string>
+    <string name="eta_oven_cold">Ovnen er ikke varm nok til målet</string>
+    <string name="eta_reached">Temperaturen er nået</string>
+    <string name="eta_risen_since">Steget %1$s siden udtagning ved %2$s</string>
+    <string name="eta_rose">Steg %1$s under hvilen</string>
+    <string name="sub_range">Sandsynligvis mellem %1$s og %2$s.</string>
+    <string name="sub_rough">Groft skøn uden ovntemperatur.</string>
+    <string name="sub_too_early">Estimatet kommer, når kernen er steget et par grader.</string>
+    <string name="sub_expected_peak">Forventet top omkring %1$s.</string>
+    <string name="sub_predicted">Forventet eftervarme var %1$s. Næste skøn for samme form er justeret.</string>
+    <string name="rail_goal">mål</string>
+    <string name="rail_pull">ud</string>
+    <string name="rail_description">Skala for kernetemperaturen, %1$s</string>
+    <string name="phase_hint_resting">Lad proben sidde i, så måler appen, hvor meget kernen stiger.</string>
+    <string name="phase_hint_done">Loggen er gemt, til du starter en ny stegning.</string>
+    <string name="meat_is_out">Kødet er taget ud</string>
+    <string name="undo_pull">Fortryd, det steger stadig</string>
+    <string name="stop_alarm">Stop alarm</string>
+    <string name="ok">OK</string>
+    <string name="new_cook">Start en ny stegning</string>
+    <string name="new_cook_confirm_title">Start en ny stegning?</string>
+    <string name="new_cook_confirm_text">Det sletter loggen for den nuværende stegning og starter forfra.</string>
+    <string name="new_cook_confirm">Slet loggen og start forfra</string>
+    <string name="cancel">Annuller</string>
+
+    <!-- Plan -->
+    <string name="plan_title">Stegeplan</string>
+    <string name="plan_oven">Ovn eller grill (%1$s)</string>
+    <string name="plan_goal">Færdig efter hvile (%1$s)</string>
+    <string name="plan_shape">Form</string>
+    <string name="shape_flat">Flad</string>
+    <string name="shape_oblong">Aflang</string>
+    <string name="shape_round">Rund</string>
+    <string name="plan_weight">Vægt (kg)</string>
+    <string name="plan_thickness">Tykkelse (cm)</string>
+    <string name="plan_rest">Sådan hviler kødet</string>
+    <string name="rest_uncovered">Utildækket</string>
+    <string name="rest_foil">Løst under folie</string>
+    <string name="rest_wrapped">Pakket helt ind</string>
+    <string name="plan_no_goal">Skriv den temperatur, kødet skal ende på.</string>
+    <string name="plan_no_oven">Uden ovntemperatur bliver tiden kun et groft skøn, og eftervarmen kan ikke beregnes.</string>
+    <string name="plan_oven_cold">Ovnen er ikke varmere end målet, så kødet når det ikke.</string>
+    <string name="plan_need_thickness">Skriv tykkelsen for at få eftervarmen regnet med.</string>
+    <string name="plan_need_weight">Skriv vægten for at få eftervarmen regnet med.</string>
+    <string name="plan_ready">Forventet eftervarme: %1$s. Tag kødet ud ved %2$s for at ende på %3$s.</string>
+    <string name="plan_adjusted_suffix">Justeret efter dine tidligere stegninger.</string>
+
+    <!-- Thermometer alarm -->
+    <string name="use_pull_temperature">Sæt til udtagningstemperaturen, %1$s</string>
+    <string name="use_pull_temperature_none">Sæt til udtagningstemperaturen</string>
+    <string name="setpoint_note_default">Termometeret bipper selv ved denne temperatur.</string>
+    <string name="setpoint_note_sending">Sender %1$s …</string>
+    <string name="setpoint_note_silent">Termometeret har ikke bekræftet %1$s. Det viser stadig %2$s.</string>
+    <string name="setpoint_note_confirmed">Termometeret har bekræftet %1$s.</string>
+    <string name="auto_send">Hold termometerets alarm på udtagningstemperaturen automatisk</string>
+    <string name="silence_thermometer">Tys termometeret</string>
+    <string name="silence_failed">Termometeret har ikke stoppet sin alarm. Tryk på en knap på basen for at tie den.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Indstillinger</string>
+    <string name="settings_unit">Temperaturenhed</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
+    <string name="settings_alerts">Advarsler</string>
+    <string name="settings_alerts_hint">Hver advarsel viser et banner, afspiller en lyd og vibrerer, når den er slået til.</string>
+    <string name="alert_switch_five_minutes">5 minutter før kødet skal ud</string>
+    <string name="alert_switch_pull">Tid til at tage kødet ud</string>
+    <string name="alert_switch_signal_lost">Probens signal er væk</string>
+    <string name="alert_switch_connection_lost">Forbindelsen til termometeret er væk</string>
+    <string name="alert_switch_low_battery">Lavt batteri</string>
+    <string name="alert_switch_device_alarm">Termometerets egen alarm</string>
+    <string name="alert_switch_rest_peak">Hvilen har toppet</string>
+
+    <!-- Alerts -->
+    <string name="alert_pull_rise">Tag kødet ud nu. Kernen er %1$s.</string>
+    <string name="alert_pull_goal">Måltemperaturen er nået: %1$s.</string>
+    <string name="alert_rest_peak">Hvilen har toppet ved %1$s.</string>
+    <string name="alert_five_minutes">Cirka 5 minutter til kødet skal ud.</string>
+    <string name="alert_signal_lost">Proben har mistet forbindelsen til basen.</string>
+    <string name="alert_connection_lost">Forbindelsen til termometeret er væk. Prøver igen.</string>
+    <string name="alert_low_battery">Lavt batteri i proben eller basen.</string>
+    <string name="alert_device_alarm">Termometeret larmer med sin alarm.</string>
+    <string name="alert_custom">Egen advarsel.</string>
+
+    <!-- Notifications -->
+    <string name="channel_status">Stegning i gang</string>
+    <string name="channel_alarm">Alarmer</string>
+    <string name="notification_title">Kerne %1$s</string>
+    <string name="notification_waiting_title">Venter på termometeret</string>
+    <string name="notification_text_waiting">Ingen tidsvurdering endnu</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostik</string>
+    <string name="diagnostics_empty">Ingen datapakker endnu. Forbind et termometer, eller start simuleringen.</string>
+    <string name="diagnostics_intro">De seneste datapakker, der er sendt og modtaget, nyeste først.</string>
+    <string name="share_diagnostics">Del diagnostik</string>
+    <string name="share_diagnostics_chooser">Del diagnostik</string>
+    <string name="direction_in">Modtaget</string>
+    <string name="direction_out">Sendt</string>
+    <string name="direction_note">Note</string>
+    <!-- Chart -->
+    <string name="chart_desc_now">Kurve over stegningen. Kernetemperaturen er nu %1$s.</string>
+    <string name="chart_desc_goal">Mål %1$s.</string>
+    <string name="chart_desc_left">Cirka %1$s tilbage.</string>
+    <string name="chart_legend_measured">Fuld streg er målt kernetemperatur.</string>
+    <string name="chart_legend_forecast">Prikket er det forventede forløb.</string>
+    <string name="chart_legend_pull">Stiplet vandret er udtagning, fuld vandret er målet.</string>
+    <string name="chart_legend_goal">Fuld vandret streg er målet.</string>
+    <string name="chart_legend_pulled">Den lodrette streg er, hvor kødet blev taget ud.</string>
+    <string name="chart_legend_notes">Prikker på tidsaksen er noter.</string>
+
+    <!-- Notes -->
+    <string name="add_note">Tilføj note</string>
+    <string name="note_dialog_title">Tilføj en note</string>
+    <string name="note_hint">Hvad skete der?</string>
+    <string name="note_chip_foil">Pakket i folie</string>
+    <string name="note_chip_heat_down">Skruet ned for varmen</string>
+    <string name="note_chip_turned">Vendt</string>
+    <string name="note_chip_wood">Lagt træ på</string>
+    <string name="note_choose_photo">Vælg foto</string>
+    <string name="note_take_photo">Tag foto</string>
+    <string name="note_photo_attached">Foto vedhæftet</string>
+    <string name="note_remove_photo">Fjern foto</string>
+    <string name="note_save">Gem note</string>
+    <string name="note_photo_failed">Fotoet kunne ikke gemmes.</string>
+    <string name="note_time">Kl. %1$s</string>
+    <string name="notes_title">Noter</string>
+    <string name="note_photo_description">Foto til noten kl. %1$s</string>
+    <string name="close">Luk</string>
+
+    <!-- Export -->
+    <string name="export_csv">Hent loggen som CSV</string>
+    <string name="export_csv_chooser">Del stegningen som CSV</string>
+    <string name="export_failed">Stegningen kunne ikke eksporteres.</string>
+
+    <!-- History -->
+    <string name="open_history">Historik</string>
+    <string name="history_title">Historik</string>
+    <string name="history_empty">Ingen stegninger endnu. Stegninger med et rigtigt termometer gemmes her.</string>
+    <string name="history_duration">Varighed %1$s</string>
+    <string name="history_goal">Mål %1$s</string>
+    <string name="history_peak">Top %1$s</string>
+    <string name="history_in_progress">I gang</string>
+    <string name="history_thumbnail">Kurve over stegningen</string>
+    <string name="detail_title">Stegning</string>
+    <string name="detail_plan">Plan: ovn %1$s, mål %2$s</string>
+    <string name="detail_pull">Taget ud ved %1$s, %2$s</string>
+    <string name="detail_result">Top %1$s, steg %2$s under hvilen (forventet %3$s)</string>
+    <string name="detail_no_notes">Ingen noter til denne stegning.</string>
+    <string name="cook_again">Steg det igen</string>
+    <string name="delete_cook">Slet</string>
+    <string name="delete_cook_title">Slet denne stegning?</string>
+    <string name="delete_cook_text">Målingerne, noterne og fotoerne fra denne stegning slettes. Det kan ikke fortrydes.</string>
+    <string name="delete_cook_confirm">Slet stegningen</string>
+    <string name="resume_hint">Den seneste stegning er gemt. Forbind igen for at fortsætte den.</string>
+
+    <!-- Presets -->
+    <string name="preset_title">Forvalg</string>
+    <string name="preset_hint">Vælg kød, udskæring og stegegrad for at udfylde sluttemperatur, form og hvilemetode.</string>
+    <string name="preset_below_minimum_chip">%1$s (under USDA\'s minimum)</string>
+    <string name="preset_below_minimum">Dette mål, %1$s, er under USDA\'s sikre minimum på %2$s for denne fødevare. Det er dit valg, men kødet er måske ikke sikkert at spise.</string>
+    <string name="preset_applied">Forvalg anvendt: mål %1$s.</string>
+    <string name="meat_beef">Okse</string>
+    <string name="meat_lamb">Lam</string>
+    <string name="meat_pork">Svin</string>
+    <string name="meat_poultry">Fjerkræ</string>
+    <string name="meat_fish">Fisk</string>
+    <string name="cut_steak">Bøf</string>
+    <string name="cut_chop">Kotelet</string>
+    <string name="cut_roast">Steg</string>
+    <string name="cut_brisket">Bryst</string>
+    <string name="cut_shoulder">Skulder</string>
+    <string name="cut_ground">Hakket</string>
+    <string name="cut_breast">Bryst</string>
+    <string name="cut_thigh">Lår eller trommestik</string>
+    <string name="cut_whole">Hel fugl</string>
+    <string name="cut_fillet">Filet</string>
+    <string name="done_rare">Blodig</string>
+    <string name="done_medium_rare">Medium rare</string>
+    <string name="done_medium">Medium</string>
+    <string name="done_medium_well">Medium well</string>
+    <string name="done_well">Gennemstegt</string>
+    <string name="done_done">Færdig</string>
+    <string name="done_tender">Mør</string>
+    <string name="done_sliceable">Kan skæres</string>
+    <string name="done_pulled">Til pulled</string>
+
+    <!-- Food safety card -->
+    <string name="safety_category">Vejledning om fødevaresikkerhed</string>
+    <string name="category_off">Fra</string>
+    <string name="category_other_meat">Okse, svin, lam</string>
+    <string name="category_poultry">Fjerkræ</string>
+    <string name="pasteur_title">Vejledning om pasteurisering</string>
+    <string name="pasteur_progress">%1$d %% af den nødvendige tid ved de opnåede temperaturer</string>
+    <string name="pasteur_held">Holdt %1$s af %2$s ved eller over %3$s</string>
+    <string name="pasteur_instant_reached">Nåede %1$s, hvor tabellen ikke kræver holdetid.</string>
+    <string name="pasteur_held_instant">Holdt %1$s ved eller over %2$s.</string>
+    <string name="pasteur_below_table">Kernen er under %1$s, den laveste temperatur i tabellen, så der tælles ikke noget med endnu.</string>
+    <string name="pasteur_done">Tabellens tid er nået.</string>
+    <string name="pasteur_not_done">Endnu ikke nået.</string>
+    <string name="pasteur_disclaimer">Vejledning baseret på USDA FSIS\' tabeller til industrien. Probens placering og dit termometers nøjagtighed har betydning. Ingen garanti.</string>
+    <string name="pasteur_no_data">Ingen målinger endnu.</string>
+
+    <!-- Custom alerts -->
+    <string name="custom_title">Egne advarsler</string>
+    <string name="custom_none">Ingen egne advarsler endnu.</string>
+    <string name="custom_add">Tilføj advarsel</string>
+    <string name="custom_edit_title">Egen advarsel</string>
+    <string name="custom_trigger_rises">Temperaturen stiger til</string>
+    <string name="custom_trigger_falls">Temperaturen falder til</string>
+    <string name="custom_trigger_after">Efter minutter</string>
+    <string name="custom_trigger_every">Hvert minut</string>
+    <string name="custom_value_temp">Temperatur (°%1$s)</string>
+    <string name="custom_value_minutes">Minutter</string>
+    <string name="custom_label">Navn</string>
+    <string name="custom_repeat">Gentag</string>
+    <string name="custom_save">Gem</string>
+    <string name="custom_delete">Slet</string>
+    <string name="custom_summary_rises">Ved eller over %1$s</string>
+    <string name="custom_summary_falls">Ved eller under %1$s</string>
+    <string name="custom_summary_after">Efter %1$s min</string>
+    <string name="custom_summary_every">Hvert %1$s. min</string>
+    <string name="custom_summary_repeat">, gentages</string>
+    <string name="alert_switch_custom">Egne advarsler</string>
+    <string name="alert_custom_labelled">%1$s</string>
+
+    <!-- Base controls -->
+    <string name="base_title">Basen</string>
+    <string name="base_wait">Venter på, at basen melder sig.</string>
+    <string name="base_sound">Lyd på basen</string>
+    <string name="base_unit">Display på basen</string>
+    <string name="base_timer_value">Timerværdi (enheden er ubekræftet, sandsynligvis sekunder)</string>
+    <string name="base_timer_set">Sæt timer</string>
+    <string name="base_timer_start">Start timer</string>
+    <string name="base_timer_stop">Stop timer</string>
+    <string name="base_note_sending">Sender …</string>
+    <string name="base_note_confirmed">Bekræftet af termometeret.</string>
+    <string name="base_note_silent">Ikke bekræftet af termometeret.</string>
+
+    <!-- Probe 2 -->
+    <string name="probe2_title">Probe 2</string>
+    <string name="probe2_temp">Probe 2, kerne: %1$s</string>
+    <string name="probe2_setpoint">Alarmtemperatur for probe 2</string>
+    <string name="probe2_battery">Batteri i probe 2: %1$s</string>
+    <string name="probe2_signal_ok">Signal fra probe 2: godt</string>
+    <string name="probe2_signal_lost">Signal fra probe 2: væk</string>
+    <string name="probe_count_line">Prober meldt af basen: %1$d</string>
+    <string name="chart_legend_probe2">Den tynde streg er probe 2.</string>
+
+    <plurals name="chart_desc_notes">
+        <item quantity="one">%1$d note.</item>
+        <item quantity="other">%1$d noter.</item>
+    </plurals>
+    <plurals name="probe_variant_hint">
+        <item quantity="one">Denne base melder %1$d probe. Det er ubekræftet: del gerne diagnostik.</item>
+        <item quantity="other">Denne base melder %1$d prober. Det er ubekræftet: del gerne diagnostik.</item>
+    </plurals>
+
+    <!-- Diagnostics: decoded frames -->
+    <string name="frame_invalid">Ugyldig datapakke</string>
+    <string name="frame_probe">Probe %1$d: %2$d °C, alarm %3$d °C, batteri %4$d</string>
+    <string name="frame_no_signal">intet signal</string>
+    <string name="frame_target_reached">mål nået</string>
+    <string name="frame_low_battery">lavt batteri</string>
+    <string name="frame_base">Base: batteri %1$d, timer %2$d s</string>
+    <string name="frame_timer_running">kører</string>
+    <string name="frame_alarm_active">alarm aktiv</string>
+    <string name="frame_sound_on">lyd til</string>
+    <string name="frame_sound_off">lyd fra</string>
+    <string name="frame_unit_f">°F</string>
+    <string name="frame_unit_c">°C</string>
+    <string name="frame_probes">prober %1$d</string>
+    <string name="frame_version">Version %1$s</string>
+    <string name="frame_unknown">Ukendt type %1$s</string>
+    <string name="frame_out_bad_length">Uventet længde %1$d</string>
+    <string name="frame_out_set_probe">Sæt alarmen for probe %1$d til %2$d °C</string>
+    <string name="frame_out_set_base">Sæt basen: timer %1$d s, %2$s</string>
+    <string name="frame_alarm_on">alarm til</string>
+    <string name="frame_alarm_off">alarm fra</string>
+    <string name="frame_timer_on">timer til</string>
+    <string name="frame_timer_off">timer fra</string>
+    <string name="frame_out_ask_all">Spørg om alt</string>
+    <string name="frame_out_ask_version">Spørg om versionen</string>
+    <string name="frame_out_type">Type %1$s</string>
+    <string name="note_disconnected">Afbrudt</string>
+    <string name="note_link_state">Forbindelse: %1$s</string>
+    <string name="note_write_failed">Skrivningen blev afvist eller mislykkedes</string>
+</resources>

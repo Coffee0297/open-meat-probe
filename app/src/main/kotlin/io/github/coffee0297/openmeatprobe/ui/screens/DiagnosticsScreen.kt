@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,12 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.coffee0297.openmeatprobe.BuildConfig
 import io.github.coffee0297.openmeatprobe.R
+import io.github.coffee0297.openmeatprobe.ui.FrameText
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.LogDirection
 import io.github.coffee0297.openmeatprobe.ui.DiagnosticsReport
@@ -50,7 +54,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.diagnostics_title)) },
+            title = { Text(stringResource(R.string.diagnostics_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -76,7 +80,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             val base = state.cook.base
             if (base != null) {
                 Text(stringResource(R.string.probe_count_line, base.probeCount), modifier = Modifier.testTag("probe_count"))
-                if (base.probeCount != 1) Text(stringResource(R.string.probe_variant_hint, base.probeCount), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("variant_hint_diag"))
+                if (base.probeCount != 1) Text(pluralStringResource(R.plurals.probe_variant_hint, base.probeCount, base.probeCount), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("variant_hint_diag"))
             }
             if (newestFirst.isEmpty()) Text(stringResource(R.string.diagnostics_empty))
             LazyColumn(Modifier.fillMaxSize().testTag("frame_list")) {
@@ -91,7 +95,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                         )
                         Text("${timeFormat.format(Date(e.atMs))}  $dir", style = MaterialTheme.typography.labelSmall)
                         if (e.hex.isNotEmpty()) Text(e.hex, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-                        Text(e.text, style = MaterialTheme.typography.bodySmall)
+                        Text(FrameText.describe(context, e), style = MaterialTheme.typography.bodySmall)
                     }
                     HorizontalDivider()
                 }

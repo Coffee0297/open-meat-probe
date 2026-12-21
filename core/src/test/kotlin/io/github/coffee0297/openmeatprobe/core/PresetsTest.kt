@@ -24,13 +24,19 @@ class PresetsTest {
     @Test fun safe_minimum_flag_is_computed_from_the_usda_minimums() {
         for (p in Presets.all) {
             val min = when {
-                p.meat == Meat.POULTRY -> 74.0
-                p.cut == Cut.GROUND -> 71.0
-                else -> 63.0
+                p.meat == Meat.POULTRY -> (165.0 - 32) * 5 / 9
+                p.cut == Cut.GROUND -> (160.0 - 32) * 5 / 9
+                else -> (145.0 - 32) * 5 / 9
             }
-            assertEquals(p.id, min, p.safeMinC, 0.0)
+            assertEquals(p.id, min, p.safeMinC, 1e-9)
             assertEquals(p.id, p.goalC < min, p.belowSafeMinimum)
         }
+    }
+
+    @Test fun ground_meat_at_71_is_below_the_exact_minimum() {
+        assertEquals(71.11, Presets.find(Meat.BEEF, Cut.GROUND, Doneness.DONE)!!.safeMinC, 0.01)
+        assertTrue(Presets.all.filter { it.cut == Cut.GROUND }.none { it.belowSafeMinimum })
+        assertTrue(71.0 < Presets.find(Meat.PORK, Cut.GROUND, Doneness.DONE)!!.safeMinC)
     }
 
     @Test fun known_cases() {

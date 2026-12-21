@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +39,7 @@ fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookControlle
     val inc = stringResource(R.string.setpoint_increase)
     Card(modifier.fillMaxWidth().testTag("probe2_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.probe2_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.probe2_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(
                 if (p.noSignal) stringResource(R.string.probe2_signal_lost) else stringResource(R.string.probe2_temp, Format.degUnit(p.tempC, unit)),
                 style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("probe2_temp"),

@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +41,7 @@ fun DeviceCard(state: ControllerState, unit: TempUnit, controller: CookControlle
     val inc = stringResource(R.string.setpoint_increase)
     Card(Modifier.fillMaxWidth().testTag("device_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.setpoint_label), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.setpoint_label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
                     onClick = { controller.nudgeSetpoint(-1) },

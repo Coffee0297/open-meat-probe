@@ -1,5 +1,9 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.coffee0297.openmeatprobe.R
@@ -69,7 +74,7 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
     var viewing by remember { mutableStateOf<CookNote?>(null) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.live_title)) },
+            title = { Text(stringResource(R.string.live_title), modifier = Modifier.semantics { heading() }) },
             actions = {
                 IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).testTag("open_settings")) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.open_settings))
@@ -85,7 +90,7 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.alarm?.let { alarm ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth().testTag("alarm_banner")) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth().testTag("alarm_banner").semantics { liveRegion = LiveRegionMode.Assertive }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Warning, contentDescription = null)
@@ -120,7 +125,7 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
                     ) { Text(stringResource(R.string.export_csv)) }
                 }
                 if (state.notes.isNotEmpty()) {
-                    Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                     NoteList(state.notes, onOpen = { viewing = it })
                 }
             }
@@ -143,7 +148,7 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
 
             if (base != null && base.probeCount != 1) {
                 Text(
-                    stringResource(R.string.probe_variant_hint, base.probeCount),
+                    pluralStringResource(R.plurals.probe_variant_hint, base.probeCount, base.probeCount),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.clickable(onClick = onDiagnostics).heightIn(min = 48.dp).testTag("variant_hint"),
                 )

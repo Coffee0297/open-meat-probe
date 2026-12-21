@@ -33,22 +33,22 @@ data class Preset(
 /**
  * The preset table.
  *
- * Food-safety minimums are from the USDA FSIS "Safe Minimum Internal Temperature Chart":
- * whole beef, pork, lamb and veal cuts (steaks, chops, roasts), and fish 145 F (62.8 C, rounded to 63 C) with a
- * 3 minute rest for the meat cuts; ground meats 160 F (71 C); poultry (whole, parts, ground) 165 F (74 C).
- * Chart: https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart
- * (also https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures).
- * NOTE: both pages answered HTTP 403 to the build tooling when this table was written, so the figures were
- * taken from the project brief's statement of the chart, not read from the page. Re-check them against the chart.
+ * Food-safety minimums are the published figures of the USDA FSIS "Safe Minimum Internal Temperature Chart",
+ * fetched and read on 2026-12-21:
+ * https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart
+ * Beef, pork, veal and lamb steaks, chops and roasts 145 F (62.8 C) with a 3 minute rest; ham (uncooked) 145 F with a
+ * 3 minute rest; fish and shellfish 145 F; ground meats 160 F (71.1 C); ground poultry and all poultry 165 F (73.9 C).
+ * The degrees F are kept as published and converted in code; [Preset.belowSafeMinimum] compares against the exact
+ * converted value, so a goal of 71 C for ground meat is below the minimum (71.1 C).
  *
  * The culinary doneness temperatures (rare to well done, pulled pork and brisket ranges, poultry thigh) are this
  * project's own table, written from commonly published cooking ranges and rounded to whole degrees. They are
  * finished temperatures after resting, which is what the plan's "finished temperature" means.
  */
 object Presets {
-    private const val SAFE_WHOLE = 63.0   // 145 F
-    private const val SAFE_GROUND = 71.0  // 160 F
-    private const val SAFE_POULTRY = 74.0 // 165 F
+    private val SAFE_WHOLE = Units.fToC(145.0)   // 62.8 C
+    private val SAFE_GROUND = Units.fToC(160.0)  // 71.1 C
+    private val SAFE_POULTRY = Units.fToC(165.0) // 73.9 C
 
     private fun p(m: Meat, c: Cut, d: Doneness, goal: Double, s: Shape, r: RestMethod, safe: Double, cat: PasteurCategory) =
         Preset(m, c, d, goal, s, r, safe, cat)
@@ -64,7 +64,7 @@ object Presets {
         addAll(redMeat(Meat.BEEF, Cut.STEAK, Shape.FLAT, RestMethod.UNCOVERED, beefLevels))
         addAll(redMeat(Meat.BEEF, Cut.ROAST, Shape.ROUND, RestMethod.FOIL, beefLevels))
         addAll(redMeat(Meat.BEEF, Cut.BRISKET, Shape.OBLONG, RestMethod.WRAPPED, listOf(Doneness.SLICEABLE to 92.0, Doneness.PULLED to 96.0)))
-        add(p(Meat.BEEF, Cut.GROUND, Doneness.DONE, 71.0, Shape.FLAT, RestMethod.UNCOVERED, SAFE_GROUND, PasteurCategory.OTHER_MEAT))
+        add(p(Meat.BEEF, Cut.GROUND, Doneness.DONE, 72.0, Shape.FLAT, RestMethod.UNCOVERED, SAFE_GROUND, PasteurCategory.OTHER_MEAT))
 
         addAll(redMeat(Meat.LAMB, Cut.CHOP, Shape.FLAT, RestMethod.UNCOVERED, lambLevels))
         addAll(redMeat(Meat.LAMB, Cut.ROAST, Shape.ROUND, RestMethod.FOIL, lambLevels))
@@ -73,7 +73,7 @@ object Presets {
         addAll(redMeat(Meat.PORK, Cut.CHOP, Shape.FLAT, RestMethod.UNCOVERED, porkLevels))
         addAll(redMeat(Meat.PORK, Cut.ROAST, Shape.OBLONG, RestMethod.FOIL, porkLevels))
         addAll(redMeat(Meat.PORK, Cut.SHOULDER, Shape.ROUND, RestMethod.WRAPPED, listOf(Doneness.SLICEABLE to 88.0, Doneness.PULLED to 93.0)))
-        add(p(Meat.PORK, Cut.GROUND, Doneness.DONE, 71.0, Shape.FLAT, RestMethod.UNCOVERED, SAFE_GROUND, PasteurCategory.OTHER_MEAT))
+        add(p(Meat.PORK, Cut.GROUND, Doneness.DONE, 72.0, Shape.FLAT, RestMethod.UNCOVERED, SAFE_GROUND, PasteurCategory.OTHER_MEAT))
 
         add(p(Meat.POULTRY, Cut.BREAST, Doneness.DONE, 74.0, Shape.OBLONG, RestMethod.UNCOVERED, SAFE_POULTRY, PasteurCategory.POULTRY))
         add(p(Meat.POULTRY, Cut.THIGH, Doneness.DONE, 74.0, Shape.OBLONG, RestMethod.UNCOVERED, SAFE_POULTRY, PasteurCategory.POULTRY))

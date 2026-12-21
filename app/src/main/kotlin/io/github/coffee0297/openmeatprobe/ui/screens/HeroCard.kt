@@ -1,5 +1,8 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,16 +52,17 @@ fun HeroCard(state: ControllerState, unit: TempUnit) {
     val probe = cook.probe
     val hero: Hero? = Heroes.of(cook, state.plan, state.remainingSec, state.nowMs)
     val lost = probe == null || probe.noSignal
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val bigText = LocalDensity.current.fontScale > 1.3f
+    val textBlock = @Composable { m: Modifier ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.core_temperature), style = MaterialTheme.typography.labelLarge)
             val core = hero?.coreC ?: probe?.tempC
             Text(
                 if (lost || core == null) stringResource(R.string.core_temp_none)
                 else stringResource(R.string.core_temp_value, Format.degUnit(core, unit)),
-                fontSize = if (lost || core == null) 28.sp else 64.sp,
+                fontSize = if (lost || core == null) 28.sp else 56.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag("core_temp"),
+                modifier = Modifier.testTag("core_temp").semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (hero != null) {
                 Text(HeroText.text(context, hero.lead, unit), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("hero_lead"))
@@ -66,6 +70,8 @@ fun HeroCard(state: ControllerState, unit: TempUnit) {
                 for (s in hero.sub) Text(HeroText.text(context, s, unit), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hero_sub"))
             }
         }
+    }
+    val rail = @Composable {
         if (hero != null && cook.samples.isNotEmpty()) {
             val last = cook.samples.last().c
             val goal = state.plan.goalC
@@ -78,6 +84,11 @@ fun HeroCard(state: ControllerState, unit: TempUnit) {
                 unit = unit,
             )
         }
+    }
+    if (bigText) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) { textBlock(Modifier.fillMaxWidth()); rail() }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) { textBlock(Modifier.weight(1f)); rail() }
     }
 }
 

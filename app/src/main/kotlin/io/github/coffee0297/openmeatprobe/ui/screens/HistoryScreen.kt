@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,7 @@ fun HistoryScreen(unit: TempUnit, onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val list by container.db.cooks().summaries().collectAsStateWithLifecycle(initialValue = null)
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.history_title)) },
+            title = { Text(stringResource(R.string.history_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

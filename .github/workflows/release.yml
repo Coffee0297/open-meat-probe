@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - name: Run the tests
+        run: ./gradlew :core:test :app:testDebugUnitTest lint
+      - name: Decode the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "RELEASE_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: Build the signed release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+      - name: Verify the signature and name the files
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/open-meat-probe-$TAG.apk"
+          (cd dist && sha256sum "open-meat-probe-$TAG.apk" > "open-meat-probe-$TAG.apk.sha256")
+          cat "dist/open-meat-probe-$TAG.apk.sha256"
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Unofficial app that works with JOYBIBIQ thermometers. Install: download the APK below, allow installing from the browser, open it. Updates need the same signing key (all releases use it); the SHA-256 is attached.
+
+          **Verified on real hardware:** reading frames on one unit (board `HKW-BQJ-N-BT 20230831_V1.1`, one probe).
+
+          **Not verified on real hardware:** every write command (alarm temperature, silence, timer, unit, sound), the timer unit, probe 2 and any probe count other than 1, taste level and probe mode. Estimates are only checked against simulated cooks. Food-safety figures are guidance, not a food-safety device.
+
+          Please test on your own thermometer with [docs/HARDWARE_TEST.md](https://github.com/${{ github.repository }}/blob/main/docs/HARDWARE_TEST.md) and report results or another variant through the issue templates.
+          NOTES
+          gh release create "$TAG" "dist/open-meat-probe-$TAG.apk" "dist/open-meat-probe-$TAG.apk.sha256" \
+            --title "Open Meat Probe $TAG" --notes-file notes.md --verify-tag
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"

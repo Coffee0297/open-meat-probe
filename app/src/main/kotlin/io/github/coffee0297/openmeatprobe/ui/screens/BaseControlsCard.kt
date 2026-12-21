@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,7 @@ fun BaseControlsCard(state: ControllerState, controller: CookController, modifie
     }
     Card(modifier.fillMaxWidth().testTag("base_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.base_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.base_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (base == null) { Text(stringResource(R.string.base_wait)); return@Column }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.base_sound), modifier = Modifier.weight(1f))

@@ -182,12 +182,11 @@ No INTERNET permission, no analytics, no accounts.
   choosing one fills the plan (`Presets.apply`) and sets the food-safety category. `Preset.belowSafeMinimum` is computed
   from the USDA minimum (`goalC < safeMinC`), so a level below it stays selectable but is marked "below USDA minimum"
   in the chip and with a warning line. The culinary doneness numbers are this project's own, rounded to whole degrees.
-  Food-safety minimums used: whole beef, pork, lamb and fish 145 F (63 C); ground meat 160 F (71 C); poultry 165 F (74 C),
-  from the USDA FSIS "Safe Minimum Internal Temperature Chart"
-  (https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart,
-  also https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures). Both pages answered HTTP 403
-  to the build tooling, so the chart was NOT read: the figures come from the project brief's statement of it. Check
-  them against the chart before relying on them.
+  Food-safety minimums (published degrees F, converted in code, compared exactly): beef, pork, veal and lamb cuts, ham
+  and fish 145 F (62.8 C); ground meats 160 F (71.1 C); all poultry 165 F (73.9 C). Source: USDA FSIS "Safe Minimum
+  Internal Temperature Chart" (https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart),
+  fetched and read in a browser on 2026-12-21 (an earlier automated fetch got HTTP 403). Because 71 C is below 71.1 C,
+  the ground-meat presets finish at 72 C.
 - **Pasteurisation** (`foodsafety/Pasteurization.kt`): tables are kept in published degrees F and converted to C in
   code: Table 2 (meat, 7-log column, FSIS-GD-2021-14 p.35) and the derived poultry maximum of Tables 3 and 4 (12 % fat,
   p.37-38, the derivation follows p.36 and p.39). For each interval of readings the temperature is the lower of the two,
@@ -216,3 +215,22 @@ No INTERNET permission, no analytics, no accounts.
 - Tests: `PresetsTest`, `PasteurizationTest` (every table row), `CustomAlertTest` (also base tracker) in `:core`;
   `Milestone6ControllerTest` (JVM, fake link); androidTest `Milestone6FlowTest`, `MigrationTest` 2 to 3, `CookDaoTest`.
 
+
+## Milestone 7 notes (how it was built)
+
+- **Danish**: `values-da/strings.xml` has every key of `values/strings.xml` (default English, the system language
+  picks Danish). Wording that exists in the web app (`reference/stegetermometer.html`) is reused word for word. Counts use
+  plurals (`chart_desc_notes`, `probe_variant_hint`). Decoded frames in Diagnostics are re-decoded from the stored hex
+  with string resources (`ui/FrameText`); the log entries and the shared diagnostics file stay English on purpose.
+  Checks: `TranslationParityTest` (keys and placeholders), lint `MissingTranslation` is an error, androidTest
+  `DanishLocaleTest` (start screen in `da-DK` and `en-US`).
+- **Accessibility**: section titles and app bars are semantic headings; core temperature is a polite live region, the
+  alarm banner an assertive one; icons have descriptions (decorative ones `null`); buttons are at least 48 dp; the hero
+  text is 56 sp and stacks the rail below the text when the font scale is above 1.3; all screens scroll; colours come
+  from the Material scheme (light and dark). Not measured with a screen reader or at 200 % on a device.
+- **Release**: `app/build.gradle.kts` reads `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
+  `RELEASE_KEY_PASSWORD`; without them the release APK is unsigned. R8 minify and resource shrinking are on
+  (`proguard-rules.pro` only keeps line numbers). The key (RSA 4096, 10950 days, alias `openmeatprobe`) lives in the
+  GitHub secrets and in a backup folder outside the repo; `*.jks` is git-ignored. `.github/workflows/release.yml` runs on
+  tags `v*`: tests, decode key, `assembleRelease`, `apksigner verify`, release with the APK and a `.sha256`.
+- **Food-safety figures**: USDA chart read 2026-12-21 (see Milestone 6 notes); ground-meat presets finish at 72 C.

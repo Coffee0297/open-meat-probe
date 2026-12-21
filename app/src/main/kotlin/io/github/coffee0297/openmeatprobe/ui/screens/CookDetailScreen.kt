@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,7 +68,7 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
     var viewing by remember { mutableStateOf<CookNote?>(null) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.detail_title)) },
+            title = { Text(stringResource(R.string.detail_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -97,7 +99,7 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
                 CookChartBlock(ChartData(l.samples, c.goalC, null, c.pullT, notes = l.notes, samples2 = l.samples2), unit, onNoteClick = { viewing = it })
             }
             PasteurCard(l.samples, PasteurCategory.entries.firstOrNull { it.name == c.category } ?: PasteurCategory.OFF, unit)
-            Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             if (l.notes.isEmpty()) Text(stringResource(R.string.detail_no_notes), style = MaterialTheme.typography.bodyMedium)
             else NoteList(l.notes, onOpen = { viewing = it })
 

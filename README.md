@@ -1,0 +1,76 @@
+# Open Meat Probe
+
+An open-source Android app for wireless meat thermometers. It works with JOYBIBIQ thermometers (a descriptive statement only: this is an unofficial project, not affiliated with or endorsed by the maker, and it uses none of the maker's code, images, sounds or text). It talks to the thermometer over Bluetooth Low Energy, estimates when the meat is done, tells you when to take it out, follows the rest, and keeps a log of every cook.
+
+## Supported hardware
+
+Only one unit is confirmed: the base marked `HKW-BQJ-N-BT 20230831_V1.1` with one wireless probe. Other boards or revisions may behave differently; see "Report another variant" below.
+
+## Install
+
+1. Open the [latest release](https://github.com/Coffee0297/open-meat-probe/releases/latest) on your phone and download `open-meat-probe-<version>.apk`.
+2. Allow installing from the browser (Android asks the first time).
+3. Open the downloaded file and install, then open the app.
+
+Updates install over the old version only when they are signed with the same key; every release is signed with the one key of this project. The SHA-256 of each APK is attached to the release.
+
+## Features
+
+- Live core temperature, battery levels and the thermometer's alarm setting, with automatic reconnect.
+- Time-to-pull estimate with a range, carry-over (rise while resting) and a pull temperature; it learns from your measured rests.
+- Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own alerts (temperature or time).
+- Cook plan with presets (meat, cut, doneness) and food-safety guidance (see below).
+- Chart, notes with photos, history, CSV export, "cook this again".
+- Controls for the base (sound, unit, timer) and a second probe, where the hardware supports it.
+- A simulated thermometer to try everything without hardware.
+- English and Danish (follows the system language), font scaling, screen-reader labels.
+
+## What is verified, and what is not
+
+Verified on the confirmed unit: **reading** frames (temperatures, battery, the alarm setting, base status). This is what the app shows when you connect.
+
+**Not verified on real hardware:**
+
+- **No write command has been tested on real hardware yet.** Changing the alarm temperature, silencing the alarm, the timer, the display unit and the sound are built from reading the original protocol and tested only against a simulator. The app shows plainly whether the thermometer confirmed a change.
+- The timer unit (probably seconds).
+- A second probe, and any base that reports a probe count other than 1.
+- The meaning of the "taste level" and "probe mode" fields.
+
+Everything else (estimates, alerts, chart, history) is tested in software against simulated cooks. [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md) is the checklist for testing on a real thermometer; [docs/PROTOCOL.md](docs/PROTOCOL.md) documents the protocol and what is unknown.
+
+### Limits of the time estimate
+
+The time estimate has only been checked against simulated cooks: typically within 5 % from halfway, at most 15 %. It cannot foresee a barbecue stall. The carry-over level is a starting value from common kitchen experience and only becomes accurate after the app has measured a few rests.
+
+## Food safety
+
+The app gives guidance, not a guarantee, and is not a food-safety device.
+
+- Safe minimum temperatures come from the USDA FSIS "Safe Minimum Internal Temperature Chart" (fetched and read 2026-12-21): https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart. Beef, pork, veal and lamb cuts and fish 145 °F (62.8 °C, with a 3 minute rest for the meat cuts); ground meat 160 °F (71.1 °C); poultry 165 °F (73.9 °C). A preset below the minimum is marked, never hidden.
+- The optional pasteurisation card follows FSIS-GD-2021-14 (Revised Appendix A, December 2021), Tables 2-4: time at temperature for a 7-log reduction of Salmonella in meat and poultry. The guideline is written for industrial plants; probe placement and thermometer accuracy matter. Sources and how the tables were read: [docs/FOOD_SAFETY_SOURCE.md](docs/FOOD_SAFETY_SOURCE.md).
+
+## Privacy
+
+The app has no internet permission, no analytics and no accounts. Cook data stays on your phone. Diagnostics, CSV files and photos leave the phone only when you choose to share them.
+
+## Report another variant
+
+If your thermometer behaves differently: in the app open **Diagnostics -> Share diagnostics** and attach the file to a new issue using the template **"My thermometer is a different variant"**: https://github.com/Coffee0297/open-meat-probe/issues/new/choose. The file holds the recent frames only, no thermometer address or phone model.
+
+## Build from source
+
+Needs JDK 17 and the Android SDK (platform 36 and 37.2, build-tools 37.0.0).
+
+```
+./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
+```
+
+`:core` is pure Kotlin (protocol, estimates, presets, food safety) with the unit tests; `:app` is the Android app. Instrumented UI tests: `./gradlew :app:connectedDebugAndroidTest` (device or emulator). Release builds read the signing key from the environment (`RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) and are unsigned without it. Design notes: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Licence
+
+[MIT](LICENSE).
+
+## Disclaimer
+
+Provided as is, without warranty of any kind. This is not a food-safety device: you are responsible for cooking food safely, and for checking the temperature with a thermometer you trust. Writing to the device is unverified and done at your own risk; the app never writes to the thermometer's firmware-update service.

@@ -1,0 +1,7 @@
+Open Meat Probe is an unofficial, open-source Android app for wireless meat thermometers. It works with JOYBIBIQ thermometers (not affiliated with or endorsed by the maker).
+
+It shows the core temperature live, estimates when to take the meat out, warns you before and when it is time, follows the rest after you take it out, and keeps a log of every cook with a chart, notes and photos. Presets and food-safety guidance based on USDA FSIS tables are included. Everything also works with a built-in simulated thermometer.
+
+No internet permission, no analytics, no accounts.
+
+Confirmed on one unit only (board HKW-BQJ-N-BT 20230831_V1.1, one probe): reading temperatures. Commands sent to the thermometer are not yet tested on real hardware. The app is guidance, not a food-safety device.

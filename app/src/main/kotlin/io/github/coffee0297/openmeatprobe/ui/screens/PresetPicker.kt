@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,7 +41,7 @@ fun PresetPicker(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
     var cut by rememberSaveable { mutableStateOf<Cut?>(null) }
     var applied by rememberSaveable { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.preset_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.preset_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.preset_hint), style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (m in Presets.meats) FilterChip(

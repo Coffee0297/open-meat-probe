@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -34,7 +36,7 @@ fun PlanScreen(unit: TempUnit, onBack: () -> Unit) {
     val state by container.controller.state.collectAsStateWithLifecycle()
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.plan_title)) },
+            title = { Text(stringResource(R.string.plan_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

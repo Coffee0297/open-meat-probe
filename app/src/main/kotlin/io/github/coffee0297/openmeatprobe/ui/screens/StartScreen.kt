@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -41,13 +43,13 @@ fun StartScreen(hasSavedCook: Boolean, onHistory: () -> Unit, onConnect: () -> U
         // Notifications are optional; only the Bluetooth permissions decide.
         if (Permissions.hasConnect(context)) { denied = false; onConnect() } else denied = true
     }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name), modifier = Modifier.semantics { heading() }) }) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.start_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.start_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.start_body), style = MaterialTheme.typography.bodyLarge)
             if (hasSavedCook) Text(stringResource(R.string.resume_hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resume_hint"))
             Button(

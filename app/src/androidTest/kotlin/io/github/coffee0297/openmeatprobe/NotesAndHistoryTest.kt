@@ -49,7 +49,7 @@ class NotesAndHistoryTest {
         rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithTag("note_row").fetchSemanticsNodes().size == 2 }
         rule.onNode(hasTestTag("note_row") and hasText("Probe moved", substring = true)).performScrollTo().assertIsDisplayed()
         // the chart's description now mentions the note
-        rule.onNode(hasTestTag("cook_chart")).assertContentDescriptionContains("Notes: 2", substring = true)
+        rule.onNode(hasTestTag("cook_chart")).assertContentDescriptionContains("2 notes", substring = true)
         // tapping the row opens the note
         rule.onNode(hasTestTag("note_row") and hasText("Turned", substring = true)).performClick()
         rule.onNodeWithTag("note_view_text").assertIsDisplayed()

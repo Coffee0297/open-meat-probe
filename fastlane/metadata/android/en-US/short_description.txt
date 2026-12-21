@@ -1,0 +1,1 @@
+Open-source app for wireless meat thermometers. Works with JOYBIBIQ thermometers.

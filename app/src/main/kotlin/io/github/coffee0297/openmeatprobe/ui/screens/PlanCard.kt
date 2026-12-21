@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,7 +44,7 @@ fun PlanCard(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) 
     val context = LocalContext.current
     Card(modifier.fillMaxWidth().testTag("plan_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             PresetPicker(plan, unit, onPlan)
             NumberField(
                 label = stringResource(R.string.plan_oven, unit.name), value = plan.ovenC, unit = unit, tag = "plan_oven",

@@ -1,0 +1,7 @@
+Open Meat Probe er en uofficiel Android-app med åben kildekode til trådløse stegetermometre. Den virker med JOYBIBIQ-termometre (ikke tilknyttet eller godkendt af producenten).
+
+Den viser kernetemperaturen live, vurderer, hvornår kødet skal ud, advarer før og når tiden er inde, følger hvilen, efter du har taget kødet ud, og gemmer en log over hver stegning med kurve, noter og fotos. Forvalg og vejledning om fødevaresikkerhed baseret på USDA FSIS' tabeller er med. Alt virker også med et indbygget simuleret termometer.
+
+Ingen internettilladelse, ingen analyse, ingen konti.
+
+Bekræftet på én enhed (print HKW-BQJ-N-BT 20230831_V1.1, én probe): aflæsning af temperaturer. Kommandoer til termometeret er endnu ikke afprøvet på rigtigt udstyr. Appen er en vejledning og ikke et udstyr til fødevaresikkerhed.

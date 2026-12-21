@@ -1,5 +1,7 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,7 @@ fun PasteurCard(samples: List<Sample>, category: PasteurCategory, unit: TempUnit
     val r = remember(samples.size, samples.lastOrNull(), category) { Pasteurization.evaluate(samples, category) }
     Card(modifier.fillMaxWidth().testTag("pasteur_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.pasteur_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.pasteur_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (r == null) {
                 Text(stringResource(R.string.pasteur_no_data))
             } else {

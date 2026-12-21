@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.semantics.heading
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,7 +55,7 @@ fun ScanScreen(onBack: () -> Unit, onPicked: (String) -> Unit) {
     }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(stringResource(R.string.scan_title)) },
+            title = { Text(stringResource(R.string.scan_title), modifier = Modifier.semantics { heading() }) },
             navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

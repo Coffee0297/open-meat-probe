@@ -167,7 +167,6 @@
     <string name="chart_desc_now">Cook chart. Core temperature now %1$s.</string>
     <string name="chart_desc_goal">Goal %1$s.</string>
     <string name="chart_desc_left">About %1$s left.</string>
-    <string name="chart_desc_notes">Notes: %1$d.</string>
     <string name="chart_legend_measured">The solid line is the measured core temperature.</string>
     <string name="chart_legend_forecast">The dotted line is the expected course.</string>
     <string name="chart_legend_pull">The dashed horizontal line is the pull temperature, the solid one is the goal.</string>
@@ -310,7 +309,46 @@
     <string name="probe2_battery">Probe 2 battery: %1$s</string>
     <string name="probe2_signal_ok">Probe 2 signal: good</string>
     <string name="probe2_signal_lost">Probe 2 signal: lost</string>
-    <string name="probe_variant_hint">This base reports %1$d probes. That is unverified: please share diagnostics.</string>
     <string name="probe_count_line">Probes reported by the base: %1$d</string>
     <string name="chart_legend_probe2">The thin line is probe 2.</string>
+
+    <plurals name="chart_desc_notes">
+        <item quantity="one">%1$d note.</item>
+        <item quantity="other">%1$d notes.</item>
+    </plurals>
+    <plurals name="probe_variant_hint">
+        <item quantity="one">This base reports %1$d probe. That is unverified: please share diagnostics.</item>
+        <item quantity="other">This base reports %1$d probes. That is unverified: please share diagnostics.</item>
+    </plurals>
+
+    <!-- Diagnostics: decoded frames -->
+    <string name="frame_invalid">Invalid frame</string>
+    <string name="frame_probe">Probe %1$d: %2$d °C, alarm %3$d °C, battery %4$d</string>
+    <string name="frame_no_signal">no signal</string>
+    <string name="frame_target_reached">target reached</string>
+    <string name="frame_low_battery">low battery</string>
+    <string name="frame_base">Base: battery %1$d, timer %2$d s</string>
+    <string name="frame_timer_running">running</string>
+    <string name="frame_alarm_active">alarm active</string>
+    <string name="frame_sound_on">sound on</string>
+    <string name="frame_sound_off">sound off</string>
+    <string name="frame_unit_f">°F</string>
+    <string name="frame_unit_c">°C</string>
+    <string name="frame_probes">probes %1$d</string>
+    <string name="frame_version">Version %1$s</string>
+    <string name="frame_unknown">Unknown type %1$s</string>
+    <string name="frame_out_bad_length">Unexpected length %1$d</string>
+    <string name="frame_out_set_probe">Set probe %1$d alarm to %2$d °C</string>
+    <string name="frame_out_set_base">Set base: timer %1$d s, %2$s</string>
+    <string name="frame_alarm_on">alarm on</string>
+    <string name="frame_alarm_off">alarm off</string>
+    <string name="frame_timer_on">timer on</string>
+    <string name="frame_timer_off">timer off</string>
+    <string name="frame_out_ask_all">Ask for everything</string>
+    <string name="frame_out_ask_version">Ask for the version</string>
+    <string name="frame_out_type">Type %1$s</string>
+    <string name="note_disconnected">Disconnected</string>
+    <string name="note_link_state">Connection: %1$s</string>
+    <string name="note_write_failed">The write was refused or failed</string>
+
 </resources>
