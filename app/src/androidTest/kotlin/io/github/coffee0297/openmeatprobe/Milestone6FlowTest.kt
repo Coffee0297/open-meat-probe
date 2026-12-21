@@ -85,14 +85,15 @@ class Milestone6FlowTest {
     }
 
     @Test fun a_custom_temperature_alert_fires() {
-        startSimulation(speed = 20)
+        startSimulation()
+        // the simulated core rises slowly at first, so aim well above it; the alert is armed from the moment it is saved
         val now = container.controller.state.value.cook.probe!!.tempC
         rule.onNodeWithTag("custom_alert_add").performScrollTo().performClick()
         rule.onNodeWithTag("ca_value").performTextClearance()
-        rule.onNodeWithTag("ca_value").performTextInput((now + 4).toString())
+        rule.onNodeWithTag("ca_value").performTextInput((now + 10).toString())
         rule.onNodeWithTag("ca_label").performTextInput("Glaze it")
         rule.onNodeWithTag("ca_save").performClick()
-        rule.waitUntil(30_000) { container.controller.state.value.alarm?.kind == AlertKind.CUSTOM }
+        rule.waitUntil(170_000) { container.controller.state.value.alarm?.kind == AlertKind.CUSTOM }
         waitForText("alarm_text", "Glaze it")
         rule.onNodeWithTag("alarm_stop").performScrollTo().performClick()
         // it is listed, and can be removed again
@@ -109,7 +110,7 @@ class Milestone6FlowTest {
         assertTrue(container.controller.state.value.cook.base!!.sound)
         // the timer: set a value, start it
         rule.onNodeWithTag("base_timer_value").performScrollTo().performTextInput("90")
-        rule.onNodeWithTag("base_timer_set").performClick()
+        rule.onNodeWithTag("base_timer_set").performScrollTo().performClick()
         waitForText("base_note_TIMER_VALUE", str(R.string.base_note_confirmed))
         assertEquals(90, container.controller.state.value.cook.base!!.timerSec)
     }

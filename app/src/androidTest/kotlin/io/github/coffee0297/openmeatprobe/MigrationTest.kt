@@ -41,7 +41,7 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_1_database_with_the_real_migration() {
         helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('flad', 0.9)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             val all = kotlinx.coroutines.runBlocking { room.calibrations().all() }
             assertEquals(listOf("flad"), all.map { it.shape })
