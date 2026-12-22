@@ -108,11 +108,6 @@ class Milestone6FlowTest {
         rule.onNodeWithTag("base_sound").performScrollTo().performClick()
         waitForText("base_note_SOUND", str(R.string.base_note_confirmed))
         assertTrue(container.controller.state.value.cook.base!!.sound)
-        // the timer: set a value, start it
-        rule.onNodeWithTag("base_timer_value").performScrollTo().performTextInput("90")
-        rule.onNodeWithTag("base_timer_set").performScrollTo().performClick()
-        waitForText("base_note_TIMER_VALUE", str(R.string.base_note_confirmed))
-        assertEquals(90, container.controller.state.value.cook.base!!.timerSec)
     }
 
     @Test fun probe_2_is_shown_logged_and_its_setpoint_is_confirmed() {

@@ -123,19 +123,14 @@ class CustomAlertTest {
             ((if (unitF) 1 else 0) + (if (sound) 2 else 0) + (if (timerOn) 8 else 0)).toByte(), 1,
         ))) as InFrame.Base
         t.send(BaseControl.SOUND, 1, 0)
-        t.send(BaseControl.TIMER_VALUE, 300, 0)
         t.send(BaseControl.UNIT_F, 1, 0)
         t.onBase(base(sound = false))
         assertEquals(SetpointState.SENT, t.pending[BaseControl.SOUND]!!.state)
-        t.onBase(base(sound = true, sec = 300))
+        t.onBase(base(sound = true))
         assertEquals(SetpointState.CONFIRMED, t.pending[BaseControl.SOUND]!!.state)
-        assertEquals(SetpointState.CONFIRMED, t.pending[BaseControl.TIMER_VALUE]!!.state)
         t.update(6000)
         assertEquals(SetpointState.SILENT, t.pending[BaseControl.UNIT_F]!!.state)
         t.onBase(base(unitF = true))                       // a late echo still confirms
         assertEquals(SetpointState.CONFIRMED, t.pending[BaseControl.UNIT_F]!!.state)
-        t.send(BaseControl.TIMER_RUN, 1, 10_000)
-        t.onBase(base(timerOn = true, sec = 290))
-        assertEquals(SetpointState.CONFIRMED, t.pending[BaseControl.TIMER_RUN]!!.state)
     }
 }

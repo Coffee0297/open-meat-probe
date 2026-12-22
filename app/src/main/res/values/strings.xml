@@ -298,10 +298,7 @@
     <string name="base_wait">Waiting for the base unit to report.</string>
     <string name="base_sound">Sound on the base</string>
     <string name="base_unit">Display on the base</string>
-    <string name="base_timer_value">Timer value (unit unverified, probably seconds)</string>
-    <string name="base_timer_set">Set timer</string>
-    <string name="base_timer_start">Start timer</string>
-    <string name="base_timer_stop">Stop timer</string>
+    <string name="base_timer_hint">The base has no timer buttons and the original app has no timer, so this app offers none either. For a countdown, use a custom alert (elapsed time).</string>
     <string name="base_note_sending">Sending …</string>
     <string name="base_note_confirmed">Confirmed by the thermometer.</string>
     <string name="base_note_silent">Not confirmed by the thermometer.</string>

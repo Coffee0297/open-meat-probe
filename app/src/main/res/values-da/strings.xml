@@ -298,10 +298,7 @@
     <string name="base_wait">Venter på, at basen melder sig.</string>
     <string name="base_sound">Lyd på basen</string>
     <string name="base_unit">Display på basen</string>
-    <string name="base_timer_value">Timerværdi (enheden er ubekræftet, sandsynligvis sekunder)</string>
-    <string name="base_timer_set">Sæt timer</string>
-    <string name="base_timer_start">Start timer</string>
-    <string name="base_timer_stop">Stop timer</string>
+    <string name="base_timer_hint">Basen har ingen timerknapper, og den oprindelige app har ingen timer, så denne app tilbyder heller ingen. Brug en tilpasset alarm (forløbet tid) til nedtælling.</string>
     <string name="base_note_sending">Sender …</string>
     <string name="base_note_confirmed">Bekræftet af termometeret.</string>
     <string name="base_note_silent">Ikke bekræftet af termometeret.</string>

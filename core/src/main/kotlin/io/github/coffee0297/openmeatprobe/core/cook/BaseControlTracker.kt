@@ -1,15 +1,13 @@
 package io.github.coffee0297.openmeatprobe.core
 
-/** The base-unit settings the app can change with a `0F` frame. */
-enum class BaseControl { SOUND, UNIT_F, TIMER_RUN, TIMER_VALUE }
+/** The base-unit settings the app can change with a `0F` frame (no timer: the app does not offer one, see docs/PROTOCOL.md). */
+enum class BaseControl { SOUND, UNIT_F }
 
 data class PendingBase(val control: BaseControl, val value: Int, val atMs: Long, val state: SetpointState)
 
 /**
  * Follows base-unit writes like [SetpointTracker] follows setpoints: SENT until a base frame shows the requested
- * value (CONFIRMED), SILENT when none did within [TIMEOUT_MS]. Switches use 0/1; the timer value is in the unit
- * the base reports (probably seconds, unverified). A running timer changes by itself, so the value is only
- * compared while it is not running.
+ * value (CONFIRMED), SILENT when none did within [TIMEOUT_MS]. Both controls are switches (0/1).
  */
 class BaseControlTracker {
     private val map = LinkedHashMap<BaseControl, PendingBase>()
@@ -24,8 +22,6 @@ class BaseControlTracker {
             val ok = when (c) {
                 BaseControl.SOUND -> f.sound == (p.value == 1)
                 BaseControl.UNIT_F -> f.unitF == (p.value == 1)
-                BaseControl.TIMER_RUN -> f.timerOn == (p.value == 1)
-                BaseControl.TIMER_VALUE -> !f.timerOn && f.timerSec == p.value
             }
             if (ok) map[c] = p.copy(state = SetpointState.CONFIRMED)
         }

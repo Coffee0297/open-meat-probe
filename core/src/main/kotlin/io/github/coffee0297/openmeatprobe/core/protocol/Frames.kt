@@ -3,11 +3,12 @@ package io.github.coffee0297.openmeatprobe.core
 /*
  * Frames for the JOYBIBIQ thermometer protocol (see docs/PROTOCOL.md).
  *
- * UNVERIFIED ON HARDWARE: reading (frames from the thermometer) is confirmed on one device. Every
- * write command built here (setpoint, base settings, silence, sync, version request) was taken from
- * reading the original app and has not been tested on real hardware. The timer unit is probably
- * seconds. Probe 2 and any probe count other than 1 are unverified. The meaning of the "taste
- * level" and "probe mode" fields is unknown.
+ * CONFIRMED on one device (2026-12-22): reading, and the writes for the probe 1 setpoint, sound,
+ * display unit and timer (value, start, stop; the timer counts in seconds). The base echoed each one.
+ * Status bit6 ([InFrame.Base.alarm]) means the base is sounding: starting the timer made it beep at once.
+ * The app offers no base timer because its intended use is unknown.
+ * UNVERIFIED ON HARDWARE: silencing a sounding alarm, the sync and version requests, probe 2 and any
+ * probe count other than 1. The meaning of the "taste level" and "probe mode" fields is unknown.
  *
  * Safety: never write to service f000ffc0-0451-4000-b000-000000000000 (firmware update). There is
  * deliberately no builder for the command type FD (unknown purpose).

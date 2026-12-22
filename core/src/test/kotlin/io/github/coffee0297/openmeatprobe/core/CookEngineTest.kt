@@ -251,6 +251,17 @@ class CookEngineTest {
 
     // ---- DEVICE_ALARM ----
 
+    @Test fun device_alarm_fires_on_the_captured_hardware_frames() {
+        // Captured 2026-12-22: timer started from the app, then the base beeps (status bit 6 = sounding).
+        fun hex(s: String) = Frames.parseFrame(s.split(" ").map { it.toInt(16).toByte() }.toByteArray()) as InFrame.Base
+        val quiet = hex("CC DD 0A 0F 00 0A A9 0A 01 BC")
+        val sounding = hex("CC DD 0A 0F 00 09 A9 4A 01 FF")
+        assertTrue(!quiet.alarm); assertTrue(sounding.alarm)
+        val e = engine()
+        assertTrue(kinds(e.onBase(quiet, t0)).isEmpty())
+        assertEquals(listOf(AlertKind.DEVICE_ALARM), kinds(e.onBase(sounding, t0 + 1000)))
+    }
+
     @Test fun device_alarm_fires_on_rising_edge_and_rearms_when_cleared() {
         val e = engine()
         assertTrue(kinds(e.onBase(base(), t0)).isEmpty())

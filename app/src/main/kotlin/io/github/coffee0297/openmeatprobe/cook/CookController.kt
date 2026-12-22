@@ -344,15 +344,13 @@ class CookController(
     fun setBaseControl(control: BaseControl, value: Int) {
         val b = engine.state.base ?: return
         if (link == null) return
-        var sec = b.timerSec; var unitF = b.unitF; var sound = b.sound; var timerOn = b.timerOn
+        var unitF = b.unitF; var sound = b.sound
         when (control) {
             BaseControl.SOUND -> sound = value == 1
             BaseControl.UNIT_F -> unitF = value == 1
-            BaseControl.TIMER_RUN -> timerOn = value == 1
-            BaseControl.TIMER_VALUE -> sec = value.coerceIn(0, 0xffff)
         }
-        engine.sendBase(control, if (control == BaseControl.TIMER_VALUE) sec else value, nowMs())
-        scope.launch { send(Frames.buildBaseFrame(sec, unitF, sound, timerOn, b.alarm)) }
+        engine.sendBase(control, value, nowMs())
+        scope.launch { send(Frames.buildBaseFrame(b.timerSec, unitF, sound, b.timerOn, b.alarm)) }
         publish()
     }
 

@@ -79,22 +79,6 @@ class Milestone6ControllerTest {
         assertEquals(SetpointState.CONFIRMED, r.state.cook.pendingBase[BaseControl.UNIT_F]!!.state)
     }
 
-    @Test fun timer_value_and_start_use_the_current_base_status_and_never_type_FD() = runTest {
-        val r = connected()
-        r.fake.emit(baseFrame(sound = true, timerSec = 0)); runCurrent()
-        r.controller.setBaseControl(BaseControl.TIMER_VALUE, 600); runCurrent()
-        var sent = lastBaseWrite(r)
-        assertEquals(600, sent.timerSec); assertTrue(sent.sound); assertTrue(!sent.timerOn)
-        r.fake.emit(baseFrame(sound = true, timerSec = 600)); runCurrent()
-        assertEquals(SetpointState.CONFIRMED, r.state.cook.pendingBase[BaseControl.TIMER_VALUE]!!.state)
-        r.controller.setBaseControl(BaseControl.TIMER_RUN, 1); runCurrent()
-        sent = lastBaseWrite(r)
-        assertTrue(sent.timerOn); assertEquals(600, sent.timerSec)
-        r.fake.emit(baseFrame(sound = true, timerSec = 598, timerOn = true)); runCurrent()
-        assertEquals(SetpointState.CONFIRMED, r.state.cook.pendingBase[BaseControl.TIMER_RUN]!!.state)
-        assertTrue(r.fake.writes.none { (it[3].toInt() and 0xff) == 0xfd })
-    }
-
     @Test fun a_base_write_keeps_a_sounding_alarm_bit() = runTest {
         val r = connected()
         r.fake.emit(baseFrame(alarm = true)); runCurrent()
