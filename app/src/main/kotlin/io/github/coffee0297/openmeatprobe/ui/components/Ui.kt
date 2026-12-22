@@ -68,6 +68,7 @@ fun rememberReducedMotion(): Boolean {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
+    StatusBarIcons(darkIcons = !io.github.coffee0297.openmeatprobe.ui.theme.OmpTheme.extras.dark)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {

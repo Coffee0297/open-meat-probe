@@ -47,7 +47,7 @@ enum class Tab(val tag: String, val label: Int, val icon: ImageVector) {
 @Composable
 fun LiveScreen(
     state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit = {},
-    fullScreenHintSeen: Boolean = true, initialTab: Tab = Tab.STEG,
+    fullScreenHintSeen: Boolean = true, initialTab: Tab = Tab.STEG, alarmOpens: Int = 0,
 ) {
     val context = LocalContext.current
     val container = context.container
@@ -59,6 +59,8 @@ fun LiveScreen(
     var viewing by remember { mutableStateOf<CookNote?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val chart = rememberChartState()
+    // the take-out alarm lives on the Cook tab: a new one, or opening the app from its notification, shows that tab
+    androidx.compose.runtime.LaunchedEffect(state.alarm?.id, alarmOpens) { if (state.alarm?.kind == io.github.coffee0297.openmeatprobe.core.AlertKind.PULL) tab = Tab.STEG }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

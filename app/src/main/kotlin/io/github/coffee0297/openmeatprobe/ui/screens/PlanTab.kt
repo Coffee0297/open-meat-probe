@@ -88,12 +88,15 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
     val hint = PlanHints.of(plan, state.cook.plan)
     val hc = OmpTheme.extras.hero.of(Stage.COOKING)
     StatusBarIcons(darkIcons = !hc.isDark)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("plan_card")) {
+    Column(Modifier.fillMaxSize().testTag("plan_card")) {
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hc.container))
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
         PlanHero(plan, hint, unit, hc, onBack)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            HintStrip(hint, plan)
+            HintStrip(hint, plan, unit)
             PresetPicker(plan, unit, container::updatePlan)
             PlanFields(plan, unit, container::updatePlan)
+        }
         }
     }
 }
@@ -101,7 +104,7 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
 @Composable
 private fun PlanHero(plan: CookPlan, hint: PlanHint, unit: TempUnit, hc: HeroColors, onBack: (() -> Unit)?) {
     val fontScale = LocalDensity.current.fontScale
-    Column(Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxWidth().background(hc.container)) {
         Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 20.dp, end = 20.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("plan_back")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = hc.on)
@@ -184,9 +187,8 @@ private fun PlanCurve(pullC: Double, goalC: Double, hc: HeroColors, modifier: Mo
 
 /** "It rises about 6 degrees more while it rests": amber. Other hints are plain advice on a tinted block. */
 @Composable
-private fun HintStrip(hint: PlanHint, plan: CookPlan) {
+private fun HintStrip(hint: PlanHint, plan: CookPlan, u: TempUnit) {
     val context = LocalContext.current
-    val u = LocalUnit.current
     val ready = hint as? PlanHint.Ready
     if (ready != null && ready.riseC > 0.5) {
         Column(

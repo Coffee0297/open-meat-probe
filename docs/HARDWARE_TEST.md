@@ -17,7 +17,7 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
 5. [ ] **Setpoint from the base.** Change it with the base's buttons; the phone follows within a
    few seconds.
 6. [ ] **Silence an alarm.** Set the thermometer alarm below the current temperature so the base
-   beeps. Tap *Silence the thermometer's alarm* (Thermometer tab) on the phone: the base goes quiet.
+   beeps. Tap *Switch off the thermometer's alarm* (Thermometer tab; Danish *Sluk termometerets alarm*) on the phone: the base goes quiet.
 7. [ ] **Unit.** Base controls → switch °C/°F. The base display changes; the phone keeps showing
    correct temperatures.
 8. [ ] **Sound.** Base controls → sound off / on; the base's beeps follow.
@@ -50,7 +50,7 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     (watch the graph and the exported CSV).
 17. [ ] **Alarm overlap.** Let the pull alarm sound and, without stopping it, switch the base off: the pull alarm keeps sounding;
     *Stop* then reveals *Connection lost*; switching the base on clears that one. Swipe the alarm notification away: the sound stops.
-    Set a repeating custom alert and leave it unstopped: it sounds again next time. Press *The meat is out* while the base beeps: both stop
+    Set a repeating custom alert and leave it unstopped: it sounds again next time. Press *The meat is out* (Danish *Kødet er taget ud*) while the base beeps: both stop
     and the phone does not start again.
 18. [ ] **Cannot hear it.** Set the alarm volume to 0, then turn on total silence, then switch off notifications for the app: the Cook
     tab shows a warning each time with a button to the right settings page.

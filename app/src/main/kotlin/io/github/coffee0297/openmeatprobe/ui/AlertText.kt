@@ -27,7 +27,7 @@ object AlertText {
     fun title(context: Context, a: AlarmInfo, unit: TempUnit = TempUnit.C): String {
         val t = Format.deg(a.tempC?.toDouble() ?: 0.0, unit)
         return when (a.kind) {
-            AlertKind.PULL -> context.getString(R.string.alert_title_pull, t)
+            AlertKind.PULL -> context.getString(if ((a.riseC ?: 0.0) > 0.5) R.string.alert_title_pull else R.string.alert_title_goal, t)
             AlertKind.FIVE_MINUTES -> context.getString(R.string.alert_title_five_minutes)
             AlertKind.SIGNAL_LOST -> context.getString(R.string.alert_title_signal_lost)
             AlertKind.CONNECTION_LOST -> context.getString(R.string.alert_title_connection_lost)

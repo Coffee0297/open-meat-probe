@@ -8,7 +8,7 @@
     <string name="try_simulated">Try with a simulated thermometer</string>
     <string name="permission_needed">The app needs Bluetooth permission to find the thermometer. Give it in the phone\'s settings for this app.</string>
     <string name="open_settings">Settings</string>
-    <string name="open_plan">Cook plan</string>
+    <string name="open_plan">Plan</string>
     <string name="open_diagnostics">Troubleshooting</string>
     <string name="back">Back</string>
 
@@ -29,7 +29,7 @@
     <string name="status_reconnecting">Connection lost, trying again …</string>
     <string name="status_bluetooth_off">Bluetooth is off. Turn it on to reconnect.</string>
     <string name="status_simulated">Simulated thermometer</string>
-    <string name="status_syncing">Asking the thermometer for its state …</string>
+    <string name="status_syncing">Getting information from the thermometer …</string>
     <string name="signal_lost_banner">The probe has lost its connection to the base.</string>
     <string name="setpoint_label">Alarm temperature on the thermometer</string>
     <string name="setpoint_none">Not known yet</string>
@@ -126,7 +126,7 @@
     <string name="settings_alerts">Alarms</string>
     <string name="settings_alerts_hint">Choose which alarms show a message, sound and vibrate.</string>
     <string name="alert_switch_five_minutes">5 minutes before take-out</string>
-    <string name="alert_switch_pull">Take the meat out</string>
+    <string name="alert_switch_pull">Take-out alarm</string>
     <string name="alert_switch_signal_lost">Probe signal lost</string>
     <string name="alert_switch_connection_lost">Connection to the thermometer lost</string>
     <string name="alert_switch_low_battery">Low battery</string>
@@ -449,4 +449,6 @@
     <string name="scan_tip_1">Turn the thermometer on.</string>
     <string name="scan_tip_2">Keep the phone close to the base.</string>
     <string name="scan_tip_3">Is Bluetooth on, and may the app use it?</string>
+    <string name="alarm_headline_goal">Goal reached</string>
+    <string name="alert_title_goal">Goal reached, %1$s</string>
 </resources>

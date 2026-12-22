@@ -84,6 +84,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onHistory = { nav.navigate(Routes.HISTORY) },
                 fullScreenHintSeen = settings.fullScreenHintSeen,
+                alarmOpens = alarmOpens,
             )
         }
         composable(Routes.HISTORY) {

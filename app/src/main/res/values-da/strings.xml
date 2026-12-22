@@ -8,7 +8,7 @@
     <string name="try_simulated">Prøv med et simuleret termometer</string>
     <string name="permission_needed">Appen skal have Bluetooth-tilladelse for at finde termometeret. Giv den i telefonens indstillinger for appen.</string>
     <string name="open_settings">Indstillinger</string>
-    <string name="open_plan">Stegeplan</string>
+    <string name="open_plan">Plan</string>
     <string name="open_diagnostics">Fejlsøgning</string>
     <string name="back">Tilbage</string>
 
@@ -29,7 +29,7 @@
     <string name="status_reconnecting">Forbindelsen er væk. Prøver igen …</string>
     <string name="status_bluetooth_off">Bluetooth er slået fra. Slå det til for at forbinde igen.</string>
     <string name="status_simulated">Simuleret termometer</string>
-    <string name="status_syncing">Spørger termometeret, hvordan det har det …</string>
+    <string name="status_syncing">Henter oplysninger fra termometeret …</string>
     <string name="signal_lost_banner">Sonden har mistet forbindelsen til basen.</string>
     <string name="setpoint_label">Alarmtemperatur på termometeret</string>
     <string name="setpoint_none">Ikke kendt endnu</string>
@@ -112,7 +112,7 @@
     <string name="setpoint_note_sending">Sender %1$s …</string>
     <string name="setpoint_note_silent">Termometeret har ikke bekræftet %1$s. Det viser stadig %2$s.</string>
     <string name="setpoint_note_confirmed">Termometeret har bekræftet %1$s.</string>
-    <string name="auto_send">Hold alarmen på udtagningstemperaturen</string>
+    <string name="auto_send">Følg udtagningstemperaturen</string>
     <string name="silence_thermometer">Sluk termometerets alarm</string>
     <string name="silence_failed">Termometeret holdt ikke op med at larme. Tryk på en knap på basen.</string>
 
@@ -126,7 +126,7 @@
     <string name="settings_alerts">Alarmer</string>
     <string name="settings_alerts_hint">Vælg, hvilke alarmer der skal vise en besked, lyde og vibrere.</string>
     <string name="alert_switch_five_minutes">5 minutter før udtagning</string>
-    <string name="alert_switch_pull">Tag kødet ud</string>
+    <string name="alert_switch_pull">Udtagningsalarmen</string>
     <string name="alert_switch_signal_lost">Sonden har mistet signalet</string>
     <string name="alert_switch_connection_lost">Forbindelsen til termometeret er væk</string>
     <string name="alert_switch_low_battery">Lavt batteri</string>
@@ -162,8 +162,8 @@
     <string name="diagnostics_title">Fejlsøgning</string>
     <string name="diagnostics_empty">Ingen datapakker endnu. Forbind et termometer, eller prøv det simulerede.</string>
     <string name="diagnostics_intro">De seneste datapakker mellem appen og termometeret, nyeste først.</string>
-    <string name="share_diagnostics">Del fejlsøgning</string>
-    <string name="share_diagnostics_chooser">Del fejlsøgning</string>
+    <string name="share_diagnostics">Del fejlsøgningsrapport</string>
+    <string name="share_diagnostics_chooser">Del fejlsøgningsrapport</string>
     <string name="direction_in">Modtaget</string>
     <string name="direction_out">Sendt</string>
     <string name="direction_note">Note</string>
@@ -414,7 +414,7 @@
     <string name="step_less">Mindre: %1$s</string>
     <string name="step_more">Mere: %1$s</string>
     <string name="battery_title">Batteri</string>
-    <string name="settings_diagnostics_hint">Til fejlfinding: se de datapakker, appen sender og modtager.</string>
+    <string name="settings_diagnostics_hint">Til fejlsøgning: se de datapakker, appen sender og modtager.</string>
     <string name="alert_title_pull">Tag kødet ud nu, %1$s</string>
     <string name="alert_title_five_minutes">Cirka 5 minutter til udtagning</string>
     <string name="alert_title_signal_lost">Sonden har mistet signalet</string>
@@ -448,4 +448,6 @@
     <string name="scan_tip_1">Tænd termometeret.</string>
     <string name="scan_tip_2">Hold telefonen tæt på basen.</string>
     <string name="scan_tip_3">Er Bluetooth slået til, og har appen lov til at bruge det?</string>
+    <string name="alarm_headline_goal">Målet er nået</string>
+    <string name="alert_title_goal">Målet er nået, %1$s</string>
 </resources>

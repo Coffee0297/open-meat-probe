@@ -61,8 +61,10 @@ fun StartScreen(
     val danish = PresetText.isDanish()
     val hc = OmpTheme.extras.hero.of(Stage.COOKING)
     StatusBarIcons(darkIcons = !hc.isDark)
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).padding(bottom = 28.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hc.container))
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().background(hc.container).padding(bottom = 28.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = hc.on, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onSettings, modifier = Modifier.size(52.dp).testTag("open_settings_start")) {
@@ -104,6 +106,7 @@ fun StartScreen(
                 SideButton(stringResource(R.string.open_plan), onPlan, Modifier.fillMaxWidth().testTag("open_plan"))
             }
         }
+    }
     }
 }
 

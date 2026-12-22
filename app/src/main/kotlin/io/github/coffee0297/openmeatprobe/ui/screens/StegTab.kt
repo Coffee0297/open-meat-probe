@@ -124,7 +124,13 @@ fun StegTab(
     val data = liveChartData(state)?.let { if (m.old || m.lost) it.copy(forecast = emptyList(), remainingSec = null, goalC = null, pullC = null) else it }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val areaHeight = maxHeight
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    // a new alarm shows its page from the top
+    androidx.compose.runtime.LaunchedEffect(alarm?.id) { if (alarm != null) scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize()) {
+    // the strip under the status bar stays in the hero colour while the page scrolls beneath it
+    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hc.container))
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)) {
         if (takeOutAlarm) {
             AlarmHero(alarm!!, m, hc, unit, menu, minHeight = minOf(areaHeight * 0.72f, 600.dp))
         } else {
@@ -176,6 +182,7 @@ fun StegTab(
         }
     }
     }
+    }
 }
 
 /** The coloured block at the top: connection, big core temperature, take-out temperature, and the graph underneath. */
@@ -185,7 +192,7 @@ private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroC
     val cook = state.cook
     val hero = m.hero
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).testTag("hero")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(hc.container).testTag("hero")) {
     val stacked = fontScale > 1.3f || maxWidth < 380.dp
     Column(Modifier.fillMaxWidth()) {
         HeroTopRow(state, m, hc, menu)
@@ -269,6 +276,7 @@ private fun HeroTopRow(state: ControllerState, m: StegModel, hc: HeroColors, men
     val base = state.cook.base
     val probe = state.cook.probe
     val status = when {
+        state.link == LinkState.CONNECTED && (state.syncing || probe == null) -> stringResource(R.string.hero_status_connected)
         state.link == LinkState.SIMULATED -> stringResource(R.string.hero_status_simulated)
         m.stage == Stage.NO_LIVE -> stringResource(R.string.hero_status_lost)
         state.link == LinkState.CONNECTED -> stringResource(R.string.hero_status_connected)
@@ -310,7 +318,7 @@ private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: Temp
     val context = LocalContext.current
     val controller = context.container.controller
     Column(
-        Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).heightIn(min = minHeight)
+        Modifier.fillMaxWidth().background(hc.container).heightIn(min = minHeight)
             .testTag("alarm_banner").semantics { liveRegion = LiveRegionMode.Assertive },
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -319,7 +327,7 @@ private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: Temp
                 Spacer(Modifier.weight(1f)); menu(hc.on)
             }
             Text(
-                stringResource(R.string.alarm_headline), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold),
+                stringResource(if ((alarm.riseC ?: 0.0) > 0.5) R.string.alarm_headline else R.string.alarm_headline_goal), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold),
                 color = hc.on, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
             )
         }
@@ -410,7 +418,7 @@ private fun TimeBlock(state: ControllerState, m: StegModel, unit: TempUnit) {
             Text(HeroText.text(context, s, unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("hero_sub"))
         }
         if (m.stage == Stage.RESTING) Text(stringResource(R.string.phase_hint_resting), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (m.stage == Stage.DONE) Text(stringResource(R.string.phase_hint_done), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (m.stage == Stage.DONE) Text(stringResource(if (state.simulated) R.string.phase_hint_done_simulated else R.string.phase_hint_done), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (hero.lead.key == HeroKey.LEAD_NO_GOAL) Text(stringResource(R.string.plan_no_goal), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

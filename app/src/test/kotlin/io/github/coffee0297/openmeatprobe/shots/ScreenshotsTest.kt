@@ -222,6 +222,8 @@ val SCENES: List<Shot> = listOf(
     Shot("live_mid_cook", ALL_VARIANTS, state = { script { cookFor(40) } }, content = { s -> live(s)() }),
     Shot("live_five_minutes_left", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.FIVE_MINUTES) } }, content = { s -> live(s)() }),
     Shot("live_take_out_alarm", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
+    Shot("live_take_out_alarm_left_on_plan_tab", state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("live_goal_reached_bread", state = { script(CookPlan(goalC = 50.0, foodId = "other_rye_bread")) { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
     Shot("live_resting", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(6) } }, content = { s -> live(s)() }),
     Shot("live_done", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, content = { s -> live(s)() }),
     Shot("live_connection_lost_stale", ALL_VARIANTS, state = {
