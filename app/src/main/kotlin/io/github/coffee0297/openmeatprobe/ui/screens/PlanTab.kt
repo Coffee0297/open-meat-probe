@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.core.CookPlan
+import io.github.coffee0297.openmeatprobe.core.neutralFood
 import io.github.coffee0297.openmeatprobe.core.FieldInput
 import io.github.coffee0297.openmeatprobe.core.FieldResult
 import io.github.coffee0297.openmeatprobe.core.NumberInput
@@ -95,7 +96,7 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HintStrip(hint, plan, unit)
             PresetPicker(plan, unit, container::updatePlan)
-            PlanFields(plan, unit, container::updatePlan)
+            PlanFields(plan, hint, unit, container::updatePlan)
         }
         }
     }
@@ -199,7 +200,7 @@ private fun HintStrip(hint: PlanHint, plan: CookPlan, u: TempUnit) {
             if (ready.adjusted) Text(stringResource(R.string.plan_adjusted_suffix), style = MaterialTheme.typography.bodyMedium, color = OmpTheme.extras.onWarnFill)
         }
     } else {
-        val text = HeroText.plan(context, hint, u)
+        val text = HeroText.plan(context, hint, u, plan.neutralFood)
         if (text.isNotBlank()) Panel { Text(text, Modifier.testTag("plan_hint")) }
     }
 }
@@ -207,7 +208,9 @@ private fun HintStrip(hint: PlanHint, plan: CookPlan, u: TempUnit) {
 val LocalUnit = compositionLocalOf { TempUnit.C }
 
 @Composable
-private fun PlanFields(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
+private fun PlanFields(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
+    // the same word as the hero: "finished after resting" only where the hero shows a carry-over, otherwise the plain target
+    val carry = (hint as? PlanHint.Ready)?.let { it.riseC > 0.5 } == true
     CompositionLocalProvider(LocalUnit provides unit) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (plan.estimates) StepField(
@@ -215,7 +218,7 @@ private fun PlanFields(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Uni
                 toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 5.0, start = 180.0,
             ) { onPlan(plan.copy(ovenC = it)) }
             StepField(
-                label = stringResource(R.string.plan_goal), suffix = "°" + unit.name, value = plan.goalC, tag = "plan_goal", field = PlanField.GOAL,
+                label = stringResource(if (carry) R.string.plan_goal else R.string.plan_goal_target), suffix = "°" + unit.name, value = plan.goalC, tag = "plan_goal", field = PlanField.GOAL,
                 toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 1.0, start = 55.0,
             ) { onPlan(plan.copy(goalC = it)) }
             if (plan.estimates) {
@@ -233,7 +236,7 @@ private fun PlanFields(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Uni
                     listOf(Shape.FLAT to R.string.shape_flat, Shape.OBLONG to R.string.shape_oblong, Shape.ROUND to R.string.shape_round),
                     selected = plan.shape, tag = { "shape_" + it.key }, onSelect = { onPlan(plan.copy(shape = it)) },
                 )
-                SectionTitle(stringResource(R.string.plan_rest))
+                SectionTitle(stringResource(if (plan.neutralFood) R.string.plan_rest_food else R.string.plan_rest))
                 ChoiceRow(
                     listOf(RestMethod.UNCOVERED to R.string.rest_uncovered, RestMethod.FOIL to R.string.rest_foil, RestMethod.WRAPPED to R.string.rest_wrapped),
                     selected = plan.rest, tag = { "rest_" + it.name.lowercase() }, onSelect = { onPlan(plan.copy(rest = it)) },
@@ -264,7 +267,7 @@ private fun <T> ChoiceRow(options: List<Pair<T, Int>>, selected: T?, tag: (T) ->
  * apply at once. The text follows [value] only when they disagree after an outside change, so typing is never overwritten.
  */
 @Composable
-private fun StepField(
+internal fun StepField(
     label: String, suffix: String, value: Double?, tag: String, field: PlanField,
     toDisplay: (Double) -> Double, fromDisplay: (Double) -> Double, step: Double, start: Double,
     onValue: (Double?) -> Unit,
@@ -294,27 +297,44 @@ private fun StepField(
     LaunchedEffect(text, dirty) {
         if (dirty) { delay(APPLY_DELAY_MS); commit() }
     }
+    // leaving the tab within the typing delay must not lose the number; commit() saves once and only a valid value
+    val latestCommit by rememberUpdatedState(::commit)
+    DisposableEffect(Unit) { onDispose { latestCommit() } }
     val less = stringResource(R.string.step_less, label)
     val more = stringResource(R.string.step_more, label)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            StepButton("−", less, Modifier.testTag("$tag-")) { nudge(-1) }
-            OutlinedTextField(
-                value = text,
-                onValueChange = { t -> text = t; dirty = true; showError = false },
-                singleLine = true, isError = showError,
-                suffix = { Text(suffix) },
-                textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.End),
-                shape = MaterialTheme.shapes.medium,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit() }),
-                modifier = Modifier.width(128.dp).testTag(tag).semantics { contentDescription = label }.onFocusChanged { f ->
-                    if (hadFocus && !f.isFocused) commit()
-                    hadFocus = f.isFocused
-                },
-            )
-            StepButton("+", more, Modifier.testTag("$tag+")) { nudge(1) }
+        val measurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.bodyLarge
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // the stepper (two buttons, the field and three gaps) keeps its width; the label gets the rest, or its own line when it would not fit
+            val density = LocalDensity.current
+            val labelWidth = with(density) { measurer.measure(label, labelStyle, softWrap = false).size.width.toDp() }
+            val stacked = maxWidth - STEPPER_WIDTH - 8.dp < labelWidth
+            val stepper = @Composable {
+                StepButton("−", less, Modifier.testTag("$tag-")) { nudge(-1) }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { t -> text = t; dirty = true; showError = false },
+                    singleLine = true, isError = showError,
+                    suffix = { Text(suffix) },
+                    textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.End),
+                    shape = MaterialTheme.shapes.medium,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { commit() }),
+                    modifier = Modifier.width(128.dp).testTag(tag).semantics { contentDescription = label }.onFocusChanged { f ->
+                        if (hadFocus && !f.isFocused) commit()
+                        hadFocus = f.isFocused
+                    },
+                )
+                StepButton("+", more, Modifier.testTag("$tag+")) { nudge(1) }
+            }
+            if (stacked) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, style = labelStyle)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { stepper() }
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = labelStyle, modifier = Modifier.weight(1f))
+                stepper()
+            }
         }
         if (showError) Text(
             stringResource(R.string.plan_value_range, Format.localField(toDisplay(field.min)), Format.localField(toDisplay(field.max))),
@@ -324,6 +344,9 @@ private fun StepField(
 }
 
 private const val APPLY_DELAY_MS = 1500L
+
+/** Two 48 dp buttons, the 128 dp field and the gaps between them. */
+private val STEPPER_WIDTH = 48.dp + 48.dp + 128.dp + 16.dp
 
 /** The plan before (or without) a connected thermometer: the same tab with a back arrow. */
 @Composable

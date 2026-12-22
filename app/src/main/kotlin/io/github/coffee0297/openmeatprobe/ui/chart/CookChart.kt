@@ -327,10 +327,19 @@ fun CookChart(
         val step = ChartMath.stepMinutes(g.win.span)
         val baseY = size.height - 11.dp.toPx()
         val startMs = data.startMs
+        // a time label that would run over the edge of the chart, or over the label before it, is left out
+        var lastRight = -Float.MAX_VALUE
+        fun timeLabel(text: String, x: Float) {
+            val l = measurer.measure(text, TextStyle(color = muted, fontSize = labelSize), softWrap = false)
+            val left = x - l.size.width / 2f
+            if (left < lastRight + 4.dp.toPx() || left + l.size.width > size.width) return
+            lastRight = left + l.size.width
+            drawText(l, topLeft = Offset(left, baseY - l.size.height / 2f))
+        }
         if (startMs == null) {
             var m = max(step, (ceil(g.win.start / 60 / step) * step).toInt())
             while (m * 60 <= g.win.end) {
-                drawLabel(measurer, Format.duration(context, m * 60.0), g.x(m * 60.0), baseY, muted, labelSize, center = true)
+                timeLabel(Format.duration(context, m * 60.0), g.x(m * 60.0))
                 m += step
             }
         } else {
@@ -341,7 +350,7 @@ fun CookChart(
             var k = ceil((startSec + g.win.start) / stepSec).toLong()
             while (k * stepSec - startSec <= g.win.end) {
                 val t = (k * stepSec - startSec).toDouble()
-                drawLabel(measurer, Format.clock(context, startMs + (t * 1000).toLong()), g.x(t), baseY, muted, labelSize, center = true)
+                timeLabel(Format.clock(context, startMs + (t * 1000).toLong()), g.x(t))
                 k++
             }
         }

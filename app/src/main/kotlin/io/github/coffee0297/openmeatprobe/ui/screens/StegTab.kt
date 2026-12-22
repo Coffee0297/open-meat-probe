@@ -48,7 +48,11 @@ import io.github.coffee0297.openmeatprobe.core.Frames
 import io.github.coffee0297.openmeatprobe.core.Hero
 import io.github.coffee0297.openmeatprobe.core.HeroKey
 import io.github.coffee0297.openmeatprobe.core.Heroes
+import io.github.coffee0297.openmeatprobe.core.ContactPolicy
+import io.github.coffee0297.openmeatprobe.core.CookPlan
 import io.github.coffee0297.openmeatprobe.core.LinkState
+import io.github.coffee0297.openmeatprobe.core.Units
+import io.github.coffee0297.openmeatprobe.core.neutralFood
 import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.Presets
 import io.github.coffee0297.openmeatprobe.core.Stage
@@ -86,14 +90,16 @@ class StegModel(val stage: Stage, val old: Boolean, val lost: Boolean, val hero:
 fun stegModel(s: ControllerState): StegModel {
     val cook = s.cook
     val probe = cook.probe
-    val lost = probe == null || probe.noSignal
+    val lost = probe == null || probe.noSignal || s.probeQuiet
     val old = !s.live && !s.simulated // the reading is from before the connection dropped, or not yet heard on this connection
-    val last = cook.samples.lastOrNull()?.c
+    // While the old-cook question is open the new readings are not in the cook: the live temperature comes from the probe
+    val previewC = if (s.oldCookChoice) probe?.takeUnless { it.noSignal }?.tempC else null
+    val last = previewC?.toDouble() ?: cook.samples.lastOrNull()?.c
     val live = !old && !lost && last != null
     val stage = Stages.of(cook.phase, live, last, cook.plan.pullC, if (old) null else s.remainingSec, s.alarm?.kind == AlertKind.PULL)
     // An old reading is shown only as the last reading: no lead, time left or range is derived from it as if it were current.
     val hero = Heroes.of(cook, s.plan, if (old) null else s.remainingSec, s.nowMs)?.takeUnless { old || lost }
-    val core = hero?.coreC ?: Heroes.of(cook, s.plan, null, s.nowMs)?.coreC ?: probe?.takeUnless { it.noSignal }?.tempC
+    val core = previewC?.takeIf { !old && !lost } ?: hero?.coreC ?: Heroes.of(cook, s.plan, null, s.nowMs)?.coreC ?: probe?.takeUnless { it.noSignal }?.tempC
     return StegModel(stage, old, lost, hero, core)
 }
 
@@ -132,14 +138,14 @@ fun StegTab(
     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hc.container))
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)) {
         if (takeOutAlarm) {
-            AlarmHero(alarm!!, m, hc, unit, menu, minHeight = minOf(areaHeight * 0.72f, 600.dp))
+            AlarmHero(alarm!!, m, hc, unit, state.plan, menu, minHeight = minOf(areaHeight * 0.72f, 600.dp))
         } else {
             Hero(state, unit, m, hc, menu) {
                 if (data != null) CookChartWithNow(data, unit, onViewNote, chart, heroChartStyle(hc), Modifier.fillMaxWidth().height(250.dp))
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (alarm != null && !takeOutAlarm) AlarmStrip(alarm, cook.phase == Phase.COOKING, unit)
+            if (alarm != null && !takeOutAlarm) AlarmStrip(alarm, cook.phase == Phase.COOKING, unit, state.plan, state.link == LinkState.WAITING_FOR_BLUETOOTH)
             if (state.oldCookChoice) OldCookChoice()
             if (state.storageError) {
                 Text(stringResource(R.string.storage_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("storage_error"))
@@ -178,7 +184,8 @@ fun StegTab(
                     modifier = Modifier.heightIn(min = 48.dp).testTag("variant_hint"),
                 )
             }
-            PasteurCard(cook.samples, state.plan.category, unit)
+            // a finished cook whose core fell sharply is new meat on the probe: the old "reached" must not stand for it
+            if (!(cook.phase == Phase.DONE && ContactPolicy.sharpFall(cook.samples))) PasteurCard(cook.samples, state.plan.category, unit)
         }
     }
     }
@@ -188,6 +195,7 @@ fun StegTab(
 /** The coloured block at the top: connection, big core temperature, take-out temperature, and the graph underneath. */
 @Composable
 private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroColors, menu: @Composable (Color) -> Unit, chart: @Composable () -> Unit) {
+    val food = state.plan.neutralFood
     val context = LocalContext.current
     val cook = state.cook
     val hero = m.hero
@@ -214,7 +222,7 @@ private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroC
             }
             Stage.NO_LIVE -> { rightLabel = null; rightValue = null }
         }
-        val lastAt = state.lastFrameMs
+        val lastAt = state.lastReadingMs
         val coreBlock = @Composable { modifier: Modifier ->
             Column(modifier) {
                 Text(
@@ -249,7 +257,7 @@ private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroC
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("hero_reason"),
             )
         } else if (hero != null && m.stage == Stage.TAKE_OUT) {
-            Text(HeroText.text(context, hero.lead, unit), style = MaterialTheme.typography.titleLarge, color = hc.on, modifier = Modifier.padding(horizontal = 20.dp).testTag("hero_lead"))
+            Text(HeroText.text(context, hero.lead, unit, food), style = MaterialTheme.typography.titleLarge, color = hc.on, modifier = Modifier.padding(horizontal = 20.dp).testTag("hero_lead"))
         }
         Spacer(Modifier.height(8.dp))
         chart()
@@ -278,7 +286,7 @@ private fun HeroTopRow(state: ControllerState, m: StegModel, hc: HeroColors, men
     val status = when {
         state.link == LinkState.CONNECTED && (state.syncing || probe == null) -> stringResource(R.string.hero_status_connected)
         state.link == LinkState.SIMULATED -> stringResource(R.string.hero_status_simulated)
-        m.stage == Stage.NO_LIVE -> stringResource(R.string.hero_status_lost)
+        m.stage == Stage.NO_LIVE -> stringResource(if (state.link == LinkState.CONNECTED) R.string.hero_status_no_probe else R.string.hero_status_lost)
         state.link == LinkState.CONNECTED -> stringResource(R.string.hero_status_connected)
         else -> stringResource(R.string.hero_status_connecting)
     }
@@ -294,13 +302,13 @@ private fun HeroTopRow(state: ControllerState, m: StegModel, hc: HeroColors, men
 
 /** The core temperature: large digits, the unit small beside them. One text, so a screen reader reads "49 degrees C". */
 @Composable
-private fun BigTemp(c: Int?, unit: TempUnit, hc: HeroColors, size: Float = 104f) {
+internal fun BigTemp(c: Int?, unit: TempUnit, hc: HeroColors, size: Float = 104f) {
     val density = LocalDensity.current
     // the 104 sp figure is already large text: it stops growing at font scale 1.3 so it still fits next to the take-out temperature
     val capped = (size * min(density.fontScale, 1.3f) / density.fontScale).sp
     val small = (size / 104f * 36f * min(density.fontScale, 1.3f) / density.fontScale).sp
     val text = buildAnnotatedString {
-        append(c?.toString() ?: "–")
+        append(c?.let { Units.jsRound(Units.fromCelsius(it.toDouble(), unit)).toString() } ?: "–")
         if (c != null) withStyle(SpanStyle(fontSize = small, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)) { append("°" + unit.name) }
     }
     Text(
@@ -314,7 +322,8 @@ private fun batteryWord(level: Int) = when (level) { 3 -> R.string.battery_full;
 
 /** The take-out alarm: a full-width red block that fills the top of the screen, with two large buttons. */
 @Composable
-private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: TempUnit, menu: @Composable (Color) -> Unit, minHeight: androidx.compose.ui.unit.Dp) {
+private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: TempUnit, plan: CookPlan, menu: @Composable (Color) -> Unit, minHeight: androidx.compose.ui.unit.Dp) {
+    val food = plan.neutralFood
     val context = LocalContext.current
     val controller = context.container.controller
     Column(
@@ -327,17 +336,17 @@ private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: Temp
                 Spacer(Modifier.weight(1f)); menu(hc.on)
             }
             Text(
-                stringResource(if ((alarm.riseC ?: 0.0) > 0.5) R.string.alarm_headline else R.string.alarm_headline_goal), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold),
+                stringResource(if ((alarm.riseC ?: 0.0) > 0.5) (if (food) R.string.alarm_headline_food else R.string.alarm_headline) else R.string.alarm_headline_goal), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold),
                 color = hc.on, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
             )
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BigTemp(m.coreC, unit, hc, size = 140f)
-            Text(AlertText.text(context, alarm, unit), style = MaterialTheme.typography.titleMedium, color = hc.on, modifier = Modifier.testTag("alarm_text"))
+            Text(AlertText.text(context, alarm, unit, plan), style = MaterialTheme.typography.titleMedium, color = hc.on, modifier = Modifier.testTag("alarm_text"))
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // white on red: the one place where a button is not navy
-            AlarmButton(stringResource(R.string.meat_is_out), filled = true, hc = hc, tag = "alarm_meat_out", onClick = controller::markPulled)
+            AlarmButton(stringResource(if (food) R.string.food_is_out else R.string.meat_is_out), filled = true, hc = hc, tag = "alarm_meat_out", onClick = controller::markPulled)
             AlarmButton(stringResource(R.string.stop_alarm), filled = false, hc = hc, tag = "alarm_stop", onClick = controller::stopAlarm)
         }
     }
@@ -358,7 +367,8 @@ private fun AlarmButton(text: String, filled: Boolean, hc: HeroColors, tag: Stri
 
 /** Every other alarm: a calm strip under the hero. Notices (five minutes, low battery, rest peak) take an OK; looping ones a Stop. */
 @Composable
-private fun AlarmStrip(alarm: AlarmInfo, cooking: Boolean, unit: TempUnit) {
+private fun AlarmStrip(alarm: AlarmInfo, cooking: Boolean, unit: TempUnit, plan: CookPlan, bluetoothOff: Boolean) {
+    val food = plan.neutralFood
     val context = LocalContext.current
     val controller = context.container.controller
     val loud = alarm.loops
@@ -369,9 +379,9 @@ private fun AlarmStrip(alarm: AlarmInfo, cooking: Boolean, unit: TempUnit) {
             .testTag("alarm_banner").semantics { liveRegion = LiveRegionMode.Assertive },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(AlertText.title(context, alarm, unit), style = MaterialTheme.typography.titleMedium, color = fg, modifier = Modifier.semantics { heading() })
-        Text(AlertText.text(context, alarm, unit), color = fg, modifier = Modifier.testTag("alarm_text"))
-        if (alarm.kind == AlertKind.PULL && cooking) MainButton(stringResource(R.string.meat_is_out), controller::markPulled, Modifier.testTag("alarm_meat_out"))
+        Text(AlertText.title(context, alarm, unit, plan), style = MaterialTheme.typography.titleMedium, color = fg, modifier = Modifier.semantics { heading() })
+        Text(AlertText.text(context, alarm, unit, plan, bluetoothOff), color = fg, modifier = Modifier.testTag("alarm_text"))
+        if (alarm.kind == AlertKind.PULL && cooking) MainButton(stringResource(if (food) R.string.food_is_out else R.string.meat_is_out), controller::markPulled, Modifier.testTag("alarm_meat_out"))
         SideButton(stringResource(if (loud) R.string.stop_alarm else R.string.ok), controller::stopAlarm, Modifier.fillMaxWidth().testTag("alarm_stop"))
     }
 }
@@ -390,6 +400,7 @@ private fun OldCookChoice() {
 /** Time left and the clock time it is ready, or the one line that says why there is no estimate. */
 @Composable
 private fun TimeBlock(state: ControllerState, m: StegModel, unit: TempUnit) {
+    val food = state.plan.neutralFood
     val context = LocalContext.current
     val hero = m.hero ?: return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -410,12 +421,12 @@ private fun TimeBlock(state: ControllerState, m: StegModel, unit: TempUnit) {
             }
             eta != null -> {
                 val first = m.stage == Stage.RESTING || m.stage == Stage.DONE
-                if (first) Text(HeroText.text(context, hero.lead, unit), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp), modifier = Modifier.testTag("hero_lead"))
-                Text(HeroText.text(context, eta, unit), style = MaterialTheme.typography.bodyLarge.takeIf { first } ?: MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("hero_eta"))
+                if (first) Text(HeroText.text(context, hero.lead, unit, food), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp), modifier = Modifier.testTag("hero_lead"))
+                Text(HeroText.text(context, eta, unit, food), style = MaterialTheme.typography.bodyLarge.takeIf { first } ?: MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("hero_eta"))
             }
         }
         for (s in hero.sub) if (s.key != HeroKey.SUB_RANGE) {
-            Text(HeroText.text(context, s, unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("hero_sub"))
+            Text(HeroText.text(context, s, unit, food), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("hero_sub"))
         }
         if (m.stage == Stage.RESTING) Text(stringResource(R.string.phase_hint_resting), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (m.stage == Stage.DONE) Text(stringResource(if (state.simulated) R.string.phase_hint_done_simulated else R.string.phase_hint_done), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

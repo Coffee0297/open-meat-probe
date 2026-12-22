@@ -31,6 +31,30 @@ object ContactPolicy {
             (samples.last().c < COLD_MEAT_C || (samples.size > 1 && samples.maxOf { it.c } - samples.first().c >= Eta.MIN_RISE))
     }
 
+    /** A drop this big within [SHARP_FALL_S] is new meat on the probe, not a cook cooling. */
+    const val SHARP_FALL_C = 10.0
+    const val SHARP_FALL_S = 600.0
+
+    /** The probe went quiet: no probe 1 frame for this long while other frames arrive counts as probe signal lost (the real gaps are up to about 20 s). */
+    const val PROBE_QUIET_MS = 90_000L
+
+    /** A hand-started connection that never delivered a frame ends this long after the app went to the background. */
+    const val NO_FRAME_BACKGROUND_MS = 600_000L
+
+    /** True when the core fell by [SHARP_FALL_C] or more within [SHARP_FALL_S] anywhere in [samples]. */
+    fun sharpFall(samples: List<Sample>): Boolean {
+        var from = 0
+        for (j in samples.indices) {
+            while (samples[j].t - samples[from].t > SHARP_FALL_S) from++
+            for (i in from until j) if (samples[i].c - samples[j].c >= SHARP_FALL_C) return true
+        }
+        return false
+    }
+
+    /** [backgroundSinceMs]: when the app went to the background (null: it is open). */
+    fun giveUpWithoutFrame(nowMs: Long, backgroundSinceMs: Long?, auto: Boolean): Boolean =
+        !auto && backgroundSinceMs != null && nowMs - backgroundSinceMs >= NO_FRAME_BACKGROUND_MS
+
     /**
      * Still CONNECTING after [UNREACHABLE_ALARM_MS] with a cook in progress: the thermometer cannot be reached,
      * which is treated like a lost contact (alarm). [sinceMs] is when this session started.

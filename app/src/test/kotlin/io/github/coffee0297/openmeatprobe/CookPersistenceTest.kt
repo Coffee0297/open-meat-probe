@@ -109,6 +109,7 @@ class CookPersistenceTest {
         assertEquals("Turned", s.notes.single().text)
         // carrying on appends to the same cook
         r.controller.connect("AA"); runCurrent()
+        r.controller.continueCook() // the cook is 2 hours old: new readings wait for the answer
         r.link.emit(probeFrame(35)); runCurrent()
         assertEquals(1, dao.cooks.size)
         assertEquals(12, dao.readings(id).size)

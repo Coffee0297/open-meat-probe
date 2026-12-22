@@ -35,6 +35,8 @@ import io.github.coffee0297.openmeatprobe.ui.Format
 fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookController, modifier: Modifier = Modifier) {
     val p = state.probe2 ?: return
     val pending = state.pendingSetpoint2
+    // a frame heard on this connection a moment ago; anything else is the last reading, not the current signal
+    val live = state.live && !state.probeQuiet
     val shown = state.draftTarget2C ?: pending?.takeIf { it.state != SetpointState.CONFIRMED }?.value ?: p.targetC
     val dec = stringResource(R.string.setpoint_decrease)
     val inc = stringResource(R.string.setpoint_increase)
@@ -42,7 +44,11 @@ fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookControlle
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.probe2_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(
-                if (p.noSignal) stringResource(R.string.probe2_signal_lost) else stringResource(R.string.probe2_temp, Format.degUnit(p.tempC, unit)),
+                when {
+                    p.noSignal -> stringResource(R.string.probe2_signal_lost)
+                    !live -> stringResource(R.string.probe2_last_reading, Format.degUnit(p.tempC, unit))
+                    else -> stringResource(R.string.probe2_temp, Format.degUnit(p.tempC, unit))
+                },
                 style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("probe2_temp"),
             )
             Text(stringResource(R.string.probe2_setpoint), style = MaterialTheme.typography.labelLarge)
@@ -62,7 +68,7 @@ fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookControlle
             Text(stringResource(R.string.probe2_battery, stringResource(
                 when (level) { 3 -> R.string.battery_full; 2 -> R.string.battery_half; 1 -> R.string.battery_low; else -> R.string.battery_empty },
             )))
-            Text(stringResource(if (p.noSignal) R.string.probe2_signal_lost else R.string.probe2_signal_ok))
+            Text(stringResource(when { p.noSignal -> R.string.probe2_signal_lost; !live -> R.string.probe2_signal_unknown; else -> R.string.probe2_signal_ok }))
         }
     }
 }

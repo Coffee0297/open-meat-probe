@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.coffee0297.openmeatprobe.core.Phase
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -61,7 +62,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
     NavHost(nav, startDestination = startRoute) {
         composable(Routes.START) {
             StartScreen(
-                hasSavedCook = state.cook.samples.isNotEmpty(),
+                hasSavedCook = state.cook.samples.isNotEmpty() && state.cook.phase != Phase.DONE,
                 onHistory = { nav.navigate(Routes.HISTORY) },
                 onConnect = { nav.navigate(Routes.SCAN) },
                 onSimulate = { container.startSimulated() },

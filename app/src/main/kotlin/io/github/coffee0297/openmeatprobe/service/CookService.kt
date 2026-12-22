@@ -15,6 +15,7 @@ import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.AlarmInfo
 import io.github.coffee0297.openmeatprobe.core.ContactPolicy
+import io.github.coffee0297.openmeatprobe.core.neutralFood
 import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.cook.ControllerState
 import io.github.coffee0297.openmeatprobe.ui.AlertText
@@ -42,6 +43,7 @@ class CookService : Service() {
     private var unit = TempUnit.C
     private var closed = false
     private var postedStopped = false
+    private var stopJob: kotlinx.coroutines.Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** This service with the chosen language; replaced when the language changes while the service runs. */
@@ -70,6 +72,7 @@ class CookService : Service() {
             return START_NOT_STICKY
         }
         closed = false
+        stopJob?.cancel(); stopJob = null // a start that arrives while the end-of-notice stop is waiting keeps the service
         if (!enterForeground(controller.state.value)) { stopSelf(); return START_NOT_STICKY }
         when (intent?.action) {
             ACTION_ALARM_DISMISSED -> controller.dismissAlarm(intent.getLongExtra(EXTRA_ALARM_ID, -1))
@@ -185,7 +188,7 @@ class CookService : Service() {
                 player?.start(false)
                 getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openmeatprobe:notice").acquire(5_000)
                 closed = true
-                scope.launch { delay(NOTICE_MS); player?.stop(); stopSelf() }
+                stopJob = scope.launch { delay(NOTICE_MS); player?.stop(); stopSelf() }
                 return
             }
             stopSelf()
@@ -200,7 +203,7 @@ class CookService : Service() {
                 nm.cancel(Notifications.ALARM_ID)
             } else {
                 player?.start(a.loops)
-                nm.notify(Notifications.ALARM_ID, Notifications.alarm(lctx, a, AlertText.title(lctx, a, unit), AlertText.text(lctx, a, unit)))
+                nm.notify(Notifications.ALARM_ID, Notifications.alarm(lctx, a, AlertText.title(lctx, a, unit, s.plan), AlertText.text(lctx, a, unit, s.plan), s.plan.neutralFood))
             }
         }
     }

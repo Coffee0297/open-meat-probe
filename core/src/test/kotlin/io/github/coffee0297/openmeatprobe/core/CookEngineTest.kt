@@ -531,4 +531,98 @@ class CookEngineTest {
         assertEquals(Phase.DONE, e.state.phase)
         assertNull(e.state.calibration)
     }
+
+    // ---- take-out alarm re-arming, rearm after a session, probe quiet, preview ----
+
+    @Test fun pull_rearms_when_the_goal_is_raised_by_one_after_the_alarm() {
+        val e = engine()
+        var at = t0 + 46 * 30_000L
+        assertTrue(AlertKind.PULL in kinds(ramp(e, 10, 55)))
+        val ev = e.setPlan(plan.copy(goalC = 56.0), at)
+        assertTrue("the sounding alarm goes", ev.any { it.kind == AlertKind.PULL && it.cleared })
+        at += 30_000
+        assertTrue(AlertKind.PULL in kinds(e.onProbe(probe(56), at)))
+    }
+
+    @Test fun a_plan_change_that_keeps_the_take_out_at_or_below_the_reading_never_resounds() {
+        val e = engine()
+        var at = t0 + 46 * 30_000L
+        ramp(e, 10, 55)
+        assertFalse(AlertKind.PULL in kinds(e.setPlan(plan.copy(goalC = 54.0), at)))
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.onProbe(probe(55), at)))
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.setPlan(plan.copy(goalC = 55.0), at)))
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.onProbe(probe(54), at)))     // jitter of 1 degree
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.onProbe(probe(55), at)))
+    }
+
+    @Test fun removing_the_goal_clears_a_sounding_pull() {
+        val e = engine()
+        ramp(e, 10, 55)
+        val ev = e.setPlan(plan.copy(goalC = null), t0 + 46 * 30_000L)
+        assertTrue(ev.any { it.kind == AlertKind.PULL && it.cleared })
+    }
+
+    @Test fun undo_pull_below_the_take_out_temperature_arms_the_alarm_again() {
+        val e = engine()
+        var at = t0 + 46 * 30_000L
+        ramp(e, 10, 55)
+        e.markPulled(at)
+        e.setPlan(plan.copy(goalC = 60.0), at)
+        e.undoPull(at + 1000)
+        at += 30_000
+        assertTrue(AlertKind.PULL in kinds(e.onProbe(probe(60), at)))
+    }
+
+    @Test fun rearm_resets_only_the_flags_of_the_alarms_that_were_unacknowledged() {
+        val e = engine()
+        var at = t0 + 46 * 30_000L
+        ramp(e, 10, 55)
+        e.rearm(setOf(AlertKind.PULL))
+        at += 30_000
+        assertTrue(AlertKind.PULL in kinds(e.onProbe(probe(55), at)))
+        // an acknowledged one keeps its flag
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.onProbe(probe(56), at)))
+        e.rearm(setOf(AlertKind.CONNECTION_LOST))
+        at += 30_000
+        assertFalse(AlertKind.PULL in kinds(e.onProbe(probe(56), at)))
+    }
+
+    @Test fun a_quiet_probe_counts_as_signal_lost_and_clears_when_it_talks_again() {
+        val e = engine()
+        ramp(e, 10, 14)                       // cold meat in: a cook in progress
+        val at = t0 + 10 * 30_000L
+        assertTrue(AlertKind.SIGNAL_LOST in kinds(e.tick(at, at, LinkState.CONNECTED, probeQuiet = true)))
+        val back = e.tick(at + 1000, at, LinkState.CONNECTED, probeQuiet = false)
+        assertTrue(back.any { it.kind == AlertKind.SIGNAL_LOST && it.cleared })
+    }
+
+    @Test fun a_preview_reading_sounds_the_pull_but_changes_no_cook() {
+        val e = engine()
+        ramp(e, 10, 50)
+        val n = e.state.samples.size
+        val ev = e.onProbePreview(probe(55), t0 + 100 * 30_000L)
+        assertTrue(AlertKind.PULL in kinds(ev))
+        assertEquals(n, e.state.samples.size)
+        assertEquals(55, e.state.probe!!.tempC)
+    }
+
+    @Test fun a_preview_reading_never_finishes_a_rest() {
+        val e = engine(plan.copy(ovenC = 180.0))
+        var at = pulledAt(e, 50)
+        for (c in listOf(51, 52, 53)) { at += 30_000; e.onProbe(probe(c), at) }
+        repeat(20) { at += 30_000; e.onProbePreview(probe(53), at) }
+        assertEquals(Phase.RESTING, e.state.phase)
+    }
+
+    @Test fun a_sharp_fall_is_found_only_inside_ten_minutes() {
+        fun s(vararg p: Pair<Int, Int>) = p.map { Sample(it.first.toDouble(), it.second.toDouble()) }
+        assertTrue(ContactPolicy.sharpFall(s(0 to 70, 300 to 69, 500 to 58)))
+        assertFalse(ContactPolicy.sharpFall(s(0 to 70, 900 to 64, 1800 to 58)))
+        assertFalse(ContactPolicy.sharpFall(emptyList()))
+    }
 }

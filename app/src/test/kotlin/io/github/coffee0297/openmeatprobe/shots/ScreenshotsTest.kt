@@ -50,6 +50,7 @@ import io.github.coffee0297.openmeatprobe.core.Level
 import io.github.coffee0297.openmeatprobe.core.Presets
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.core.TempUnit
+import io.github.coffee0297.openmeatprobe.core.neutralFood
 import io.github.coffee0297.openmeatprobe.data.CookEntity
 import io.github.coffee0297.openmeatprobe.data.CustomAlertEntity
 import io.github.coffee0297.openmeatprobe.data.NoteEntity
@@ -132,7 +133,9 @@ private fun tap(r: ComposeTestRule, tag: String) {
     r.onNodeWithTag(tag).performClick()
     if (was) r.waitForIdle()
 }
-private fun live(s: Scripted, seen: Boolean = true, tab: Tab = Tab.STEG) = @Composable { LiveScreen(s.state, C, {}, {}, {}, fullScreenHintSeen = seen, initialTab = tab) }
+private val F = TempUnit.F
+private val BREAD = CookPlan(goalC = 50.0, foodId = "other_rye_bread")
+private fun live(s: Scripted, seen: Boolean = true, tab: Tab = Tab.STEG, unit: TempUnit = C) = @Composable { LiveScreen(s.state, unit, {}, {}, {}, fullScreenHintSeen = seen, initialTab = tab) }
 
 @Composable
 private fun Page(content: @Composable () -> Unit) {
@@ -223,6 +226,13 @@ val SCENES: List<Shot> = listOf(
     Shot("live_five_minutes_left", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.FIVE_MINUTES) } }, content = { s -> live(s)() }),
     Shot("live_take_out_alarm", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
     Shot("live_take_out_alarm_left_on_plan_tab", state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("live_resting_bread", state = { script(BREAD) { cookToAlarm(AlertKind.PULL); rest(6) } }, content = { s -> live(s)() }),
+    Shot("live_take_out_alarm_bread_en", listOf(Variant("en_light", lang = "en")), state = { script(BREAD) { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
+    Shot("live_five_minutes_bread", state = { script(BREAD) { cookFor(40) } }, content = { s ->
+        LiveScreen(s.state.copy(alarm = AlarmInfo(99, AlertKind.FIVE_MINUTES, null, null)), C, {}, {}, {})
+    }),
+    Shot("live_mid_cook_fahrenheit", state = { script { cookFor(40) } }, content = { s -> live(s, unit = F)() }),
+    Shot("live_take_out_alarm_fahrenheit", state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s, unit = F)() }),
     Shot("live_goal_reached_bread", state = { script(CookPlan(goalC = 50.0, foodId = "other_rye_bread")) { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
     Shot("live_resting", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(6) } }, content = { s -> live(s)() }),
     Shot("live_done", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, content = { s -> live(s)() }),
@@ -247,6 +257,7 @@ val SCENES: List<Shot> = listOf(
 
     // plan
     Shot("plan_round", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_round_fahrenheit", state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(F, {}) },
     Shot("plan_picker", dialog = true, scroll = false, state = { script(planOf(ROAST_PLAN, roundPreset())) }, interact = { tap(it, "preset_open") }) { _ -> PlanScreen(C, {}) },
     Shot("plan_picker_levels", dialog = true, scroll = false, state = { script(ROAST_PLAN) }, interact = { tap(it, "preset_open"); tap(it, "food_row_beef_steak") }) { _ -> PlanScreen(C, {}) },
     Shot("plan_no_estimate_food", state = { script(CookPlan(ovenC = null, goalC = 96.0, foodId = "other_rye_bread")) }) { _ -> PlanScreen(C, {}) },
@@ -299,6 +310,11 @@ val SCENES: List<Shot> = listOf(
         val ctx = LocalContext.current
         val a = s.state.alarm!!
         Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.title(ctx, a, C), AlertText.text(ctx, a, C))) }
+    },
+    Shot("notification_alarm_take_out_fahrenheit_bread", scroll = false, state = { script(BREAD) { cookToAlarm(AlertKind.PULL) } }) { s ->
+        val ctx = LocalContext.current
+        val a = s.state.alarm!!
+        Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.title(ctx, a, F, s.state.plan), AlertText.text(ctx, a, F, s.state.plan), s.state.plan.neutralFood)) }
     },
     Shot("notification_stopped_looking", scroll = false) { _ ->
         Page { NotificationData("Status channel, one-off message", Notifications.stopped(LocalContext.current)) }

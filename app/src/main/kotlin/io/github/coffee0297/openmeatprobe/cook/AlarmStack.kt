@@ -29,6 +29,9 @@ class AlarmStack {
 
     fun clear() { list.clear() }
 
+    /** The kinds that are active now. */
+    fun kinds(): Set<AlertKind> = list.map { it.kind }.toSet()
+
     companion object {
         fun priority(kind: AlertKind): Int = when {
             kind == AlertKind.PULL -> 3

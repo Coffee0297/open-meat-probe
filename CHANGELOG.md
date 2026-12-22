@@ -2,6 +2,21 @@
 
 ## 0.1.3
 
+- Review fixes. The big core temperature follows the chosen unit (degrees F showed the Celsius number). "Last reading" keeps the time of the last
+  reading with signal instead of moving with every frame. The take-out alarm is armed again when the goal is raised (also by one degree), after
+  Undo when the core is below the take-out temperature, and a removed goal silences it; a plan change never re-sounds an alarm already stopped.
+  While the "old cook" question is open, new readings show as the live temperature and can sound the take-out alarm, but are held back and go
+  into the cook you choose (not saved if the app dies meanwhile: the question is asked again); a finished cook whose core fell sharply no longer
+  shows the pasteurisation "reached". Rest peak says only that the core stopped rising; "ready" only when the goal was reached, a warning under the
+  food's safety limit. Alarms nobody acknowledged sound again after Disconnect and reconnect. A probe silent for 90 s while the base talks counts as
+  signal lost. Probe 2 shows "last reading" when not live and is cleared with a new session. A hand-started connection that hears nothing ends
+  10 minutes after the app went to the background. The 30-second pasteurisation sentence needs 30 seconds held now. A typed plan value is saved
+  when you leave the tab within 1.5 s. Doneness step scrolls and Back returns to the grid. Reminder editor survives rotation. The write guard lets
+  through only the frame types the app sends.
+- Visual fixes: stepper labels on narrow screens get their own line; the soft shadow of the drawings is no longer cropped; graph time labels that
+  would be cut are left out; "The core has peaked" (not "the rest"); with Bluetooth off the card says to turn it on; "No contact with the probe"
+  when the base is connected; non-meat foods (bread, cake, potatoes) get neutral wording ("Taget ud" / "It's out"); "Target temperature" on the plan
+  when no carry-over is calculated; "Stegegrad" aligned; soft hyphens in "udtagningstemperaturen".
 - Redesign. A real theme (colour roles, one type scale, shapes, light and dark; text contrast of at least 4.5:1 is computed in a unit test for
   every hero colour and colour role in both themes). Three tabs: **Steg / Plan / Termometer**. The Cook tab opens with a full-width coloured
   block whose colour follows the cook (blue, amber for five minutes or 2 degrees to go, red at take-out, green resting, navy done, grey blue

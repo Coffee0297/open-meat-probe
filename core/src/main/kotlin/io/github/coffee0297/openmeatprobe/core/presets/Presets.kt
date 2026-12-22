@@ -87,6 +87,9 @@ object Recents {
 /** Whether the app may show carry-over, pull temperature and a time estimate for this plan. Plans without a known food do, as before. */
 val CookPlan.estimates: Boolean get() = foodId?.let { Presets.cut(it)?.supportsEstimate } ?: true
 
+/** A food that is not meat (bread, cake, potatoes, leftovers): the texts say "it", not "the meat". A plan without a known food counts as meat. */
+val CookPlan.neutralFood: Boolean get() = foodId?.let { Presets.cut(it)?.group == FoodGroup.OTHER } ?: false
+
 /**
  * The preset catalogue (groups, cuts, doneness levels), in [FoodCatalog]; every target names its sources in
  * [FoodSources] and docs/CORE_TEMPERATURES_DK.md. Targets are finished (rested) core temperatures, which is what the

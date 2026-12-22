@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ private fun fromEntity(e: CustomAlertEntity) = CustomAlert(
 fun CustomAlertsCard(unit: TempUnit, modifier: Modifier = Modifier) {
     val container = LocalContext.current.container
     val rows by container.customAlerts.collectAsStateWithLifecycle(initialValue = emptyList())
-    var editing by remember { mutableStateOf<CustomAlert?>(null) }
+    var editing by rememberSaveable(stateSaver = AlertSaver) { mutableStateOf<CustomAlert?>(null) }
     OmpCard(modifier.fillMaxWidth().testTag("custom_alerts_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -84,6 +85,12 @@ fun CustomAlertsCard(unit: TempUnit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Keeps the open editor (and what it edits) over a rotation. */
+private val AlertSaver = androidx.compose.runtime.saveable.listSaver<CustomAlert?, Any>(
+    save = { a -> if (a == null) emptyList() else listOf(a.id, a.trigger.name, a.value, a.repeat, a.label) },
+    restore = { l -> if (l.isEmpty()) null else CustomAlert(l[0] as Long, CustomTrigger.valueOf(l[1] as String), l[2] as Double, l[3] as Boolean, l[4] as String) },
+)
+
 /** The reminder editor opened directly (from the cook page): a new reminder that rises to 60 degrees by default. */
 @Composable
 fun AddReminderDialog(unit: TempUnit, onDismiss: () -> Unit) {
@@ -108,12 +115,12 @@ private fun summary(a: CustomAlert, unit: TempUnit): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CustomAlertDialog(alert: CustomAlert, unit: TempUnit, onSave: (CustomAlert) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    var trigger by remember { mutableStateOf(alert.trigger) }
-    var valueText by remember {
+    var trigger by rememberSaveable { mutableStateOf(alert.trigger) }
+    var valueText by rememberSaveable {
         mutableStateOf(Format.field(if (isTemp(alert.trigger)) Units.fromCelsius(alert.value, unit) else alert.value))
     }
-    var label by remember { mutableStateOf(alert.label) }
-    var repeat by remember { mutableStateOf(alert.repeat) }
+    var label by rememberSaveable { mutableStateOf(alert.label) }
+    var repeat by rememberSaveable { mutableStateOf(alert.repeat) }
     val parsed = NumberInput.parse(valueText)
     val valid = parsed != null && parsed > 0 || (parsed != null && isTemp(trigger))
     AlertDialog(

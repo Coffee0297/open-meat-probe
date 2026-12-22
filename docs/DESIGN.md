@@ -40,8 +40,10 @@ of `AlertEvent`s raised by that call.
   300 s since the pull). `undoPull` returns to `COOKING` and keeps the pull alert fired.
 - Sampling: append a sample when 15 s have passed or the temperature changed; same `t` overwrites.
 - Alerts (each fires once, re-arms as in the web app): `PULL` (core ≥ rounded pull temp; re-arms
-  below pull − 1), `FIVE_MINUTES` (remaining ≤ 300 s; re-arms above 480 s), `SIGNAL_LOST`
-  (probe `noSignal`), `CONNECTION_LOST` (link lost, or nothing heard for 90 s), `LOW_BATTERY`
+  when the reading falls below pull − 1, or when the pull temperature rises above the reading, e.g. the goal is raised; a plan change
+  that leaves the pull at or below the reading never sounds an alarm the user already stopped; removing the goal clears a sounding
+  `PULL`; undoing the pull arms it again only if the reading is below the pull temperature), `FIVE_MINUTES` (remaining ≤ 300 s; re-arms above 480 s), `SIGNAL_LOST`
+  (probe `noSignal`, or no probe 1 frame for 90 s while other frames arrive; the real gap between probe frames is up to about 20 s), `CONNECTION_LOST` (link lost, or nothing heard for 90 s), `LOW_BATTERY`
   (probe or base level 0 / low-battery bit), `DEVICE_ALARM` (base alarm bit), `REST_PEAK`,
   `CUSTOM` (milestone 6). `PULL`, `SIGNAL_LOST`, `CONNECTION_LOST`, `DEVICE_ALARM` loop until
   stopped; the rest are single notes.

@@ -53,6 +53,7 @@
     <string name="lead_pull_at">Take out at %1$s</string>
     <string name="lead_goal">Goal %1$s</string>
     <string name="lead_pull_now">Take the meat out now</string>
+    <string name="lead_pull_now_food">Take it out now</string>
     <string name="lead_goal_reached">Goal reached</string>
     <string name="lead_resting">Resting</string>
     <string name="lead_peaked">Peaked at %1$s</string>
@@ -65,6 +66,7 @@
     <string name="eta_oven_cold">The oven is not hot enough for the goal</string>
     <string name="eta_reached">The temperature has been reached</string>
     <string name="eta_risen_since">Risen %1$s since the meat came out at %2$s</string>
+    <string name="eta_risen_since_food">Risen %1$s since it came out at %2$s</string>
     <string name="eta_rose">Rose %1$s while resting</string>
     <string name="sub_range">Probably between %1$s and %2$s.</string>
     <string name="sub_rough">Rough estimate without an oven temperature.</string>
@@ -74,6 +76,7 @@
     <string name="phase_hint_resting">Leave the probe in, so the app can see how much the core rises.</string>
     <string name="phase_hint_done">The cook is saved in History.</string>
     <string name="meat_is_out">The meat is out</string>
+    <string name="food_is_out">It\'s out</string>
     <string name="undo_pull">Undo, it\'s still cooking</string>
     <string name="stop_alarm">Stop the alarm</string>
     <string name="ok">OK</string>
@@ -87,6 +90,7 @@
     <string name="plan_title">Plan</string>
     <string name="plan_oven">Oven or grill</string>
     <string name="plan_goal">Finished after resting</string>
+    <string name="plan_goal_target">Target temperature</string>
     <string name="plan_shape">Shape</string>
     <string name="shape_flat">Flat</string>
     <string name="shape_oblong">Oblong</string>
@@ -94,12 +98,14 @@
     <string name="plan_weight">Weight</string>
     <string name="plan_thickness">Thickness</string>
     <string name="plan_rest">How it rests</string>
+    <string name="plan_rest_food">How it rests</string>
     <string name="rest_uncovered">Uncovered</string>
     <string name="rest_foil">Loosely under foil</string>
     <string name="rest_wrapped">Fully wrapped</string>
-    <string name="plan_no_goal">Choose a food, or type the temperature the meat should end at.</string>
+    <string name="plan_no_goal">Choose a food, or type the temperature the food should end at.</string>
     <string name="plan_no_oven">Without an oven temperature the time is only a rough guess, and the carry-over cannot be calculated.</string>
     <string name="plan_oven_cold">The oven is not hotter than the goal, so the meat will not reach it.</string>
+    <string name="plan_oven_cold_food">The oven is not hotter than the goal, so it will not reach it.</string>
     <string name="plan_need_thickness">Enter the thickness to include the carry-over.</string>
     <string name="plan_need_weight">Enter the weight to include the carry-over.</string>
     <string name="plan_target_only">This food has no time estimate and no carry-over. The alarm sounds when the core reaches the target.</string>
@@ -131,15 +137,21 @@
     <string name="alert_switch_connection_lost">Connection to the thermometer lost</string>
     <string name="alert_switch_low_battery">Low battery</string>
     <string name="alert_switch_device_alarm">The thermometer\'s own alarm</string>
-    <string name="alert_switch_rest_peak">The rest has peaked</string>
+    <string name="alert_switch_rest_peak">The core has peaked</string>
 
     <!-- Alerts -->
     <string name="alert_pull_rise">The core is %1$s. It rises a little more while the meat rests.</string>
+    <string name="alert_pull_rise_food">The core is %1$s. It rises a little more while it rests.</string>
     <string name="alert_pull_goal">The goal %1$s is reached.</string>
-    <string name="alert_rest_peak">The core is no longer rising. The meat is ready.</string>
+    <string name="alert_rest_peak">The core is no longer rising.</string>
+    <string name="alert_rest_peak_ready">The meat is ready.</string>
+    <string name="alert_rest_peak_ready_food">It is ready.</string>
+    <string name="alert_rest_peak_unsafe">The core is below %1$s, the safe limit for this food.</string>
     <string name="alert_five_minutes">Get ready. The meat comes out soon.</string>
+    <string name="alert_five_minutes_food">Get ready. It comes out soon.</string>
     <string name="alert_signal_lost">The base cannot hear the probe. Keep them close together.</string>
     <string name="alert_connection_lost">The app is trying to connect again.</string>
+    <string name="alert_connection_lost_bt_off">Turn Bluetooth on so the app can connect again.</string>
     <string name="alert_low_battery">Low battery in the probe or the base.</string>
     <string name="alert_device_alarm">The thermometer is sounding its alarm.</string>
     <string name="alert_custom">Your reminder.</string>
@@ -260,6 +272,7 @@
     <string name="pasteur_progress">%1$d %% of the time needed</string>
     <string name="pasteur_held">The core has been at least %3$s for %1$s of the %2$s needed.</string>
     <string name="pasteur_instant_reached">The core has been at least %1$s for 30 seconds. That is enough at this temperature.</string>
+    <string name="pasteur_reached_earlier">The time was reached earlier, while the core was at least %1$s.</string>
     <string name="pasteur_held_instant">The core has been at least %2$s for %1$s of the 30 seconds needed.</string>
     <string name="pasteur_below_table">The core is under %1$s. Below that temperature the time does not count.</string>
     <string name="pasteur_done">Time reached</string>
@@ -306,6 +319,8 @@
     <string name="probe2_battery">Probe 2 battery: %1$s</string>
     <string name="probe2_signal_ok">Probe 2 signal: good</string>
     <string name="probe2_signal_lost">Probe 2 signal: lost</string>
+    <string name="probe2_last_reading">Probe 2, last reading: %1$s</string>
+    <string name="probe2_signal_unknown">Probe 2 signal: not known right now</string>
     <string name="probe_count_line">Probes reported by the base: %1$d</string>
 
     <plurals name="chart_desc_notes">
@@ -363,7 +378,7 @@
     <string name="chart_now">Now</string>
     <string name="delete_cook_running">This cook is still running. Deleting it ends it and starts a new, empty cook.</string>
     <string name="old_cook_title">The saved cook is old</string>
-    <string name="old_cook_text">The last reading of the saved cook is more than 30 minutes old. Is this the same meat?</string>
+    <string name="old_cook_text">The last reading of the saved cook is more than 30 minutes old. Is this the same food?</string>
     <string name="old_cook_continue">Continue the cook</string>
     <string name="old_cook_new">New cook</string>
     <string name="storage_error">The cook could not be saved on the phone. Readings may be missing from the history.</string>
@@ -391,6 +406,7 @@
     <string name="hero_status_connected">Connected</string>
     <string name="hero_status_simulated">Simulated thermometer</string>
     <string name="hero_status_lost">No connection</string>
+    <string name="hero_status_no_probe">No contact with the probe</string>
     <string name="hero_status_connecting">Connecting …</string>
     <string name="hero_battery">Probe battery: %1$s</string>
     <string name="hero_take_out_at">Take out at</string>
@@ -399,6 +415,7 @@
     <string name="hero_risen">Risen since taking out</string>
     <string name="hero_peak">Peaked at</string>
     <string name="alarm_headline">Take the meat out now</string>
+    <string name="alarm_headline_food">Take it out now</string>
     <string name="new_cook_confirm_text_simulated">The simulated cook is not saved in History. You start again with an empty cook.</string>
     <string name="phase_hint_done_simulated">The simulated cook is not saved.</string>
     <string name="ready_about">Ready around %1$s</string>
@@ -409,6 +426,7 @@
     <string name="plan_done_after_rest">Finished after resting</string>
     <string name="plan_rises">It rises about %1$s more while it rests.</string>
     <string name="plan_no_carry">Almost no carry-over. Take the meat out when the core reaches the goal.</string>
+    <string name="plan_no_carry_food">Almost no carry-over. Take it out when the core reaches the goal.</string>
     <string name="plan_curve_oven">In the oven</string>
     <string name="plan_curve_rest">Resting</string>
     <string name="plan_curve_description">Curve: the core rises in the oven to the take-out temperature and on during the rest to the finished temperature</string>
@@ -417,12 +435,13 @@
     <string name="battery_title">Battery</string>
     <string name="settings_diagnostics_hint">For troubleshooting: see the data packets the app sends and receives.</string>
     <string name="alert_title_pull">Take the meat out now, %1$s</string>
+    <string name="alert_title_pull_food">Take it out now, %1$s</string>
     <string name="alert_title_five_minutes">About 5 minutes to take-out</string>
     <string name="alert_title_signal_lost">The probe lost its signal</string>
     <string name="alert_title_connection_lost">Connection to the thermometer lost</string>
     <string name="alert_title_low_battery">Low battery</string>
     <string name="alert_title_device_alarm">Thermometer alarm</string>
-    <string name="alert_title_rest_peak">The rest has peaked, %1$s</string>
+    <string name="alert_title_rest_peak">The core has peaked, %1$s</string>
     <string name="alert_title_custom">Reminder</string>
     <string name="diagnostics_group_thermometer">The thermometer</string>
     <string name="diagnostics_group_packets">Data packets</string>

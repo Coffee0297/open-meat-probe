@@ -2,6 +2,8 @@ package io.github.coffee0297.openmeatprobe.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -158,10 +160,11 @@ private fun FoodPickerDialog(
     recents: List<String>, danish: Boolean, unit: TempUnit,
     onPick: (FoodCut, Level?) -> Unit, onNone: () -> Unit, onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    // System Back in the doneness step returns to the grid; only from the grid does it close the picker
+    Dialog(onDismissRequest = { if (chosen != null) chosen = null else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("food_dialog"), color = MaterialTheme.colorScheme.background) {
-            var query by rememberSaveable { mutableStateOf("") }
-            var chosen by rememberSaveable { mutableStateOf<String?>(null) }
             val c = chosen?.let(Presets::cut)
             if (c != null) LevelStep(c, danish, unit, onBack = { chosen = null }, onPick = onPick)
             else CutGrid(
@@ -222,7 +225,7 @@ private fun CutGrid(
 
 @Composable
 private fun LevelStep(cut: FoodCut, danish: Boolean, unit: TempUnit, onBack: () -> Unit, onPick: (FoodCut, Level?) -> Unit) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("food_back")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -230,7 +233,7 @@ private fun LevelStep(cut: FoodCut, danish: Boolean, unit: TempUnit, onBack: () 
             Text(PresetText.name(cut, danish), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         }
         CutImage(cut, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(190.dp))
-        GroupHeading(stringResource(R.string.preset_levels))
+        SectionTitle(stringResource(R.string.preset_levels), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (l in cut.levels) {
                 val below = cut.safety.warns(l.goalC)

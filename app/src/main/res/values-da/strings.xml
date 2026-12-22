@@ -53,6 +53,7 @@
     <string name="lead_pull_at">Tag ud ved %1$s</string>
     <string name="lead_goal">Mål %1$s</string>
     <string name="lead_pull_now">Tag kødet ud nu</string>
+    <string name="lead_pull_now_food">Tag ud nu</string>
     <string name="lead_goal_reached">Målet er nået</string>
     <string name="lead_resting">Hviler</string>
     <string name="lead_peaked">Toppede ved %1$s</string>
@@ -65,6 +66,7 @@
     <string name="eta_oven_cold">Ovnen er ikke varm nok til at nå målet</string>
     <string name="eta_reached">Temperaturen er nået</string>
     <string name="eta_risen_since">Steget %1$s, siden kødet blev taget ud ved %2$s</string>
+    <string name="eta_risen_since_food">Steget %1$s, siden det blev taget ud ved %2$s</string>
     <string name="eta_rose">Steg %1$s, mens det hvilede</string>
     <string name="sub_range">Sandsynligvis mellem %1$s og %2$s.</string>
     <string name="sub_rough">Groft skøn, fordi ovnens temperatur ikke er sat.</string>
@@ -74,6 +76,7 @@
     <string name="phase_hint_resting">Lad sonden sidde i. Så kan appen se, hvor meget kernen stiger.</string>
     <string name="phase_hint_done">Stegningen er gemt i Historik.</string>
     <string name="meat_is_out">Kødet er taget ud</string>
+    <string name="food_is_out">Taget ud</string>
     <string name="undo_pull">Fortryd, det steger stadig</string>
     <string name="stop_alarm">Stop alarmen</string>
     <string name="ok">OK</string>
@@ -87,6 +90,7 @@
     <string name="plan_title">Plan</string>
     <string name="plan_oven">Ovn eller grill</string>
     <string name="plan_goal">Færdig efter hvile</string>
+    <string name="plan_goal_target">Måltemperatur</string>
     <string name="plan_shape">Form</string>
     <string name="shape_flat">Flad</string>
     <string name="shape_oblong">Aflang</string>
@@ -94,25 +98,27 @@
     <string name="plan_weight">Vægt</string>
     <string name="plan_thickness">Tykkelse</string>
     <string name="plan_rest">Sådan hviler kødet</string>
+    <string name="plan_rest_food">Sådan hviler det</string>
     <string name="rest_uncovered">Utildækket</string>
     <string name="rest_foil">Løst under folie</string>
     <string name="rest_wrapped">Pakket tæt ind</string>
-    <string name="plan_no_goal">Vælg en madvare, eller skriv den temperatur, kødet skal ende på.</string>
+    <string name="plan_no_goal">Vælg en madvare, eller skriv den temperatur, maden skal ende på.</string>
     <string name="plan_no_oven">Uden ovntemperatur er tiden kun et groft skøn, og eftervarmen kan ikke regnes ud.</string>
     <string name="plan_oven_cold">Ovnen er ikke varmere end målet, så kødet når det aldrig.</string>
+    <string name="plan_oven_cold_food">Ovnen er ikke varmere end målet, så det når det aldrig.</string>
     <string name="plan_need_thickness">Skriv tykkelsen, så eftervarmen kan regnes ud.</string>
     <string name="plan_need_weight">Skriv vægten, så eftervarmen kan regnes ud.</string>
     <string name="plan_target_only">Her er der kun en måltemperatur og intet tidsskøn. Alarmen lyder, når kernen når den.</string>
     <string name="plan_adjusted_suffix">Justeret efter dine tidligere stegninger.</string>
 
     <!-- Thermometer alarm -->
-    <string name="use_pull_temperature">Sæt til udtagningstemperaturen, %1$s</string>
-    <string name="use_pull_temperature_none">Sæt til udtagningstemperaturen</string>
+    <string name="use_pull_temperature">Sæt til udtagnings­temperaturen, %1$s</string>
+    <string name="use_pull_temperature_none">Sæt til udtagnings­temperaturen</string>
     <string name="setpoint_note_default">Termometeret bipper selv ved denne temperatur.</string>
     <string name="setpoint_note_sending">Sender %1$s …</string>
     <string name="setpoint_note_silent">Termometeret har ikke bekræftet %1$s. Det viser stadig %2$s.</string>
     <string name="setpoint_note_confirmed">Termometeret har bekræftet %1$s.</string>
-    <string name="auto_send">Følg udtagningstemperaturen</string>
+    <string name="auto_send">Følg udtagnings­temperaturen</string>
     <string name="silence_thermometer">Sluk termometerets alarm</string>
     <string name="silence_failed">Termometeret holdt ikke op med at larme. Tryk på en knap på basen.</string>
 
@@ -131,15 +137,21 @@
     <string name="alert_switch_connection_lost">Forbindelsen til termometeret er væk</string>
     <string name="alert_switch_low_battery">Lavt batteri</string>
     <string name="alert_switch_device_alarm">Termometerets egen alarm</string>
-    <string name="alert_switch_rest_peak">Hvilen har toppet</string>
+    <string name="alert_switch_rest_peak">Kernen har toppet</string>
 
     <!-- Alerts -->
     <string name="alert_pull_rise">Kernen er %1$s. Den stiger lidt mere, mens kødet hviler.</string>
+    <string name="alert_pull_rise_food">Kernen er %1$s. Den stiger lidt mere, mens det hviler.</string>
     <string name="alert_pull_goal">Målet %1$s er nået.</string>
-    <string name="alert_rest_peak">Kernen stiger ikke længere. Kødet er klar.</string>
+    <string name="alert_rest_peak">Kernen stiger ikke længere.</string>
+    <string name="alert_rest_peak_ready">Kødet er klar.</string>
+    <string name="alert_rest_peak_ready_food">Det er klar.</string>
+    <string name="alert_rest_peak_unsafe">Kernen er under %1$s, som er den sikre grænse for denne madvare.</string>
     <string name="alert_five_minutes">Gør dig klar. Kødet skal snart ud.</string>
+    <string name="alert_five_minutes_food">Gør dig klar. Det skal snart ud.</string>
     <string name="alert_signal_lost">Basen kan ikke høre sonden. Hold dem tæt på hinanden.</string>
     <string name="alert_connection_lost">Appen prøver at forbinde igen.</string>
+    <string name="alert_connection_lost_bt_off">Slå Bluetooth til, så appen kan forbinde igen.</string>
     <string name="alert_low_battery">Batteriet i sonden eller basen er ved at være tomt.</string>
     <string name="alert_device_alarm">Termometeret larmer med sin egen alarm.</string>
     <string name="alert_custom">Din påmindelse.</string>
@@ -260,6 +272,7 @@
     <string name="pasteur_progress">%1$d %% af den nødvendige tid</string>
     <string name="pasteur_held">Kernen har været mindst %3$s i %1$s af de %2$s, der skal til.</string>
     <string name="pasteur_instant_reached">Kernen har været mindst %1$s i 30 sekunder. Det er nok ved den temperatur.</string>
+    <string name="pasteur_reached_earlier">Tiden blev nået tidligere, mens kernen var mindst %1$s.</string>
     <string name="pasteur_held_instant">Kernen har været mindst %2$s i %1$s af de 30 sekunder, der skal til.</string>
     <string name="pasteur_below_table">Kernen er under %1$s. Under den temperatur tæller tiden ikke med.</string>
     <string name="pasteur_done">Tiden er nået</string>
@@ -306,6 +319,8 @@
     <string name="probe2_battery">Batteri i sonde 2: %1$s</string>
     <string name="probe2_signal_ok">Signal fra sonde 2: godt</string>
     <string name="probe2_signal_lost">Signal fra sonde 2: væk</string>
+    <string name="probe2_last_reading">Sonde 2, sidste måling: %1$s</string>
+    <string name="probe2_signal_unknown">Signal fra sonde 2: ikke kendt lige nu</string>
     <string name="probe_count_line">Sonder meldt af basen: %1$d</string>
 
     <plurals name="chart_desc_notes">
@@ -362,7 +377,7 @@
     <string name="chart_now">Nu</string>
     <string name="delete_cook_running">Stegningen er stadig i gang. Når du sletter den, afsluttes den, og en ny, tom stegning begynder.</string>
     <string name="old_cook_title">Den gemte stegning er gammel</string>
-    <string name="old_cook_text">Den seneste måling i den gemte stegning er over 30 minutter gammel. Er det stadig det samme stykke kød?</string>
+    <string name="old_cook_text">Den seneste måling i den gemte stegning er over 30 minutter gammel. Er det stadig den samme mad?</string>
     <string name="old_cook_continue">Fortsæt stegningen</string>
     <string name="old_cook_new">Ny stegning</string>
     <string name="storage_error">Stegningen kunne ikke gemmes på telefonen. Der kan mangle målinger i Historik.</string>
@@ -390,6 +405,7 @@
     <string name="hero_status_connected">Forbundet</string>
     <string name="hero_status_simulated">Simuleret termometer</string>
     <string name="hero_status_lost">Ingen forbindelse</string>
+    <string name="hero_status_no_probe">Ingen kontakt til sonden</string>
     <string name="hero_status_connecting">Forbinder …</string>
     <string name="hero_battery">Batteri i sonden: %1$s</string>
     <string name="hero_take_out_at">Tag ud ved</string>
@@ -398,6 +414,7 @@
     <string name="hero_risen">Steget siden udtagning</string>
     <string name="hero_peak">Toppede ved</string>
     <string name="alarm_headline">Tag kødet ud nu</string>
+    <string name="alarm_headline_food">Tag ud nu</string>
     <string name="new_cook_confirm_text_simulated">Den simulerede stegning bliver ikke gemt i Historik. Du starter forfra med en tom stegning.</string>
     <string name="phase_hint_done_simulated">Den simulerede stegning bliver ikke gemt.</string>
     <string name="ready_about">Klar cirka %1$s</string>
@@ -408,20 +425,22 @@
     <string name="plan_done_after_rest">Færdig efter hvile</string>
     <string name="plan_rises">Det stiger cirka %1$s mere, mens det hviler.</string>
     <string name="plan_no_carry">Næsten ingen eftervarme. Tag kødet ud, når kernen når målet.</string>
+    <string name="plan_no_carry_food">Næsten ingen eftervarme. Tag det ud, når kernen når målet.</string>
     <string name="plan_curve_oven">I ovnen</string>
     <string name="plan_curve_rest">Hviler</string>
-    <string name="plan_curve_description">Kurve: kernen stiger i ovnen til udtagningstemperaturen og videre under hvilen til den færdige temperatur</string>
+    <string name="plan_curve_description">Kurve: kernen stiger i ovnen til udtagnings­temperaturen og videre under hvilen til den færdige temperatur</string>
     <string name="step_less">Mindre: %1$s</string>
     <string name="step_more">Mere: %1$s</string>
     <string name="battery_title">Batteri</string>
     <string name="settings_diagnostics_hint">Til fejlsøgning: se de datapakker, appen sender og modtager.</string>
     <string name="alert_title_pull">Tag kødet ud nu, %1$s</string>
+    <string name="alert_title_pull_food">Tag ud nu, %1$s</string>
     <string name="alert_title_five_minutes">Cirka 5 minutter til udtagning</string>
     <string name="alert_title_signal_lost">Sonden har mistet signalet</string>
     <string name="alert_title_connection_lost">Forbindelsen til termometeret er væk</string>
     <string name="alert_title_low_battery">Lavt batteri</string>
     <string name="alert_title_device_alarm">Termometerets alarm</string>
-    <string name="alert_title_rest_peak">Hvilen har toppet, %1$s</string>
+    <string name="alert_title_rest_peak">Kernen har toppet, %1$s</string>
     <string name="alert_title_custom">Påmindelse</string>
     <string name="diagnostics_group_thermometer">Termometeret</string>
     <string name="diagnostics_group_packets">Datapakker</string>

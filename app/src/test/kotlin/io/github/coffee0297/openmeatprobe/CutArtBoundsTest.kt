@@ -18,21 +18,24 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class CutArtBoundsTest {
+    /** Faint shadow pixels count as paint: only the practically invisible (alpha 4 or less) rim is left out. */
+    private val ALPHA_MIN = 4
+
     private fun measure(res: Int): List<Int> {
         val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
         val bmp = BitmapFactory.decodeResource(ctx.resources, res)
         val w = bmp.width; val h = bmp.height
         val px = IntArray(w * h); bmp.getPixels(px, 0, w, 0, 0, w, h)
         var l = w; var t = h; var r = -1; var b = -1
-        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 170) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > ALPHA_MIN) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
         return listOf(w, h, l, t, r + 1, b + 1)
     }
 
     @Test fun table_matches_the_drawings() {
         val lines = CutArt.keys.sorted().map { k ->
             val m = measure(CutArt.res(k)!!)
-            // fractions of the image, in thousandths, with a small margin
-            val pad = 30
+            // fractions of the image, in thousandths, with a small margin (the faint ground shadow is part of the picture)
+            val pad = 10
             fun f(v: Int, size: Int) = v * 1000 / size
             val l = maxOf(0, f(m[2], m[0]) - pad); val t = maxOf(0, f(m[3], m[1]) - pad)
             val r = minOf(1000, f(m[4], m[0]) + pad); val b = minOf(1000, f(m[5], m[1]) + pad)

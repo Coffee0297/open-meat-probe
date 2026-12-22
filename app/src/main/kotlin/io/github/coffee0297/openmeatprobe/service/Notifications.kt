@@ -74,7 +74,7 @@ object Notifications {
             .setContentIntent(openApp(context, false))
             .build()
 
-    fun alarm(context: Context, alarm: AlarmInfo, title: String, text: String): Notification {
+    fun alarm(context: Context, alarm: AlarmInfo, title: String, text: String, food: Boolean = false): Notification {
         val b = NotificationCompat.Builder(context, ALARM_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -87,7 +87,7 @@ object Notifications {
             .setDeleteIntent(dismissed(context, alarm.id))
             .addAction(0, context.getString(R.string.stop_alarm), action(context, CookService.ACTION_STOP_ALARM, 10))
         if (alarm.kind == AlertKind.PULL) {
-            b.addAction(0, context.getString(R.string.meat_is_out), action(context, CookService.ACTION_MARK_PULLED, 11))
+            b.addAction(0, context.getString(if (food) R.string.food_is_out else R.string.meat_is_out), action(context, CookService.ACTION_MARK_PULLED, 11))
             b.setFullScreenIntent(openApp(context, true), true)
         }
         return b.build()

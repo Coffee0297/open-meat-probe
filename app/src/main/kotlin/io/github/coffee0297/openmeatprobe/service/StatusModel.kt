@@ -18,7 +18,7 @@ sealed interface StatusModel {
         fun of(s: ControllerState): StatusModel {
             val bt = s.link == LinkState.WAITING_FOR_BLUETOOTH
             val probe = s.cook.probe?.takeIf { !it.noSignal }
-            if (s.stale) return Lost(probe?.tempC, s.lastFrameMs.takeIf { probe != null }, bt)
+            if (s.stale) return Lost(probe?.tempC, s.lastReadingMs.takeIf { probe != null }, bt)
             if (bt) return Waiting(bluetoothOff = true)
             if (!s.live) return Waiting() // connecting, or no reading yet on this connection: an old value is never shown as current
             return if (probe == null) Waiting() else Live(probe.tempC, s.remainingSec)

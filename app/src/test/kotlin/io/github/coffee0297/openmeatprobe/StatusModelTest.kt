@@ -13,7 +13,7 @@ class StatusModelTest {
     private val probe = Frames.parseFrame(probeFrame(23)) as InFrame.Probe
 
     private fun st(link: LinkState, stale: Boolean, p: InFrame.Probe? = probe, at: Long? = 1000, rem: Double? = 600.0) =
-        ControllerState(link = link, cook = CookState(probe = p), remainingSec = rem, stale = stale, lastFrameMs = at, live = link == LinkState.CONNECTED && !stale)
+        ControllerState(link = link, cook = CookState(probe = p), remainingSec = rem, stale = stale, lastFrameMs = at, lastReadingMs = at, live = link == LinkState.CONNECTED && !stale)
 
     @Test fun live_shows_the_core_and_the_time_left() =
         assertEquals(StatusModel.Live(23, 600.0), StatusModel.of(st(LinkState.CONNECTED, false)))

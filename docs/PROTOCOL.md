@@ -91,7 +91,7 @@ How the original app uses them, and how this app copies it:
 - To change a setpoint it echoes the probe's last frame back with a new alarm byte.
 - To stop an alarm it sends `0F` with the alarm and timer bits cleared, repeating up to 6 times a
   few hundred milliseconds apart.
-- There is also a type `FD` command with unknown purpose. This app never sends it.
+- There is also a type `FD` command with unknown purpose. This app never sends it. `WriteGuard` lets only the types the app sends through (`01`/`02` probe, `0F` base, `BB` sync) and refuses every other type, `FD` and `FF` included.
 
 The app confirms every write by watching for the echoed value in
 the next frames and says plainly when the thermometer did not confirm.

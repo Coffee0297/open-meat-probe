@@ -43,8 +43,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.controller.setForeground(true)
+    }
+
     override fun onStop() {
         resetLockScreenFlags()
+        container.controller.setForeground(false)
         super.onStop()
     }
 
