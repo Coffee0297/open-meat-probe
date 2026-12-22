@@ -20,10 +20,10 @@ Updates install over the old version only when they are signed with the same key
 - Time-to-pull estimate with a range, carry-over (rise while resting) and a pull temperature; it learns from your measured rests.
 - Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own alerts (temperature or time).
 - Cook plan with presets (meat, cut, doneness) and food-safety guidance (see below).
-- Chart, notes with photos, history, CSV export, "cook this again".
+- Chart with a selectable time range (15 min, 30 min, 1 hour, whole cook; drag to look back, pinch to zoom), notes with photos, history, CSV export, "cook this again".
 - Controls for the base (sound and unit; no timer, see docs/PROTOCOL.md) and a second probe, where the hardware supports it.
 - A simulated thermometer to try everything without hardware.
-- English and Danish (follows the system language), font scaling, screen-reader labels.
+- Danish by default, English or follow the phone (Settings), font scaling, screen-reader labels.
 
 ## What is verified, and what is not
 

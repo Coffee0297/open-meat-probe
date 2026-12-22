@@ -257,3 +257,26 @@ No INTERNET permission, no analytics, no accounts.
 - **Release build in CI**: the push/PR job also runs `:app:assembleRelease` (minified, shrunk, unsigned without the key). The
   instrumented tests still run on the debug build: running them against a minified build would need keep rules for the app's
   own classes and a separate test build type; not done.
+
+## Release 0.1.3: language and graph range
+
+- **Language** (`Language.kt`): `AppLanguage { DANISH, ENGLISH, SYSTEM }`; no stored choice means Danish (so existing installs
+  become Danish). Own switch instead of AppCompat per-app locales or `LocaleManager` because the app uses `ComponentActivity` and
+  minSdk is 26: `LanguageStore.wrap(context)` returns a context with the chosen locale and sets the JVM default locale. It is
+  applied in `attachBaseContext` of `OpenMeatProbeApp`, `MainActivity` and `CookService`. The choice is in SharedPreferences
+  (file `language`), not DataStore, because it must be read synchronously before the first frame (no flash of the wrong
+  language). Settings calls `AppContainer.setLanguage` and recreates the activity; the service listens to
+  `AppContainer.language`, re-creates the notification channels (new names) and re-posts the status notification. The pull alarm
+  notification keeps its text until the next alarm. `Diagnostics` log entries and the shared file stay English. Not done: the
+  Android 13 system per-app language screen (no `localeConfig`).
+- **Chart range**: the arithmetic is `core/cook/ChartWindow.kt` (`ChartRange`, `ChartViewport`, `ChartWindows`, `YScale`), pure and
+  tested in `ChartWindowTest`. A range follows the newest reading with 30 % of the width to the right; the left edge is limited to
+  0 and the right edge to the end of the forecast (or the following position when there is none); pinch zoom is 5 minutes to the
+  whole cook. The y axis is fitted to readings, forecast and edge values inside the window plus the goal and pull lines (these
+  are horizontal, so always in range), at least 15 degrees, ticks every 5, 10, 20 or 50. `CookChart` clips the plot area; notes, pull
+  marker and the latest-reading dot outside the window are not drawn or tappable. Horizontal drag and pinch are consumed only once
+  recognised, so the page still scrolls vertically. `AppContainer.chartRange` keeps the selected range for the session; the
+  pan/zoom position resets when the screen is left. `Rail.scale` is still used by the live rail; the chart uses `ChartWindows.yScale`.
+- **Service test**: `CookServiceNotificationTest` (androidTest) grants the Bluetooth and notification permissions with
+  `UiAutomation`, replaces the Bluetooth link with `ScriptedLink` through `AppContainer.linkOverride`, and calls `onTaskRemoved` on
+  `CookService.instance` (a test hook; a real swipe cannot be done from the test).
