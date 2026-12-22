@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.coffee0297.openmeatprobe.LanguageStore
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -40,6 +42,7 @@ class CookService : Service() {
     private var unit = TempUnit.C
     private var closed = false
     private var postedStopped = false
+    private var wakeLock: PowerManager.WakeLock? = null
 
     /** This service with the chosen language; replaced when the language changes while the service runs. */
     private lateinit var lctx: Context
@@ -69,6 +72,7 @@ class CookService : Service() {
         closed = false
         if (!enterForeground(controller.state.value)) { stopSelf(); return START_NOT_STICKY }
         when (intent?.action) {
+            ACTION_ALARM_DISMISSED -> controller.dismissAlarm(intent.getLongExtra(EXTRA_ALARM_ID, -1))
             ACTION_STOP_ALARM -> controller.stopAlarm()
             ACTION_MARK_PULLED -> controller.markPulled()
         }
@@ -117,9 +121,31 @@ class CookService : Service() {
         is StatusModel.Waiting -> lctx.getString(if (m.bluetoothOff) R.string.notification_bluetooth_off else R.string.notification_text_waiting)
     }
 
+    /**
+     * A partial wake lock for as long as a real link session is active, so that the one-second tick, the reconnect
+     * back-off and the timed alerts keep running with the screen off. Never held by an idle app.
+     */
+    private fun updateWakeLock(s: ControllerState) {
+        if (WakeLockPolicy.shouldHold(s)) {
+            if (wakeLock?.isHeld != true) {
+                val pm = getSystemService(PowerManager::class.java)
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openmeatprobe:cook").apply {
+                    setReferenceCounted(false)
+                    acquire(WAKE_LOCK_MAX_MS) // a safety limit; render() takes it again while the session lasts
+                }
+            }
+        } else releaseWakeLock()
+    }
+
+    private fun releaseWakeLock() {
+        try { wakeLock?.takeIf { it.isHeld }?.release() } catch (e: RuntimeException) { /* already released */ }
+        wakeLock = null
+    }
+
     /** Removes every notification of this service and stops it. Posts nothing. */
     private fun shutDown() {
         closed = true
+        releaseWakeLock()
         job?.cancel(); job = null
         player?.stop()
         val nm = getSystemService(NotificationManager::class.java)
@@ -147,11 +173,21 @@ class CookService : Service() {
     private fun render(s: ControllerState) {
         if (closed) return
         val nm = getSystemService(NotificationManager::class.java)
+        updateWakeLock(s)
         if (!s.active) {
             player?.stop()
             nm.cancel(Notifications.ALARM_ID)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            if (s.stoppedLooking && !postedStopped) { postedStopped = true; nm.notify(Notifications.STOPPED_ID, Notifications.stopped(lctx)) }
+            if (s.stoppedLooking && !postedStopped) {
+                // Giving up must be heard: one notice sound, then the service ends (a brief lock keeps the phone awake for it).
+                postedStopped = true
+                nm.notify(Notifications.STOPPED_ID, Notifications.stopped(lctx))
+                player?.start(false)
+                getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openmeatprobe:notice").acquire(5_000)
+                closed = true
+                scope.launch { delay(NOTICE_MS); player?.stop(); stopSelf() }
+                return
+            }
             stopSelf()
             return
         }
@@ -171,6 +207,7 @@ class CookService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        releaseWakeLock()
         player?.stop()
         getSystemService(NotificationManager::class.java).cancel(Notifications.ALARM_ID)
         scope.cancel()
@@ -184,6 +221,10 @@ class CookService : Service() {
         const val ACTION_STOP_ALARM = "io.github.coffee0297.openmeatprobe.STOP_ALARM"
         const val ACTION_DISCONNECT = "io.github.coffee0297.openmeatprobe.DISCONNECT"
         const val ACTION_MARK_PULLED = "io.github.coffee0297.openmeatprobe.MARK_PULLED"
+        const val ACTION_ALARM_DISMISSED = "io.github.coffee0297.openmeatprobe.ALARM_DISMISSED"
+        const val EXTRA_ALARM_ID = "alarm_id"
+        private const val WAKE_LOCK_MAX_MS = 12 * 3600 * 1000L
+        private const val NOTICE_MS = 2_000L
 
         fun start(context: Context) {
             // The connectedDevice foreground type needs the Bluetooth permission; without it (simulation only) the cook runs in the app.
