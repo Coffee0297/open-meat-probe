@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,8 @@ import io.github.coffee0297.openmeatprobe.core.CookNote
 import io.github.coffee0297.openmeatprobe.core.LinkState
 import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.PasteurCategory
-import io.github.coffee0297.openmeatprobe.core.Preset
+import io.github.coffee0297.openmeatprobe.core.FoodCut
+import io.github.coffee0297.openmeatprobe.core.Level
 import io.github.coffee0297.openmeatprobe.core.Presets
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.core.TempUnit
@@ -152,11 +154,14 @@ private fun NotificationData(label: String, n: Notification) {
     }
 }
 
-private fun preset(pick: (Preset) -> Boolean): Preset = Presets.all.first(pick)
+/** A cut with one of its levels (null: a cut that has a single, directly applied target). */
+private class Pick(val cut: FoodCut, val level: Level)
 
-private fun pickPreset(p: Preset): (ComposeTestRule) -> Unit = { r ->
-    tap(r, "preset_meat_" + p.meat.name); tap(r, "preset_cut_" + p.cut.name); tap(r, "preset_done_" + p.doneness.name)
-}
+private fun preset(pick: (Pick) -> Boolean): Pick =
+    Presets.all.filter { it.supportsEstimate }.flatMap { c -> c.levels.map { Pick(c, it) } }.first(pick)
+
+/** The plan as the picker would leave it (the picker itself is a full-screen dialog that never idles under the paused test clock). */
+private fun planOf(base: CookPlan, p: Pick): CookPlan = Presets.apply(base, p.cut, p.level)
 
 private fun seedHistory(c: AppContainer) = io {
     c.db.clearAllTables()
@@ -183,10 +188,10 @@ private fun seedHistory(c: AppContainer) = io {
     }
 }
 
-private fun roundPreset() = preset { it.shape == Shape.ROUND && !it.belowSafeMinimum }
-private fun flatPreset() = preset { it.shape == Shape.FLAT && !it.belowSafeMinimum }
-private fun belowPreset() = preset { it.belowSafeMinimum }
+private fun roundPreset() = preset { it.cut.shape == Shape.ROUND && !it.cut.safety.warns(it.level.goalC) }
+private fun flatPreset() = preset { it.cut.shape == Shape.FLAT && !it.cut.safety.warns(it.level.goalC) }
 
+@Suppress("LocalContextGetResourceValueCall") // a fixed context in a screenshot scene: there is no configuration change
 val SCENES: List<Shot> = listOf(
     // start and scan
     Shot("start", ALL_VARIANTS, scroll = true, state = { script {} }) { _ ->
@@ -221,10 +226,10 @@ val SCENES: List<Shot> = listOf(
     Shot("live_fullscreen_alarm_hint", state = { script { cookFor(40) } }, content = { s -> live(s, seen = false)() }),
 
     // plan
-    Shot("plan_round", ALL_VARIANTS, state = { script(ROAST_PLAN) }, interact = pickPreset(roundPreset())) { _ -> PlanScreen(C, {}) },
-    Shot("plan_flat", state = { script(CookPlan(ovenC = 200.0, shape = Shape.FLAT, thicknessCm = 3.0)) }, interact = pickPreset(flatPreset())) { _ -> PlanScreen(C, {}) },
-    Shot("plan_no_oven_temperature", state = { script(CookPlan(ovenC = null, goalC = 54.0, shape = Shape.ROUND, weightKg = 1.8)) }, interact = pickPreset(roundPreset())) { _ -> PlanScreen(C, {}) },
-    Shot("plan_below_minimum_doneness", state = { script(ROAST_PLAN) }, interact = pickPreset(belowPreset())) { _ -> PlanScreen(C, {}) },
+    Shot("plan_round", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_flat", state = { script(planOf(CookPlan(ovenC = 200.0, shape = Shape.FLAT, thicknessCm = 3.0), flatPreset())) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_no_oven_temperature", state = { script(planOf(CookPlan(ovenC = null, shape = Shape.ROUND, weightKg = 1.8), roundPreset())) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_below_minimum_doneness", state = { script(CookPlan(ovenC = 200.0, goalC = 55.0, shape = Shape.OBLONG, weightKg = 1.2, category = PasteurCategory.OTHER_MEAT, foodId = "pork_chops")) }) { _ -> PlanScreen(C, {}) },
 
     // dialogs and cards
     Shot("add_note_dialog", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { tap(it, "add_note") }, content = { s -> live(s)() }),
