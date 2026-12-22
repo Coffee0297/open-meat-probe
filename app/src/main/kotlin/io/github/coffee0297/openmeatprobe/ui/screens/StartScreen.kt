@@ -94,8 +94,15 @@ fun StartScreen(
             SideButton(stringResource(R.string.try_simulated), onSimulate, Modifier.fillMaxWidth().testTag("start_simulated"))
             if (hasSavedCook) Text(stringResource(R.string.resume_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("resume_hint"))
             LastCook(onOpenCook)
-            SideButton(stringResource(R.string.open_history), onHistory, Modifier.fillMaxWidth().testTag("open_history"))
-            SideButton(stringResource(R.string.open_plan), onPlan, Modifier.fillMaxWidth().testTag("open_plan"))
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SideButton(stringResource(R.string.open_history), onHistory, Modifier.weight(1f).testTag("open_history"))
+                    SideButton(stringResource(R.string.open_plan), onPlan, Modifier.weight(1f).testTag("open_plan"))
+                }
+            } else {
+                SideButton(stringResource(R.string.open_history), onHistory, Modifier.fillMaxWidth().testTag("open_history"))
+                SideButton(stringResource(R.string.open_plan), onPlan, Modifier.fillMaxWidth().testTag("open_plan"))
+            }
         }
     }
 }

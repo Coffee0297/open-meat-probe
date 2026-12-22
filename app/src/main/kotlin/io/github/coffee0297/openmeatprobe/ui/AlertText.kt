@@ -18,7 +18,7 @@ object AlertText {
             AlertKind.CONNECTION_LOST -> context.getString(R.string.alert_connection_lost)
             AlertKind.LOW_BATTERY -> context.getString(R.string.alert_low_battery)
             AlertKind.DEVICE_ALARM -> context.getString(R.string.alert_device_alarm)
-            AlertKind.REST_PEAK -> context.getString(R.string.alert_rest_peak, t)
+            AlertKind.REST_PEAK -> context.getString(R.string.alert_rest_peak)
             AlertKind.CUSTOM -> if (a.label.isNullOrBlank()) context.getString(R.string.alert_custom) else context.getString(R.string.alert_custom_labelled, a.label)
         }
     }

@@ -136,10 +136,10 @@
     <!-- Alerts -->
     <string name="alert_pull_rise">Kernen er %1$s. Den stiger lidt mere, mens kødet hviler.</string>
     <string name="alert_pull_goal">Målet %1$s er nået.</string>
-    <string name="alert_rest_peak">Hvilen har toppet ved %1$s.</string>
+    <string name="alert_rest_peak">Kernen stiger ikke længere. Kødet er klar.</string>
     <string name="alert_five_minutes">Gør dig klar. Kødet skal snart ud.</string>
-    <string name="alert_signal_lost">Sonden har mistet forbindelsen til basen.</string>
-    <string name="alert_connection_lost">Forbindelsen til termometeret er væk. Appen prøver igen.</string>
+    <string name="alert_signal_lost">Basen kan ikke høre sonden. Hold dem tæt på hinanden.</string>
+    <string name="alert_connection_lost">Appen prøver at forbinde igen.</string>
     <string name="alert_low_battery">Batteriet i sonden eller basen er ved at være tomt.</string>
     <string name="alert_device_alarm">Termometeret larmer med sin egen alarm.</string>
     <string name="alert_custom">Din påmindelse.</string>

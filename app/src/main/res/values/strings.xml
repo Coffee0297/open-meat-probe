@@ -136,10 +136,10 @@
     <!-- Alerts -->
     <string name="alert_pull_rise">The core is %1$s. It rises a little more while the meat rests.</string>
     <string name="alert_pull_goal">The goal %1$s is reached.</string>
-    <string name="alert_rest_peak">The rest has peaked at %1$s.</string>
+    <string name="alert_rest_peak">The core is no longer rising. The meat is ready.</string>
     <string name="alert_five_minutes">Get ready. The meat comes out soon.</string>
-    <string name="alert_signal_lost">The probe has lost its connection to the base.</string>
-    <string name="alert_connection_lost">Lost contact with the thermometer. Trying again.</string>
+    <string name="alert_signal_lost">The base cannot hear the probe. Keep them close together.</string>
+    <string name="alert_connection_lost">The app is trying to connect again.</string>
     <string name="alert_low_battery">Low battery in the probe or the base.</string>
     <string name="alert_device_alarm">The thermometer is sounding its alarm.</string>
     <string name="alert_custom">Your reminder.</string>

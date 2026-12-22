@@ -92,7 +92,7 @@ fun ScanContent(bluetoothOn: Boolean, devices: List<FoundDevice>, onBack: () -> 
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(if (devices.isEmpty()) R.string.scan_searching else R.string.scan_found), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    if (animate) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
+                    if (animate && !io.github.coffee0297.openmeatprobe.ui.components.rememberReducedMotion()) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
                     else LinearProgressIndicator(progress = { 0.35f }, modifier = Modifier.fillMaxWidth().clip(CircleShape), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
                 }
                 if (devices.isEmpty()) {
