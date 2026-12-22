@@ -54,7 +54,7 @@ jobs:
 
           **Verified on real hardware:** reading frames on one unit (board `HKW-BQJ-N-BT 20230831_V1.1`, one probe).
 
-          **Not verified on real hardware:** every write command (alarm temperature, silence, timer, unit, sound), the timer unit, probe 2 and any probe count other than 1, taste level and probe mode. Estimates are only checked against simulated cooks. Food-safety figures are guidance, not a food-safety device.
+          **Not verified on real hardware:** silencing a sounding alarm, the sync and version requests, the base timer (the app offers none: starting it makes the base beep), probe 2 and any probe count other than 1, taste level and probe mode. Estimates are only checked against simulated cooks. Food-safety figures are guidance, not a food-safety device.
 
           Please test on your own thermometer with [docs/HARDWARE_TEST.md](https://github.com/${{ github.repository }}/blob/main/docs/HARDWARE_TEST.md) and report results or another variant through the issue templates.
           NOTES

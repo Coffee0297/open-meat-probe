@@ -204,8 +204,8 @@ No INTERNET permission, no analytics, no accounts.
   temperature has been above the value. Only probe 1 is evaluated.
 - **Base controls**: `Frames.buildBaseFrame` is called with the base's CURRENT status (alarm bit included) and one field
   changed; nothing is sent before a base frame has arrived. `BaseControlTracker` confirms from the next base frames
-  (sound, unit, timer running; the timer value is compared while the timer is not running); SENT, CONFIRMED,
-  SILENT after 6 s like the setpoint. The timer unit is unverified (probably seconds).
+  (sound, unit); SENT, CONFIRMED, SILENT after 6 s like the setpoint. There is no timer control: starting the base
+  timer makes the base beep at once and its correct use is unknown (docs/PROTOCOL.md); the card points to custom alerts.
 - **Probe 2**: frames of type 02 are kept out of the engine (ETA and plan stay on probe 1): the controller holds the
   latest frame, a sample list and its own setpoint tracker; readings are stored with `probe = 2` and drawn as a
   thinner second curve. Room version 3 (`MIGRATION_2_3`): `cook.category`, `custom_alert`, and the reading index is now

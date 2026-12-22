@@ -4,4 +4,4 @@ It shows the core temperature live, estimates when to take the meat out, warns y
 
 No internet permission, no analytics, no accounts.
 
-Confirmed on one unit only (board HKW-BQJ-N-BT 20230831_V1.1, one probe): reading temperatures. Commands sent to the thermometer are not yet tested on real hardware. The app is guidance, not a food-safety device.
+Confirmed on one unit only (board HKW-BQJ-N-BT 20230831_V1.1, one probe): reading temperatures and setting the alarm temperature, sound and display unit. The app has no base timer (the base beeps when it is started); use a custom alert on elapsed time. Silencing a sounding alarm is not yet tested on real hardware. The app is guidance, not a food-safety device.

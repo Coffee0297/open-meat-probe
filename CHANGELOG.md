@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- Removed: the base timer control. On real hardware, starting the timer from the app makes the base beep at once (also with 60 s), so
+  the alarm bit (status bit6) really means "sounding". The base has no timer buttons and the original app has no timer, so correct use
+  is unknown. Use a custom alert on elapsed time. Timer fields are still shown in Diagnostics, and Silence still stops a running timer.
+- The first writes are confirmed on a real thermometer: alarm temperature of probe 1, sound, display unit and timer (value, start, stop;
+  seconds). Silencing a sounding alarm, sync/version requests and probe 2 are still untested.
+
 ## 0.1.1
 
 - Fixed: turning Bluetooth off (or a Bluetooth restart) during a cook no longer ends monitoring. The app keeps the cook and the

@@ -4,4 +4,4 @@ Den viser kernetemperaturen live, vurderer, hvornår kødet skal ud, advarer fø
 
 Ingen internettilladelse, ingen analyse, ingen konti.
 
-Bekræftet på én enhed (print HKW-BQJ-N-BT 20230831_V1.1, én probe): aflæsning af temperaturer. Kommandoer til termometeret er endnu ikke afprøvet på rigtigt udstyr. Appen er en vejledning og ikke et udstyr til fødevaresikkerhed.
+Bekræftet på én enhed (print HKW-BQJ-N-BT 20230831_V1.1, én probe): aflæsning af temperaturer og indstilling af alarmtemperatur, lyd og enhed. Appen har ingen basetimer (basen bipper, når den startes); brug en tilpasset alarm på forløbet tid. At stoppe en alarm, der lyder, er endnu ikke afprøvet på rigtigt udstyr. Appen er en vejledning og ikke et udstyr til fødevaresikkerhed.

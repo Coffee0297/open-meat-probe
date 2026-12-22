@@ -18,15 +18,13 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
    few seconds.
 6. [ ] **Silence an alarm.** Set the thermometer alarm below the current temperature so the base
    beeps. Tap *Stop alarm* on the phone: the base goes quiet.
-7. [ ] **Timer.** Base controls → set and start the timer. Note whether the value counts in
-   seconds and whether the base display follows.
-8. [ ] **Unit.** Base controls → switch °C/°F. The base display changes; the phone keeps showing
+7. [ ] **Unit.** Base controls → switch °C/°F. The base display changes; the phone keeps showing
    correct temperatures.
-9. [ ] **Sound.** Base controls → sound off / on; the base's beeps follow.
-10. [ ] **Reconnect.** Walk out of range until the app raises *Connection lost*; walk back. The app
+8. [ ] **Sound.** Base controls → sound off / on; the base's beeps follow.
+9. [ ] **Reconnect.** Walk out of range until the app raises *Connection lost*; walk back. The app
     reconnects by itself within about a minute and the log continues without a gap of more than the
     time you were away.
-11. [ ] **Two-hour run with the screen off.** Start a real or water-bath cook, plan it, lock the
+10. [ ] **Two-hour run with the screen off.** Start a real or water-bath cook, plan it, lock the
     phone and leave it for two hours. The ongoing notification keeps updating; the log has no gaps
     over 1 minute; the 5-minute and pull alarms sound and the pull alarm shows full screen over
     the lock screen.

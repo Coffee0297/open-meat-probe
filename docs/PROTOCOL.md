@@ -1,8 +1,9 @@
 # JOYBIBIQ thermometer Bluetooth protocol
 
 Reverse-engineered from one device (board marked `HKW-BQJ-N-BT 20230831_V1.1`, one wireless probe)
-and from reading the original app. **Reading is confirmed on that device. No write command has
-been tested on real hardware yet**: the commands below come from reading the original app.
+and from reading the original app. **Confirmed on that device: reading, and
+(2026-12-22) setting the probe 1 alarm temperature, sound, display unit and timer (value, start, stop; seconds).** The commands come
+from reading the original app; the ones still untested are listed under "Not verified".
 
 ## Link
 
@@ -39,9 +40,9 @@ Type `0F` is the base unit:
 
 | Byte | Meaning |
 |---|---|
-| d0, d1 | timer value, big endian (300 observed with the timer off) |
+| d0, d1 | timer value in seconds, big endian; counts down while running, with a frame every second (300 observed with the timer off) |
 | d2 | base battery, stored value + 122; levels at 275 (full), 258, 220, below is low |
-| d3 | status: bit0 unit (1 = Fahrenheit on the display), bit1 sound on, bit2 probe pairing mode, bit3 timer running, bits 4-5 probe mode, bit6 alarm active |
+| d3 | status: bit0 unit (1 = Fahrenheit on the display), bit1 sound on, bit2 probe pairing mode, bit3 timer running, bits 4-5 probe mode, bit6 alarm sounding (the base beeps while it is set; confirmed on hardware 2026-12-22) |
 | d4 | number of probes (1 on the confirmed unit) |
 
 Type `FF` is version information. The original app only keeps d4.
@@ -58,11 +59,19 @@ CC DD 0A 01 56 8C 00 78 04 BC   probe 1: 36 C, alarm 70 C
 CC DD 0A 01 59 8B 00 7D 04 B1   probe 1: 39 C, alarm 75 C
 CC DD 0A 0F 01 2C BB 00 01 83   base: timer 300, battery 187+122, no flags, 1 probe
 CC DD 0A FF 10 15 0F 02 00 EC   version
+CC DD 0A 0F 00 0A A9 0A 01 BC   base: timer 10 s, just started, sound on
+CC DD 0A 0F 00 09 A9 4A 01 FF   base: timer 9 s, running, bit6 set: the base is beeping
 ```
 
 The temperature and setpoint decoding is confirmed against the device's own display.
 
-## Phone to thermometer: `CC AA 0A <type> <d0..d4> <xor>` (unverified)
+The base has no timer buttons and the original JOYBIBIQ app has no timer. Starting the timer with a `0F` write from
+this app made the base beep right away (also with 60 s) and set bit6, so bit6 really means "alarm sounding". The
+correct way to use the timer is unknown, so the app offers no base timer (use a custom alert on elapsed time). It
+still parses and shows the timer fields (Diagnostics), and Silence clears the alarm and timer bits, so it can stop a
+timer that is already running.
+
+## Phone to thermometer: `CC AA 0A <type> <d0..d4> <xor>`
 
 Note the different header (`CC AA`).
 
@@ -84,13 +93,13 @@ How the original app uses them, and how this app copies it:
   few hundred milliseconds apart.
 - There is also a type `FD` command with unknown purpose. This app never sends it.
 
-Because no write is verified, the app confirms every write by watching for the echoed value in
+The app confirms every write by watching for the echoed value in
 the next frames and says plainly when the thermometer did not confirm.
 
 ## Not verified
 
-- **Every write command** (setpoint, base settings, silence, sync, version request) on real hardware.
-- The timer unit (probably seconds).
+- The silence command on a sounding alarm, and the sync and version requests.
+- What the base sends when the timer reaches zero.
 - Probe 2, and any model reporting a probe count other than 1. The original app switches to a
   different screen when the probe count is 17, so other variants exist.
 - The meaning of the "taste level" and "probe mode" fields.

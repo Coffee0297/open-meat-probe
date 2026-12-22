@@ -21,18 +21,17 @@ Updates install over the old version only when they are signed with the same key
 - Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own alerts (temperature or time).
 - Cook plan with presets (meat, cut, doneness) and food-safety guidance (see below).
 - Chart, notes with photos, history, CSV export, "cook this again".
-- Controls for the base (sound, unit, timer) and a second probe, where the hardware supports it.
+- Controls for the base (sound and unit; no timer, see docs/PROTOCOL.md) and a second probe, where the hardware supports it.
 - A simulated thermometer to try everything without hardware.
 - English and Danish (follows the system language), font scaling, screen-reader labels.
 
 ## What is verified, and what is not
 
-Verified on the confirmed unit: **reading** frames (temperatures, battery, the alarm setting, base status). This is what the app shows when you connect.
+Verified on the confirmed unit: **reading** frames (temperatures, battery, the alarm setting, base status), and **setting** the alarm temperature of probe 1, the sound and the display unit (each was echoed back by the thermometer, 2026-12-22).
 
 **Not verified on real hardware:**
 
-- **No write command has been tested on real hardware yet.** Changing the alarm temperature, silencing the alarm, the timer, the display unit and the sound are built from reading the original protocol and tested only against a simulator. The app shows plainly whether the thermometer confirmed a change.
-- The timer unit (probably seconds).
+- Silencing a sounding alarm from the phone, and the base timer: starting it from the app makes the base beep at once, the base has no timer buttons and the original app has no timer, so this app offers none (use a custom alert on elapsed time). The commands are built from reading the original protocol; the app shows plainly whether the thermometer confirmed a change.
 - A second probe, and any base that reports a probe count other than 1.
 - The meaning of the "taste level" and "probe mode" fields.
 
@@ -73,4 +72,4 @@ Needs JDK 17 and the Android SDK (platform 36 and 37.2, build-tools 37.0.0).
 
 ## Disclaimer
 
-Provided as is, without warranty of any kind. This is not a food-safety device: you are responsible for cooking food safely, and for checking the temperature with a thermometer you trust. Writing to the device is unverified and done at your own risk; the app never writes to the thermometer's firmware-update service.
+Provided as is, without warranty of any kind. This is not a food-safety device: you are responsible for cooking food safely, and for checking the temperature with a thermometer you trust. Writing to the device is only partly verified and done at your own risk; the app never writes to the thermometer's firmware-update service.
