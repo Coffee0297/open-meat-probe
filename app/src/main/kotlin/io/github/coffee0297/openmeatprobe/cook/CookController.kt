@@ -424,7 +424,11 @@ class CookController(
     private fun apply(events: List<AlertEvent>) {
         for (e in events) {
             if (e.cleared) alarms.clearKind(e.kind)
-            else alarms.raise(AlarmInfo(nextAlarmId++, e.kind, e.tempC, e.riseC, e.label))
+            else {
+                // the "5 minutes before" notice is overtaken by the pull itself: it must not come back after the pull alarm
+                if (e.kind == AlertKind.PULL) alarms.clearKind(AlertKind.FIVE_MINUTES)
+                alarms.raise(AlarmInfo(nextAlarmId++, e.kind, e.tempC, e.riseC, e.label))
+            }
         }
     }
 
@@ -497,6 +501,7 @@ class CookController(
         engine.markPulled(now)
         if (engine.state.phase != Phase.COOKING) {
             alarms.clearKind(AlertKind.PULL)
+            alarms.clearKind(AlertKind.FIVE_MINUTES)
             silenceBaseIfSounding()
             engine.state.pull?.let { (link as? SimulatedThermometerLink)?.onPulled(it.c) }
         }

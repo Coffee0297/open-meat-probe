@@ -131,6 +131,21 @@ class ReliabilityControllerTest {
         assertNull(r.state.alarm)
     }
 
+    @Test fun the_five_minute_notice_does_not_come_back_after_the_pull_alarm() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        var seenFive = false
+        for (c in 20..38 step 2) {
+            r.link.emit(probeFrame(c)); advanceTimeBy(30_000); runCurrent()
+            if (r.state.alarm?.kind == AlertKind.FIVE_MINUTES) seenFive = true
+        }
+        assertTrue("the notice came first", seenFive)
+        r.link.emit(probeFrame(41)); runCurrent()
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+        r.controller.markPulled(); runCurrent()
+        assertNull(r.state.alarm)
+    }
+
     // ---- 10: meat out silences the base ----
 
     @Test fun meat_out_silences_a_sounding_base_and_the_base_cannot_restart_the_phone_alarm() = runTest {
