@@ -216,12 +216,12 @@ fun ChartRangeRow(state: ChartState, modifier: Modifier = Modifier) {
             val on = r == state.vp.range
             val desc = stringResource(rangeDescription(r))
             Text(
-                stringResource(rangeLabel(r)), style = MaterialTheme.typography.labelLarge,
+                stringResource(rangeLabel(r)), style = MaterialTheme.typography.labelMedium,
                 color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
                     .background(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
                     .clickable(role = Role.Tab) { state.select(r) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 15.dp)
                     .testTag("range_" + r.name).semantics { contentDescription = desc; this.selected = on },
             )
         }
@@ -373,14 +373,14 @@ fun CookChart(
             }
         }
         if (style.lineLabels) {
-            val right = size.width - g.r - 6.dp.toPx()
+            val left = g.l + 8.dp.toPx()
             data.goalC?.let {
                 val l = measurer.measure(goalWord + " " + Format.deg(it, unit), TextStyle(color = ink, fontSize = labelSize, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-                drawText(l, topLeft = Offset(right - l.size.width, g.y(it) - l.size.height - 2.dp.toPx()))
+                drawText(l, topLeft = Offset(left, g.y(it) - l.size.height - 2.dp.toPx()))
             }
             data.pullC?.let {
                 val l = measurer.measure(pullWord + " " + Format.deg(it, unit), TextStyle(color = accent, fontSize = labelSize, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-                drawText(l, topLeft = Offset(right - l.size.width, g.y(it) + 3.dp.toPx()))
+                drawText(l, topLeft = Offset(left, g.y(it) + 3.dp.toPx()))
             }
             if (data.samples2.size > 1) {
                 val e = data.samples2.last()

@@ -98,11 +98,8 @@ private fun HistoryRow(s: CookSummary, unit: TempUnit, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
             Text(Format.dateTime(context, c.startMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val line = listOfNotNull(
-                stringResource(R.string.history_duration, Format.duration(context, s.lastT ?: 0.0)),
-                (c.peakC ?: s.maxC)?.let { stringResource(R.string.history_peak, Format.degUnit(it, unit)) },
-            ).joinToString("  ·  ")
-            Text(line, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.history_duration, Format.duration(context, s.lastT ?: 0.0)), style = MaterialTheme.typography.bodyMedium)
+            (c.peakC ?: s.maxC)?.let { Text(stringResource(R.string.history_peak, Format.degUnit(it, unit)), style = MaterialTheme.typography.bodyMedium) }
             if (!c.ended) Text(stringResource(R.string.history_in_progress), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         }
         MiniChart(samples, c.goalC, Modifier.size(width = 72.dp, height = 48.dp).semantics { contentDescription = description })

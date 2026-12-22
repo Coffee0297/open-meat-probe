@@ -173,6 +173,7 @@ private fun seedHistory(c: AppContainer) = io {
     c.db.clearAllTables()
     val dao = c.db.cooks()
     val now = System.currentTimeMillis()
+    val foods = listOf("pork_flaeskesteg", "beef_tenderloin", "poultry_chicken_leg", "veal_lamb_lamb_leg", "pork_neck")
     val rows = listOf(
         Triple("Flæskesteg", 54.0, 1.8), Triple("Oksemørbrad", 52.0, 1.2), Triple("Kyllingelår", 78.0, 0.9),
         Triple("Lammekølle", 58.0, 2.1), Triple("Svinenakke", 90.0, 2.6),
@@ -180,7 +181,7 @@ private fun seedHistory(c: AppContainer) = io {
     rows.forEachIndexed { i, (title, goal, kg) ->
         val id = dao.insertCook(
             CookEntity(
-                startMs = now - (i + 1) * 3L * 86_400_000L, title = title, ovenC = 160.0, goalC = goal, weightKg = kg, rest = "FOIL",
+                startMs = now - (i + 1) * 3L * 86_400_000L, title = title, foodId = foods[i], ovenC = 160.0, goalC = goal, weightKg = kg, rest = "FOIL",
                 phase = "DONE", pullT = 6200.0 + i * 300, pullC = goal - 3, pullRise = 3.0, peakC = goal + 0.5, riseC = 3.5, ended = true,
                 category = if (i == 2) "POULTRY" else "OFF",
             ),
@@ -230,8 +231,8 @@ val SCENES: List<Shot> = listOf(
     }, content = { s -> live(s)() }),
     Shot("live_signal_lost", state = { script { cookFor(40); frame(0, status = 8) } }, content = { s -> live(s)() }),
     Shot("live_low_battery", state = { script { cookFor(40); frame(state.cook.probe!!.tempC, status = 5) } }, content = { s -> live(s)() }),
-    Shot("live_setpoint_not_confirmed", state = { script { cookFor(40); controller.sendSetpoint(60); wait(10) } }, content = { s -> live(s)() }),
-    Shot("live_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s)() }),
+    Shot("live_setpoint_not_confirmed", state = { script { cookFor(40); controller.sendSetpoint(60); wait(10) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
+    Shot("live_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_old_cook_choice", state = { script { cookFor(40) } }, content = { s -> LiveScreen(s.state.copy(oldCookChoice = true), C, {}, {}, {}) }),
     Shot("live_thermometer_tab", ALL_VARIANTS, state = { script { cookFor(40); base(probes = 1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_thermometer_tab_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
@@ -256,7 +257,8 @@ val SCENES: List<Shot> = listOf(
         io { c.db.clearAllTables(); c.db.customAlerts().upsert(CustomAlertEntity(kind = "RISES_TO", value = 45.0, repeat = false, label = "Vend kødet")); c.db.customAlerts().upsert(CustomAlertEntity(kind = "FALLS_TO", value = 35.0, repeat = true, label = "")) }
     }) { _ -> Page { CustomAlertsCard(C) } },
     Shot("custom_alert_editor", dialog = true, scroll = false, interact = { tap(it, "custom_alert_add") }) { _ -> Page { CustomAlertsCard(C) } },
-    Shot("new_cook_confirm", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { tap(it, "new_cook") }, content = { s -> live(s)() }),
+    Shot("live_menu", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { it.onNodeWithTag("menu").performClick() }, content = { s -> live(s)() }),
+    Shot("new_cook_confirm", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { it.onNodeWithTag("menu").performClick(); it.onNodeWithTag("menu_new_cook").performClick() }, content = { s -> live(s)() }),
     Shot("base_controls_card", scroll = false, state = { script { cookFor(20) } }) { s -> Page { BaseControlsCard(s.state, s.controller) } },
     Shot("pasteurisation_card", scroll = false, state = { script(ROAST_PLAN.copy(category = PasteurCategory.POULTRY)) { cookFor(60) } }) { s ->
         Page { PasteurCard(s.state.cook.samples, PasteurCategory.POULTRY, C) }
@@ -348,7 +350,7 @@ class ScreenshotsTest {
             val img = render(scene, v, h)
             val density = 420 / 160.0
             // the tab screens keep their navigation bar at the bottom of any height: it is not content
-            val ignore = if (scene.id.startsWith("live_")) (100 * density).toInt() else 0
+            val ignore = if (scene.id.startsWith("live_")) (150 * density).toInt() else 0
             val last = lastContentRow(img, ignore)
             if (last < img.height - ignore - 8 * density) {
                 val keep = minOf(img.height, last + (24 * density).toInt())
@@ -366,8 +368,9 @@ class ScreenshotsTest {
     }
 
     private fun render(scene: Shot, v: Variant, heightDp: Int): BufferedImage {
-        RuntimeEnvironment.setQualifiers("${v.lang}-w${v.widthDp}dp-h${heightDp}dp-port-${if (v.dark) "night" else "notnight"}-420dpi")
         RuntimeEnvironment.setFontScale(v.fontScale)
+        RuntimeEnvironment.setQualifiers("${v.lang}-w${v.widthDp}dp-h${heightDp}dp-port-${if (v.dark) "night" else "notnight"}-420dpi")
+        java.util.Locale.setDefault(java.util.Locale(v.lang))
         io.github.coffee0297.openmeatprobe.ui.AlarmAudibility.testOverride = scene.problems
         rule.mainClock.autoAdvance = true
         val ctx: Context = app
@@ -377,7 +380,14 @@ class ScreenshotsTest {
         io { container.db.clearAllTables() } // every scene starts from an empty database
         scene.prepare(container)
         ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
-            sc.onActivity { a -> a.setContent { OpenMeatProbeTheme(dark = v.dark) { scene.content(scripted) } } }
+            sc.onActivity { a ->
+                // the display follows the qualifiers above but the activity's resources keep 1 px per dp: give them the real density and font scale
+                // (Compose and its dialog windows read both from here)
+                val res = a.resources
+                res.displayMetrics.density = 420 / 160f; res.displayMetrics.densityDpi = 420; res.displayMetrics.scaledDensity = 420 / 160f * v.fontScale
+                res.configuration.densityDpi = 420; res.configuration.fontScale = v.fontScale
+                a.setContent { OpenMeatProbeTheme(dark = v.dark) { scene.content(scripted) } }
+            }
             rule.waitForIdle()
             settle()
             // a dialog's text field blinks its cursor for ever, so Compose never reports idle: step the clock by hand

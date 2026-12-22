@@ -16,10 +16,10 @@ Updates install over the old version only when they are signed with the same key
 
 ## Features
 
-- Live core temperature, battery levels and the thermometer's alarm setting, with automatic reconnect.
+- Three tabs while a thermometer is connected: **Cook** (a coloured block that follows the cook - blue cooking, amber nearly there, red take it out now, green resting, navy done, grey when there is no live reading - with the core temperature, the take-out temperature and the graph; time left; one main button), **Plan** (the picture of the chosen cut, doneness, oven, weight or thickness, shape, resting) and **Thermometer** (the thermometer's own alarm, sound, unit, batteries, second probe, own reminders). History, Settings and Troubleshooting are in the menu and on the Thermometer tab. Automatic reconnect.
 - Time-to-pull estimate with a range, carry-over (rise while resting) and a pull temperature; it learns from your measured rests.
-- Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own alerts (temperature or time).
-- Cook plan with 50 food presets (beef, pork, veal and lamb, poultry, game, fish, minced meat, bread and more; Danish and English names, searchable) and food-safety guidance (see below). Bread, cake, potatoes and reheating show only the target and an alarm at it.
+- Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own reminders (temperature or time). The take-out alarm fills the screen in red with two large buttons.
+- Cook plan with 50 food presets, each with its own drawing, (beef, pork, veal and lamb, poultry, game, fish, minced meat, bread and more; Danish and English names, searchable) and food-safety guidance (see below). Bread, cake, potatoes and reheating show only the target and an alarm at it.
 - Chart with a selectable time range (15 min, 30 min, 1 hour, whole cook; drag to look back, pinch to zoom), notes with photos, history, CSV export, "cook this again".
 - Controls for the base (sound and unit; no timer, see docs/PROTOCOL.md) and a second probe, where the hardware supports it.
 - A simulated thermometer to try everything without hardware.
@@ -54,7 +54,7 @@ The app has no internet permission, no analytics and no accounts. Cook data stay
 
 ## Report another variant
 
-If your thermometer behaves differently: in the app open **Diagnostics -> Share diagnostics** and attach the file to a new issue using the template **"My thermometer is a different variant"**: https://github.com/Coffee0297/open-meat-probe/issues/new/choose. The file holds the recent frames only, no thermometer address or phone model.
+If your thermometer behaves differently: in the app open **Thermometer tab -> Troubleshooting (Fejlsøgning) -> Share** and attach the file to a new issue using the template **"My thermometer is a different variant"**: https://github.com/Coffee0297/open-meat-probe/issues/new/choose. The file holds the recent frames only, no thermometer address or phone model.
 
 ## Build from source
 

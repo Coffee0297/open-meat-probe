@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import io.github.coffee0297.openmeatprobe.R
@@ -67,7 +68,11 @@ fun LiveScreen(
                     NavigationBarItem(
                         selected = tab == t, onClick = { tab = t },
                         icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium) },
+                        label = {
+                            // the labels are short words in a bar of three: they stop growing at font scale 1.3
+                            val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                            Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium.copy(fontSize = (14f * minOf(fs, 1.3f) / fs).sp), maxLines = 1)
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             indicatorColor = MaterialTheme.colorScheme.secondaryContainer,

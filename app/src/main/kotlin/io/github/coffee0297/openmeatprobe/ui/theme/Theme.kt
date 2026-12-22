@@ -92,7 +92,7 @@ val LightScheme: ColorScheme = lightColorScheme(
     surfaceVariant = Palette.Tint, onSurfaceVariant = Palette.Muted,
     surfaceTint = Color.White,
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF6F8FD), surfaceContainer = Palette.Tint,
-    surfaceContainerHigh = Palette.TintSelected, surfaceContainerHighest = Color(0xFFDDE5F8),
+    surfaceContainerHigh = Color(0xFFF3F6FD), surfaceContainerHighest = Color(0xFFDDE5F8),
     surfaceBright = Color.White, surfaceDim = Color(0xFFE3E8F4),
     error = Palette.Red, onError = Color.White,
     errorContainer = Color(0xFFFDE7EA), onErrorContainer = Color(0xFF6B0F1B),
@@ -105,7 +105,7 @@ val DarkScheme: ColorScheme = darkColorScheme(
     primary = Palette.TintSelected, onPrimary = Palette.Ink,
     primaryContainer = Color(0xFF1F3566), onPrimaryContainer = Color(0xFFDBE6FF),
     secondary = Color(0xFF8FB0FF), onSecondary = Palette.NavyPage,
-    secondaryContainer = Color(0xFF1F3566), onSecondaryContainer = Color(0xFFDBE6FF),
+    secondaryContainer = Color(0xFF2B4A8F), onSecondaryContainer = Color(0xFFDBE6FF),
     tertiary = Palette.Amber, onTertiary = Palette.OnAmber,
     tertiaryContainer = Color(0xFF4A3300), onTertiaryContainer = Color(0xFFFFE2A8),
     background = Palette.NavyPage, onBackground = Color(0xFFE8EDFA),
@@ -155,6 +155,10 @@ val OmpShapes = Shapes(
 fun OpenMeatProbeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val extras = OmpExtras(HeroPalette(dark), dark, Palette.Amber, Palette.OnAmber)
     CompositionLocalProvider(LocalOmp provides extras) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = OmpTypography, shapes = OmpShapes, content = content)
+        val scheme = if (dark) DarkScheme else LightScheme
+        MaterialTheme(colorScheme = scheme, typography = OmpTypography, shapes = OmpShapes) {
+            // plain layouts outside a Surface or Scaffold must still get readable text
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import io.github.coffee0297.openmeatprobe.core.SignalStrength
+import io.github.coffee0297.openmeatprobe.ui.components.CutImage
 import io.github.coffee0297.openmeatprobe.ui.components.MainButton
 import io.github.coffee0297.openmeatprobe.ui.components.Panel
 import io.github.coffee0297.openmeatprobe.ui.components.SubScreen
@@ -94,7 +95,17 @@ fun ScanContent(bluetoothOn: Boolean, devices: List<FoundDevice>, onBack: () -> 
                     if (animate) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
                     else LinearProgressIndicator(progress = { 0.35f }, modifier = Modifier.fillMaxWidth().clip(CircleShape), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.secondaryContainer)
                 }
-                if (devices.isEmpty()) Text(stringResource(R.string.scan_none_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (devices.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CutImage(null, Modifier.size(120.dp))
+                        Text(stringResource(R.string.scan_none_yet), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Panel {
+                            Text(stringResource(R.string.scan_tip_1))
+                            Text(stringResource(R.string.scan_tip_2))
+                            Text(stringResource(R.string.scan_tip_3))
+                        }
+                    }
+                }
                 LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(devices, key = { it.address }) { d -> DeviceRow(d, onPicked) }
                 }
@@ -119,7 +130,7 @@ private fun DeviceRow(d: FoundDevice, onPicked: (String) -> Unit) {
             Text(d.name, style = MaterialTheme.typography.titleMedium)
             Text(word, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(stringResource(R.string.connect_short), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) Text(stringResource(R.string.connect_short), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
     }
 }
 

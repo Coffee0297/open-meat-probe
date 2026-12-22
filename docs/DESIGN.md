@@ -57,9 +57,10 @@ cook/     CookController (owns the link + CookEngine, sync loop, writes, persist
 service/  CookService (foreground, type connectedDevice), Notifications, AlarmPlayer
 data/     Room: CookEntity, ReadingEntity, NoteEntity, CalibrationEntity, CustomAlertEntity;
           SettingsRepository (DataStore)
-ui/       MainActivity (single), Navigation, screens: Start, Scan, Live, Plan, Chart,
-          History, CookDetail, Diagnostics, Settings, BaseControls, Alerts; AlarmActivity is the
-          same activity shown over the lock screen for the pull alarm
+ui/       MainActivity (single), AppRoot (navigation), theme/ (colour roles, type scale, shapes, hero palette),
+          components/ (SubScreen, Panel, buttons, CutImage, tab icons), chart/, screens: Start, Scan, Live (three tabs:
+          StegTab, PlanTab, ThermometerTab), History, CookDetail, Diagnostics (shown as Fejlsøgning), Settings;
+          the take-out alarm is the red AlarmHero at the top of the Cook tab, also shown over the lock screen
 ```
 
 ### Bluetooth
@@ -333,6 +334,32 @@ No INTERNET permission, no analytics, no accounts.
   `UnitsTest`. Not covered by automated tests (needs a phone): wake lock under Doze, notification delete intent, lock-screen flags, permission and
   settings pages, rotation behaviour, the real placeholder frame from the hardware.
 
+## Redesign 0.1.3
+
+- **Theme** (`ui/theme/Theme.kt`): `LightScheme` / `DarkScheme` fill every Material colour role (page white or navy `#0d1526`, tint `#eef2fb`, main
+  button navy, selection tint `#e6edfd` with `#143a9e`), `OmpTypography` is the one type scale (body 16 sp, core temperature 104 sp medium with tight
+  letter spacing and tabular digits), `OmpShapes` has 14 dp on controls. `HeroPalette.of(Stage)` gives the hero colours; `HeroColors.onMuted` is a solid colour
+  so its contrast can be computed. `ThemeContrastTest` checks 4.5:1 for every hero stage and colour role in both themes (3:1 for outlines). Screens never
+  name a colour: they read `MaterialTheme.colorScheme`, `OmpTheme.extras.hero` or the chart styles.
+- **Stage** (`core/cook/Stage.kt`, `StageTest`): `Stages.of(phase, live, lastC, pullC, remainingSec, pullAlarm)` is `COOKING`, `NEARLY` (5 minutes or less, or within
+  2 degrees), `TAKE_OUT`, `RESTING`, `DONE` or `NO_LIVE`. `NO_LIVE` (connection lost, probe signal lost, Bluetooth off, a reading from before the connection dropped)
+  wins over everything, so a live colour is never shown without a live reading. `stegModel` in `StegTab.kt` feeds it from the controller state.
+- **Structure**: while a thermometer is connected `LiveScreen` has a bottom navigation with Steg / Plan / Termometer. The Cook tab is `StegTab` (hero with the graph
+  inside it, range row, time left, one main button, note and reminder buttons, the chosen cut, notes, pasteurisation card). Plan is `PlanTab` (also reachable from
+  the start screen with a back arrow); Thermometer is `ThermometerTab` (alarm temperature with - and +, keep it on the take-out temperature, sound and unit, batteries,
+  probe 2, own reminders, History, Settings, Troubleshooting, Disconnect). The menu on the hero holds History, Settings, Troubleshooting, CSV export and New cook.
+- **Alarm**: `AlarmHero` (take-out, only while the stage is `TAKE_OUT`) is red, 72 % of the visible height, with two buttons; every other alarm is an `AlarmStrip` (calm
+  tint for notices, error tint for the looping ones). Test tags `alarm_banner`, `alarm_text`, `alarm_meat_out`, `alarm_stop` are kept. The notification title is
+  `AlertText.title`, e.g. "Tag kødet ud nu, 48°".
+- **Graph**: `CookChart` takes a `ChartStyle` (page or hero), draws a gradient fill, labels the take-out and goal lines on the lines and writes clock times on the time
+  axis (`ChartData.startMs`). `ChartState` shares the selected window between the chart in the hero and the range row under it. Horizontal drag and pinch are consumed
+  only once recognised, so the page still scrolls.
+- **Pictures** (`CutArt`, `CutImage`): the drawings have wide transparent margins, so only the painted part is shown; `CutArtBoundsTest` measures every drawing and
+  fails with the table to paste when `CutArt.crop` is out of date. Only the chosen cut is shown (no hand, ruler or size calculation).
+- **Motion and accessibility**: the hero colour animates over 350 ms, none when the system animation scale is 0 (`rememberReducedMotion`); no infinite animation
+  anywhere. Status bar icons follow the hero (`StatusBarIcons`). Targets are at least 48 dp; the core temperature and the hero status are live regions; the 104 sp
+  figure and the tab labels stop growing at font scale 1.3 (the rest scales), and the hero stacks its columns above 1.3 or under 380 dp.
+
 ## Screenshots
 
 Every screen can be rendered to a PNG without a device or emulator: Robolectric native graphics draws the real composables
@@ -358,7 +385,7 @@ Add a scene: append a `Shot(id, variants, ...)` to `SCENES`. `state` produces th
 `prepare` fills the database (`seedHistory`), `interact` taps through the UI first (`tap(it, "add_note")`, `pickPreset(...)`), the
 trailing lambda is the real composable. Set `dialog = true` for scenes that end in a dialog (captured with all windows) and
 `scroll = false` for screens that never scroll. `variants = ALL_VARIANTS` adds English, dark, font scale 2.0 and a 320 dp width;
-the default is Danish, light, 411 x 914 dp at 420 dpi.
+the default is Danish, light, 411 x 914 dp at 420 dpi. Robolectric applies the qualifiers to the display but the activity's resources keep 1 px per dp, so `render` sets the real density and font scale on the activity's resources before `setContent` (Compose and its dialog windows read them from there; without it everything is drawn at tablet size and dialogs are tiny). The Cook, Thermometer and Plan tab scenes start with `initialTab`.
 
 Seams in the app code for this: `AppContainer(app, controllerOverride)` (a scripted controller instead of a thermometer),
 `OpenMeatProbeApp.container` has an `internal` setter, `ScanContent` is the stateless part of `ScanScreen`, and `StartScreen`

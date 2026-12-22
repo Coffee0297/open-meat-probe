@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -41,7 +42,8 @@ class SimulatedFlowTest {
 
     @Test fun diagnostics_shows_the_received_frames() {
         startSimulation()
-        rule.onNodeWithContentDescription(rule.activity.getString(R.string.open_diagnostics)).performClick()
+        rule.onNodeWithTag("tab_thermometer").performClick()
+        rule.onNodeWithTag("open_diagnostics").performScrollTo().performClick()
         rule.waitUntil(timeoutMillis = 15_000) {
             rule.onAllNodesWithTag("frame_row").fetchSemanticsNodes().isNotEmpty()
         }

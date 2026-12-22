@@ -2,6 +2,24 @@
 
 ## 0.1.3
 
+- Redesign. A real theme (colour roles, one type scale, shapes, light and dark; text contrast of at least 4.5:1 is computed in a unit test for
+  every hero colour and colour role in both themes). Three tabs: **Steg / Plan / Termometer**. The Cook tab opens with a full-width coloured
+  block whose colour follows the cook (blue, amber for five minutes or 2 degrees to go, red at take-out, green resting, navy done, grey blue
+  when there is no live reading), with the core temperature, the take-out temperature and the graph inside it (thick curve, fill, dotted
+  forecast, labelled take-out and goal lines, clock times). The status bar follows the colour. Time left, "ready about ..., plus or minus"
+  and one main button. The stage of the cook is a pure, tested function in `:core` (`Stages.of`).
+- The take-out alarm is a red page filling most of the screen with the core temperature in large type and two large buttons; the five-minute
+  notice, low battery and rest peak are calm strips. A stale or lost reading shows "Last reading at ..." with no estimate and never a live colour.
+- Plan tab: blue block with the take-out and finished temperatures and a small curve, an amber "it rises about 6 degrees more", the picture of the
+  chosen cut (tap to change), doneness chips with one note instead of three repeats, oven, weight or thickness with - and + and typing.
+  The picker shows the drawings in a grid. Hand, ruler and size calculations were dropped: only the chosen cut is shown.
+- Start screen with a picture, "Connect" as the main action, the latest cook and a simulated thermometer; search screen with progress and
+  strong, medium or weak signal; history rows with the cut's picture and an empty state with a next step; cook details with facts in one block and
+  notes with clock time; settings grouped; Fejlsøgning (Troubleshooting) moved to Settings and the Thermometer tab; CSV export moved to the menu
+  and to the cook details; the pasteurisation card says one thing and keeps the detail behind "Read more".
+- Danish wording read through: "Udtagningsalarmen" (not "Trækalarmen"), "påmindelser" for the alarms you make yourself, "sonde" for the probe,
+  "Fejlsøgning", "°C" and decimal commas in fields, "Ny stegning" says what really happens (saved in Historik; simulated cooks are not).
+  Notification titles lead with what matters ("Tag kødet ud nu, 48°"); the notification rules are unchanged.
 - Food presets: a searchable picker replaces the meat, cut and doneness chips. 50 cuts in 8 groups (beef, pork, veal and lamb,
   poultry, game, fish, minced meat, bread and other) with Danish and English names; search finds both languages and works
   without æøå ("flaeskesteg", "kaeber"); recently used cuts are on top; then the doneness. Every target has sources

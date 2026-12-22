@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,8 +22,9 @@ class SessionEndNavigationTest {
 
     @Test fun back_from_settings_after_the_session_ended_goes_to_the_start_screen() {
         rule.onNodeWithTag("start_simulated").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("open_settings").performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_thermometer").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tab_thermometer").performClick()
+        rule.onNodeWithTag("open_settings").performScrollTo().performClick()
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("unit_f").fetchSemanticsNodes().isNotEmpty() }
         // what the notification's Disconnect action does
         rule.activity.runOnUiThread { rule.activity.container.controller.disconnect() }

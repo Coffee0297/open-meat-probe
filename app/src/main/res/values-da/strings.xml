@@ -15,7 +15,7 @@
     <!-- Scan screen -->
     <string name="scan_title">Find termometer</string>
     <string name="scan_searching">Leder efter termometre i nærheden. Tænd termometeret, og hold det tæt på telefonen.</string>
-    <string name="scan_none_yet">Intet termometer fundet endnu.</string>
+    <string name="scan_none_yet">Leder stadig efter termometeret …</string>
     <string name="scan_bluetooth_off">Bluetooth er slået fra</string>
     <string name="turn_on_bluetooth">Slå Bluetooth til</string>
     <string name="connect_to_device">Forbind til %1$s</string>
@@ -137,7 +137,7 @@
     <string name="alert_pull_rise">Kernen er %1$s. Den stiger lidt mere, mens kødet hviler.</string>
     <string name="alert_pull_goal">Målet %1$s er nået.</string>
     <string name="alert_rest_peak">Hvilen har toppet ved %1$s.</string>
-    <string name="alert_five_minutes">Cirka 5 minutter til, at kødet skal ud.</string>
+    <string name="alert_five_minutes">Gør dig klar. Kødet skal snart ud.</string>
     <string name="alert_signal_lost">Sonden har mistet forbindelsen til basen.</string>
     <string name="alert_connection_lost">Forbindelsen til termometeret er væk. Appen prøver igen.</string>
     <string name="alert_low_battery">Batteriet i sonden eller basen er ved at være tomt.</string>
@@ -445,4 +445,7 @@
     <string name="pasteur_less">Skjul</string>
     <string name="notification_stopped_title">Appen leder ikke længere efter termometeret</string>
     <string name="cut_choose">Tryk for at vælge madvare i planen</string>
+    <string name="scan_tip_1">Tænd termometeret.</string>
+    <string name="scan_tip_2">Hold telefonen tæt på basen.</string>
+    <string name="scan_tip_3">Er Bluetooth slået til, og har appen lov til at bruge det?</string>
 </resources>

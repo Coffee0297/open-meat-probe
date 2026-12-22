@@ -15,7 +15,7 @@
     <!-- Scan screen -->
     <string name="scan_title">Find thermometer</string>
     <string name="scan_searching">Looking for thermometers nearby. Turn the thermometer on and keep it close to the phone.</string>
-    <string name="scan_none_yet">No thermometer found yet.</string>
+    <string name="scan_none_yet">Still looking for the thermometer …</string>
     <string name="scan_bluetooth_off">Bluetooth is off</string>
     <string name="turn_on_bluetooth">Turn on Bluetooth</string>
     <string name="connect_to_device">Connect to %1$s</string>
@@ -137,7 +137,7 @@
     <string name="alert_pull_rise">The core is %1$s. It rises a little more while the meat rests.</string>
     <string name="alert_pull_goal">The goal %1$s is reached.</string>
     <string name="alert_rest_peak">The rest has peaked at %1$s.</string>
-    <string name="alert_five_minutes">About 5 minutes until the meat should come out.</string>
+    <string name="alert_five_minutes">Get ready. The meat comes out soon.</string>
     <string name="alert_signal_lost">The probe has lost its connection to the base.</string>
     <string name="alert_connection_lost">Lost contact with the thermometer. Trying again.</string>
     <string name="alert_low_battery">Low battery in the probe or the base.</string>
@@ -446,4 +446,7 @@
     <string name="pasteur_less">Hide</string>
     <string name="notification_stopped_title">The app stopped looking for the thermometer</string>
     <string name="cut_choose">Tap to choose a food in the plan</string>
+    <string name="scan_tip_1">Turn the thermometer on.</string>
+    <string name="scan_tip_2">Keep the phone close to the base.</string>
+    <string name="scan_tip_3">Is Bluetooth on, and may the app use it?</string>
 </resources>

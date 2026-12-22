@@ -121,13 +121,15 @@ fun StegTab(
     StatusBarIcons(darkIcons = !hc.isDark)
     val alarm = state.alarm
     val takeOutAlarm = alarm != null && alarm.kind == AlertKind.PULL && m.stage == Stage.TAKE_OUT && cook.phase == Phase.COOKING
-    val data = liveChartData(state)?.let { if (m.old || m.lost) it.copy(forecast = emptyList(), remainingSec = null) else it }
+    val data = liveChartData(state)?.let { if (m.old || m.lost) it.copy(forecast = emptyList(), remainingSec = null, goalC = null, pullC = null) else it }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val areaHeight = maxHeight
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (takeOutAlarm) {
-            AlarmHero(alarm!!, m, hc, unit, menu)
+            AlarmHero(alarm!!, m, hc, unit, menu, minHeight = minOf(areaHeight * 0.72f, 600.dp))
         } else {
             Hero(state, unit, m, hc, menu) {
-                if (data != null) CookChartWithNow(data, unit, onViewNote, chart, heroChartStyle(hc), Modifier.fillMaxWidth().height(210.dp))
+                if (data != null) CookChartWithNow(data, unit, onViewNote, chart, heroChartStyle(hc), Modifier.fillMaxWidth().height(250.dp))
             }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -173,6 +175,7 @@ fun StegTab(
             PasteurCard(cook.samples, state.plan.category, unit)
         }
     }
+    }
 }
 
 /** The coloured block at the top: connection, big core temperature, take-out temperature, and the graph underneath. */
@@ -182,9 +185,10 @@ private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroC
     val cook = state.cook
     val hero = m.hero
     val fontScale = LocalDensity.current.fontScale
-    Column(Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).testTag("hero")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).testTag("hero")) {
+    val stacked = fontScale > 1.3f || maxWidth < 380.dp
+    Column(Modifier.fillMaxWidth()) {
         HeroTopRow(state, m, hc, menu)
-        val stacked = fontScale > 1.3f
         val takeOut = cook.plan.pullC ?: state.plan.goalC
         val rightLabel: String?
         val rightValue: String?
@@ -244,6 +248,7 @@ private fun Hero(state: ControllerState, unit: TempUnit, m: StegModel, hc: HeroC
         chart()
         Spacer(Modifier.height(4.dp))
     }
+    }
 }
 
 @Composable
@@ -301,12 +306,11 @@ private fun batteryWord(level: Int) = when (level) { 3 -> R.string.battery_full;
 
 /** The take-out alarm: a full-width red block that fills the top of the screen, with two large buttons. */
 @Composable
-private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: TempUnit, menu: @Composable (Color) -> Unit) {
+private fun AlarmHero(alarm: AlarmInfo, m: StegModel, hc: HeroColors, unit: TempUnit, menu: @Composable (Color) -> Unit, minHeight: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
     val controller = context.container.controller
-    val tall = (LocalConfiguration.current.screenHeightDp * 0.66f).dp
     Column(
-        Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).heightIn(min = tall)
+        Modifier.fillMaxWidth().background(hc.container).windowInsetsPadding(WindowInsets.statusBars).heightIn(min = minHeight)
             .testTag("alarm_banner").semantics { liveRegion = LiveRegionMode.Assertive },
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

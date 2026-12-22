@@ -130,7 +130,7 @@ fun SideButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 fun CutImage(cut: FoodCut?, modifier: Modifier = Modifier, description: String? = null) {
     val key = cut?.illustration
     val res = key?.let { CutArt.res(it) }
-    val tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    val tint = MaterialTheme.colorScheme.surfaceContainerHighest
     val bitmap = res?.let { ImageBitmap.imageResource(it) }
     val crop = key?.let { CutArt.crop(it) }
     val placeholder = androidx.compose.ui.graphics.vector.rememberVectorPainter(NavIcons.Thermometer)
@@ -189,7 +189,7 @@ fun StatusBarIcons(darkIcons: Boolean) {
 @Composable
 fun StepButton(symbol: String, description: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClickLabel = description, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Text(symbol, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp), color = MaterialTheme.colorScheme.onSurface) }

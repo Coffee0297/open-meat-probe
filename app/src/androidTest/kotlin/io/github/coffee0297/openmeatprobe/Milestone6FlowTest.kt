@@ -60,6 +60,7 @@ class Milestone6FlowTest {
     }
 
     private fun openPicker() {
+        rule.onNodeWithTag("tab_plan").performClick()
         rule.onNodeWithTag("preset_open").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("food_search").fetchSemanticsNodes().isNotEmpty() }
     }
@@ -81,6 +82,7 @@ class Milestone6FlowTest {
         assertEquals(PasteurCategory.OTHER_MEAT, plan().category)
         rule.onAllNodesWithTag("food_search").assertCountEquals(0)
         rule.onAllNodesWithTag("preset_warning").assertCountEquals(0)
+        rule.onNodeWithTag("tab_steg").performClick()
         rule.onNodeWithTag("pasteur_card").performScrollTo().assertIsDisplayed()
 
         // the picked cut is on top of the list next time
@@ -160,14 +162,17 @@ class Milestone6FlowTest {
         startSimulation()
         // the simulated core rises slowly at first, so aim well above it; the alert is armed from the moment it is saved
         val now = container.controller.state.value.cook.probe!!.tempC
+        rule.onNodeWithTag("tab_thermometer").performClick()
         rule.onNodeWithTag("custom_alert_add").performScrollTo().performClick()
         rule.onNodeWithTag("ca_value").performTextClearance()
         rule.onNodeWithTag("ca_value").performTextInput((now + 10).toString())
         rule.onNodeWithTag("ca_label").performTextInput("Glaze it")
         rule.onNodeWithTag("ca_save").performClick()
         rule.waitUntil(170_000) { container.controller.state.value.alarm?.kind == AlertKind.CUSTOM }
+        rule.onNodeWithTag("tab_steg").performClick()
         waitForText("alarm_text", "Glaze it")
         rule.onNodeWithTag("alarm_stop").performScrollTo().performClick()
+        rule.onNodeWithTag("tab_thermometer").performClick()
         // it is listed, and can be removed again
         rule.onNodeWithTag("custom_alert_row").performScrollTo().performClick()
         rule.onNodeWithTag("ca_delete").performClick()
@@ -176,6 +181,7 @@ class Milestone6FlowTest {
 
     @Test fun toggling_the_base_sound_is_confirmed_by_the_thermometer() {
         startSimulation()
+        rule.onNodeWithTag("tab_thermometer").performClick()
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("base_sound").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("base_sound").performScrollTo().performClick()
         waitForText("base_note_SOUND", str(R.string.base_note_confirmed))
@@ -185,6 +191,7 @@ class Milestone6FlowTest {
     @Test fun probe_2_is_shown_logged_and_its_setpoint_is_confirmed() {
         container.simulatedProbe2 = true
         startSimulation()
+        rule.onNodeWithTag("tab_thermometer").performClick()
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("probe2_card").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("probe2_card").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("variant_hint").performScrollTo().assertIsDisplayed()

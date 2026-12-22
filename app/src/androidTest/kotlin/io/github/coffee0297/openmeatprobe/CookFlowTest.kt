@@ -79,6 +79,7 @@ class CookFlowTest {
 
     @Test fun changing_the_alarm_temperature_is_confirmed_by_the_thermometer() {
         startSimulation()
+        rule.onNodeWithTag("tab_thermometer").performClick()
         rule.onNodeWithTag("setpoint_up").performScrollTo().performClick()
         // the simulated thermometer starts with its alarm at 75°C; one press of + makes it 76
         waitForText("setpoint_note", str(R.string.setpoint_note_confirmed, "76°C"))
@@ -88,6 +89,7 @@ class CookFlowTest {
 
     @Test fun plan_accepts_comma_and_updates_the_pull_hint() {
         startSimulation()
+        rule.onNodeWithTag("tab_plan").performClick()
         rule.onNodeWithTag("plan_weight").performScrollTo().performTextClearance()
         rule.onNodeWithTag("plan_weight").performTextInput("1,5")
         rule.waitUntil(5_000) { container.controller.state.value.plan.weightKg == 1.5 }
@@ -101,16 +103,19 @@ class CookFlowTest {
 
     @Test fun fahrenheit_is_used_in_the_core_temperature() {
         startSimulation()
-        rule.onNodeWithTag("open_settings").performClick()
+        rule.onNodeWithTag("tab_thermometer").performClick()
+        rule.onNodeWithTag("open_settings").performScrollTo().performClick()
         rule.onNodeWithTag("unit_f").performClick()
         rule.onNodeWithTag("alert_PULL").assertIsDisplayed()
         rule.activity.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithTag("tab_steg").performClick()
         waitForText("core_temp", "°F")
     }
 
     @Test fun every_alert_has_a_switch_and_it_can_be_turned_off() {
         startSimulation()
-        rule.onNodeWithTag("open_settings").performClick()
+        rule.onNodeWithTag("tab_thermometer").performClick()
+        rule.onNodeWithTag("open_settings").performScrollTo().performClick()
         for (k in SWITCHABLE_ALERTS) rule.onNodeWithTag("alert_" + k.name).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("alert_PULL").performScrollTo().performClick()
         rule.waitUntil(5_000) { !pullSwitchOn() }
@@ -123,10 +128,12 @@ class CookFlowTest {
     @Test fun new_cook_asks_for_confirmation() {
         startSimulation()
         rule.waitUntil(15_000) { container.controller.state.value.cook.samples.size >= 2 }
-        rule.onNodeWithTag("new_cook").performScrollTo().performClick()
+        rule.onNodeWithTag("menu").performClick()
+        rule.onNodeWithTag("menu_new_cook").performClick()
         rule.onNodeWithText(str(R.string.cancel)).performClick()
         assertTrue(container.controller.state.value.cook.samples.size >= 2)
-        rule.onNodeWithTag("new_cook").performScrollTo().performClick()
+        rule.onNodeWithTag("menu").performClick()
+        rule.onNodeWithTag("menu_new_cook").performClick()
         rule.onNodeWithTag("new_cook_confirm").performClick()
         rule.waitUntil(5_000) { container.controller.state.value.cook.samples.size <= 1 }
     }

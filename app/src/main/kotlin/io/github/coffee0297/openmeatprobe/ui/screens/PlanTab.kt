@@ -190,15 +190,15 @@ private fun HintStrip(hint: PlanHint, plan: CookPlan) {
     val ready = hint as? PlanHint.Ready
     if (ready != null && ready.riseC > 0.5) {
         Column(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(OmpTheme.extras.warnFill).padding(16.dp).testTag("plan_hint"),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(OmpTheme.extras.warnFill).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(stringResource(R.string.plan_rises, Format.delta(ready.riseC, u, 0)), style = MaterialTheme.typography.titleMedium, color = OmpTheme.extras.onWarnFill)
+            Text(stringResource(R.string.plan_rises, Format.delta(ready.riseC, u, 0)), style = MaterialTheme.typography.titleMedium, color = OmpTheme.extras.onWarnFill, modifier = Modifier.testTag("plan_hint"))
             if (ready.adjusted) Text(stringResource(R.string.plan_adjusted_suffix), style = MaterialTheme.typography.bodyMedium, color = OmpTheme.extras.onWarnFill)
         }
     } else {
         val text = HeroText.plan(context, hint, u)
-        if (text.isNotBlank()) Panel(Modifier.testTag("plan_hint")) { Text(text) }
+        if (text.isNotBlank()) Panel { Text(text, Modifier.testTag("plan_hint")) }
     }
 }
 
