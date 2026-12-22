@@ -207,6 +207,20 @@ class ReviewFixesControllerTest {
         assertEquals(6, r.dao.readings(1L).size)
     }
 
+    @Test fun a_new_cook_after_a_failed_join_never_overwrites_the_saved_cook() = runTest {
+        val r = oldCookRig(this)
+        r.frame(33); r.wait(20); r.frame(34)
+        r.dao.failJoinOnce = true
+        r.controller.continueCook(); runCurrent()
+        val startMs = r.dao.cooks.getValue(1L).startMs                    // the saved cook's own row, as the continue wrote it
+        r.controller.newCook(); runCurrent()
+        r.frame(8); r.wait(20); r.frame(9); r.wait(5)
+        assertEquals(startMs, r.dao.cooks.getValue(1L).startMs)
+        assertEquals(listOf(10.0, 20.0, 30.0), r.dao.readings(1L).map { it.c }.take(3))
+        assertFalse(r.dao.readings(1L).any { it.c == 8.0 || it.c == 9.0 })
+        assertEquals(listOf(8.0, 9.0), r.state.cook.samples.map { it.c })
+    }
+
     @Test fun continuing_before_any_reading_still_saves_the_plan_and_restores_the_last_reading_time() = runTest {
         val r = oldCookRig(this)
         val lastAt = 60_000L                                              // the saved cook's last reading

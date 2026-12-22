@@ -308,12 +308,14 @@ class CookController(
     /** Moves the temporary cook onto the saved one in the database; on failure everything is written again and the move is retried. */
     private fun queueJoin(dao: CookDao, pj: PendingJoin) {
         joinQueued = true
+        val row = rowOf(pj.oldId) // now: a new cook may have started when the write runs
         writes.trySend {
             val tempId = pj.temp.id
             try {
-                if (tempId != null) dao.joinCook(rowOf(pj.oldId), tempId, pj.shiftSec)
+                if (tempId != null) dao.joinCook(row, tempId, pj.shiftSec)
                 else resyncStored() // the temporary cook never reached the database: its readings are written to the saved cook from memory
-                pendingJoin = null; joinQueued = false
+                if (pendingJoin === pj) pendingJoin = null
+                joinQueued = false
                 wrote()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -403,6 +405,7 @@ class CookController(
     private fun resetCook(markEnded: Boolean) {
         endStoredCook(markEnded)
         oldCook = null
+        pendingJoin = null // a join that keeps failing belongs to the cook that ends here: retried later it would write the new cook onto the old row
         engine = CookEngine(engine.currentPlan, alerts)
         engine.setCustomAlerts(customAlerts, nowMs())
         resetProbe2()
