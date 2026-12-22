@@ -9,6 +9,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -143,6 +144,22 @@ interface CookDao {
     @Query("SELECT * FROM note WHERE photoPath IS NOT NULL AND cookId = :id") suspend fun notesWithPhotos(id: Long): List<NoteEntity>
     @Query("SELECT photoPath FROM note WHERE photoPath IS NOT NULL") suspend fun allPhotoPaths(): List<String>
     @Query("DELETE FROM cook WHERE id = :id") suspend fun deleteCook(id: Long)
+
+    /** Moves the readings of [from] (both probes) to cook [to], [dt] seconds later. */
+    @Query("UPDATE reading SET cookId = :to, t = t + :dt WHERE cookId = :from") suspend fun moveReadings(from: Long, to: Long, dt: Double)
+    @Query("UPDATE note SET cookId = :to, t = t + :dt WHERE cookId = :from") suspend fun moveNotes(from: Long, to: Long, dt: Double)
+
+    /**
+     * Joins the temporary cook [tempId] onto the saved cook [old] in one transaction: its readings and notes move to [old]
+     * ([shiftSec] later, onto the old cook's clock), [old] is written as given (and open again) and the temporary cook is deleted.
+     */
+    @Transaction
+    suspend fun joinCook(old: CookEntity, tempId: Long, shiftSec: Double) {
+        moveReadings(tempId, old.id, shiftSec)
+        moveNotes(tempId, old.id, shiftSec)
+        deleteCook(tempId)
+        updateCook(old.copy(ended = false))
+    }
 }
 
 /** Version 1 held only the calibration; version 2 adds cooks, readings and notes. */

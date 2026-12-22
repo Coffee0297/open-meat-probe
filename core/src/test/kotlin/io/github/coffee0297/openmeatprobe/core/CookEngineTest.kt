@@ -532,7 +532,7 @@ class CookEngineTest {
         assertNull(e.state.calibration)
     }
 
-    // ---- take-out alarm re-arming, rearm after a session, probe quiet, preview ----
+    // ---- take-out alarm re-arming, rearm after a session, probe quiet ----
 
     @Test fun pull_rearms_when_the_goal_is_raised_by_one_after_the_alarm() {
         val e = engine()
@@ -601,22 +601,95 @@ class CookEngineTest {
         assertTrue(back.any { it.kind == AlertKind.SIGNAL_LOST && it.cleared })
     }
 
-    @Test fun a_preview_reading_sounds_the_pull_but_changes_no_cook() {
+    // ---- nothing sounds from an old reading before the thermometer is heard on this connection ----
+
+    @Test fun an_old_reading_sounds_no_take_out_alarm_before_a_probe_frame_of_the_new_connection() {
         val e = engine()
-        ramp(e, 10, 50)
-        val n = e.state.samples.size
-        val ev = e.onProbePreview(probe(55), t0 + 100 * 30_000L)
-        assertTrue(AlertKind.PULL in kinds(ev))
-        assertEquals(n, e.state.samples.size)
-        assertEquals(55, e.state.probe!!.tempC)
+        ramp(e, 10, 56)                        // the take-out alarm sounded and was not acknowledged
+        e.rearm(setOf(AlertKind.PULL)); e.newConnection()
+        val at = t0 + 60 * 30_000L
+        assertFalse(AlertKind.PULL in kinds(e.tick(at, at, LinkState.CONNECTED)))
+        assertFalse(AlertKind.PULL in kinds(e.setPlan(plan.copy(goalC = 50.0), at)))   // a plan edit while disconnected
+        assertTrue(AlertKind.PULL in kinds(e.onProbe(probe(56), at + 1000)))           // the first frame brings it back
     }
 
-    @Test fun a_preview_reading_never_finishes_a_rest() {
-        val e = engine(plan.copy(ovenC = 180.0))
-        var at = pulledAt(e, 50)
-        for (c in listOf(51, 52, 53)) { at += 30_000; e.onProbe(probe(c), at) }
-        repeat(20) { at += 30_000; e.onProbePreview(probe(53), at) }
+    @Test fun an_old_no_signal_reading_does_not_raise_signal_lost_before_a_probe_frame_but_a_quiet_probe_does() {
+        val e = engine()
+        ramp(e, 10, 14)
+        val at = t0 + 10 * 30_000L
+        assertTrue(AlertKind.SIGNAL_LOST in kinds(e.onProbe(probe(0, status = 4 or 8), at)))
+        e.rearm(setOf(AlertKind.SIGNAL_LOST)); e.newConnection()
+        assertFalse(AlertKind.SIGNAL_LOST in kinds(e.tick(at + 1000, at + 1000, LinkState.CONNECTED)))
+        assertTrue(AlertKind.SIGNAL_LOST in kinds(e.tick(at + 2000, at + 2000, LinkState.CONNECTED, probeQuiet = true)))
+    }
+
+    @Test fun five_minutes_waits_for_a_probe_frame_of_the_new_connection() {
+        val e = engine()
+        assertTrue(AlertKind.FIVE_MINUTES in kinds(ramp(e, 10, 50)))
+        e.rearm(setOf(AlertKind.FIVE_MINUTES)); e.newConnection()
+        val at = t0 + 41 * 30_000L
+        assertFalse(AlertKind.FIVE_MINUTES in kinds(e.tick(at, at, LinkState.CONNECTED)))
+    }
+
+    // ---- joining a cook onto the older cook ----
+
+    /** An old cook that was 40 minutes ago at [last] degrees, then a new engine whose first reading is at [gapSec] after it. */
+    private fun oldSamples(vararg c: Int) = c.mapIndexed { i, v -> Sample(i * 30.0, v.toDouble()) }
+
+    @Test fun joining_puts_the_old_readings_first_and_raises_no_alarm_the_user_already_stopped() {
+        val e = engine()
+        val gap = 3600.0
+        // the new cook: readings up to the take-out temperature, so the take-out alarm sounded (and was stopped by the user)
+        var at = t0
+        val fired = ArrayList<AlertEvent>()
+        for (c in 40..56) { fired += e.onProbe(probe(c), at); at += 30_000 }
+        assertTrue(AlertKind.PULL in kinds(fired))
+        val events = e.join(t0 - (gap * 1000).toLong(), oldSamples(10, 20, 30), Phase.COOKING, null, gap, at)
+        assertEquals(listOf(10.0, 20.0, 30.0), e.state.samples.take(3).map { it.c })
+        assertEquals(gap, e.state.samples[3].t, 0.0)
+        assertEquals(t0 - 3_600_000L, e.state.startMs)
+        assertEquals(56, e.state.probe!!.tempC)
+        assertTrue("nothing is replayed: $events", events.isEmpty())
+    }
+
+    @Test fun joining_keeps_a_take_out_pressed_meanwhile_with_its_own_time_and_temperature() {
+        val e = engine()
+        var at = t0
+        for (c in 40..50) { e.onProbe(probe(c), at); at += 30_000 }
+        e.markPulled(at)
+        val pulled = e.state.pull!!
+        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), Phase.COOKING, null, 3600.0, at)
         assertEquals(Phase.RESTING, e.state.phase)
+        assertEquals(50.0, e.state.pull!!.c, 0.0)
+        assertEquals(pulled.t + 3600.0, e.state.pull!!.t, 0.0)
+    }
+
+    @Test fun a_resting_old_cook_keeps_its_take_out_and_judges_the_rest_peak_only_from_readings_after_the_join() {
+        val e = engine(plan.copy(ovenC = 180.0))
+        var at = t0
+        for (c in listOf(8, 9, 9)) { e.onProbe(probe(c), at); at += 30_000 }   // raw meat on the probe
+        val oldPull = PullInfo(100.0, 55.0, 5.0)
+        e.join(t0 - 7_200_000L, oldSamples(50, 55, 57, 58, 58), Phase.RESTING, oldPull, 7200.0, at)
+        assertEquals(Phase.RESTING, e.state.phase)
+        assertEquals(oldPull, e.state.pull)
+        // minutes of steady readings after the join: the rest peak is judged from them alone, and only after the minimum rest
+        repeat(8) { at += 30_000; e.onProbe(probe(9), at) }
+        assertEquals("the old readings must not finish the rest at once", Phase.RESTING, e.state.phase)
+    }
+
+    @Test fun joining_with_no_new_reading_puts_the_old_cook_back() {
+        val e = engine()
+        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), Phase.COOKING, null, 0.0, t0)
+        assertEquals(listOf(10.0, 20.0, 30.0), e.state.samples.map { it.c })
+        assertEquals(Phase.COOKING, e.state.phase)
+    }
+
+    @Test fun the_cook_counts_as_in_progress_while_the_saved_cook_does() {
+        val e = engine()
+        e.onProbe(probe(45), t0)                // one warm reading is not a cook in progress
+        assertFalse(e.inProgress())
+        e.alsoInProgress = true
+        assertTrue(e.inProgress())
     }
 
     @Test fun a_sharp_fall_is_found_only_inside_ten_minutes() {

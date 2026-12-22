@@ -246,7 +246,8 @@ val SCENES: List<Shot> = listOf(
     Shot("live_low_battery", state = { script { cookFor(40); frame(state.cook.probe!!.tempC, status = 5) } }, content = { s -> live(s)() }),
     Shot("live_setpoint_not_confirmed", state = { script { cookFor(40); controller.sendSetpoint(60); wait(10) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
-    Shot("live_old_cook_choice", state = { script { cookFor(40) } }, content = { s -> LiveScreen(s.state.copy(oldCookChoice = true), C, {}, {}, {}) }),
+    // the real path: a cook that was left 40 minutes ago, new meat on the probe; a normal new cook runs and the old one is offered
+    Shot("live_old_cook_choice", state = { script { cookFor(20); controller.disconnect(); wait(40 * 60); cookFor(3) } }, content = { s -> LiveScreen(s.state, C, {}, {}, {}) }),
     Shot("live_thermometer_tab", ALL_VARIANTS, state = { script { cookFor(40); base(probes = 1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_thermometer_tab_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_plan_tab", state = { script(planOf(ROAST_PLAN, roundPreset())) { cookFor(20) } }, content = { s -> live(s, tab = Tab.PLAN)() }),

@@ -5,14 +5,19 @@
 - Review fixes. The big core temperature follows the chosen unit (degrees F showed the Celsius number). "Last reading" keeps the time of the last
   reading with signal instead of moving with every frame. The take-out alarm is armed again when the goal is raised (also by one degree), after
   Undo when the core is below the take-out temperature, and a removed goal silences it; a plan change never re-sounds an alarm already stopped.
-  While the "old cook" question is open, new readings show as the live temperature and can sound the take-out alarm, but are held back and go
-  into the cook you choose (not saved if the app dies meanwhile: the question is asked again); a finished cook whose core fell sharply no longer
+  When the saved cook is old (last reading over 30 minutes ago) a normal new cook now starts at once, saved, with all alarms; "Continue" joins it
+  onto the old cook (readings of both probes, notes, take-out) in one go with no alarm replayed, "New cook" just closes the question; the question is
+  not kept if the app is killed. A finished cook whose core fell sharply no longer
   shows the pasteurisation "reached". Rest peak says only that the core stopped rising; "ready" only when the goal was reached, a warning under the
   food's safety limit. Alarms nobody acknowledged sound again after Disconnect and reconnect. A probe silent for 90 s while the base talks counts as
   signal lost. Probe 2 shows "last reading" when not live and is cleared with a new session. A hand-started connection that hears nothing ends
   10 minutes after the app went to the background. The 30-second pasteurisation sentence needs 30 seconds held now. A typed plan value is saved
   when you leave the tab within 1.5 s. Doneness step scrolls and Back returns to the grid. Reminder editor survives rotation. The write guard lets
   through only the frame types the app sends.
+- Alarm fixes: a probe that never returns after a reconnect gives "signal lost" 90 s after the reconnect; a re-armed take-out alarm, "5 minutes" or
+  "signal lost" waits for the thermometer to be heard again (a plan edit while disconnected no longer sounds an old reading); probe 2's curve is kept
+  when a cook is resumed; swiping the app away no longer counts as stopping the alarm; reconnecting within 2 s of the "stopped looking" message
+  cancels it and a later loss is announced again.
 - Visual fixes: stepper labels on narrow screens get their own line; the soft shadow of the drawings is no longer cropped; graph time labels that
   would be cut are left out; "The core has peaked" (not "the rest"); with Bluetooth off the card says to turn it on; "No contact with the probe"
   when the base is connected; non-meat foods (bread, cake, potatoes) get neutral wording ("Taget ud" / "It's out"); "Target temperature" on the plan

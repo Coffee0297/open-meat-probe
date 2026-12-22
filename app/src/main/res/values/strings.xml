@@ -377,8 +377,8 @@
     <string name="chart_range_all_desc">Show the whole cook</string>
     <string name="chart_now">Now</string>
     <string name="delete_cook_running">This cook is still running. Deleting it ends it and starts a new, empty cook.</string>
-    <string name="old_cook_title">The saved cook is old</string>
-    <string name="old_cook_text">The last reading of the saved cook is more than 30 minutes old. Is this the same food?</string>
+    <string name="old_cook_title">Same food as the saved cook?</string>
+    <string name="old_cook_text">The last reading of the saved cook is more than 30 minutes old. This cook is already running as a new one, with all its alarms. If it is the same food, continue the saved cook to join the two.</string>
     <string name="old_cook_continue">Continue the cook</string>
     <string name="old_cook_new">New cook</string>
     <string name="storage_error">The cook could not be saved on the phone. Readings may be missing from the history.</string>

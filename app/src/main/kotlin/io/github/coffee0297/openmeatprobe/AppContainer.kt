@@ -141,7 +141,7 @@ class AppContainer(private val app: Context, controllerOverride: CookController?
      * ended first (a new empty cook starts), so the controller never writes to a missing row.
      */
     suspend fun deleteCook(id: Long) {
-        if (controller.currentCookId() == id) controller.newCook()
+        controller.cookDeleted(id)
         controller.flushWrites()
         deleteCookRows(id)
     }
@@ -203,7 +203,7 @@ class AppContainer(private val app: Context, controllerOverride: CookController?
     }
 }
 
-class OpenMeatProbeApp : Application() {
+open class OpenMeatProbeApp : Application() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(LanguageStore.wrap(base))
 
     lateinit var container: AppContainer
@@ -211,8 +211,11 @@ class OpenMeatProbeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = newContainer()
     }
+
+    /** A seam for tests that run without the real database and settings. */
+    protected open fun newContainer() = AppContainer(this)
 }
 
 val Context.container: AppContainer get() = (applicationContext as OpenMeatProbeApp).container

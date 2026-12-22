@@ -23,8 +23,13 @@ class AlarmPlayer(private val context: Context) {
         @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
     }
 
+    /** A device that cannot play the sound must not stop the service from posting its notifications: the failure is swallowed. */
     fun start(loop: Boolean) {
         stop()
+        try { play(loop) } catch (e: RuntimeException) { stop() }
+    }
+
+    private fun play(loop: Boolean) {
         val pcm = pattern()
         val t = AudioTrack.Builder()
             .setAudioAttributes(

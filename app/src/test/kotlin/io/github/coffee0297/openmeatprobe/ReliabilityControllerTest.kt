@@ -222,12 +222,12 @@ class ReliabilityControllerTest {
         r.controller.resume(); advanceTimeBy(40 * 60_000L)
         assertTrue(r.controller.autoReconnect()); runCurrent()
         assertTrue(r.state.oldCookChoice)
-        assertEquals(3, r.state.cook.samples.size)
+        assertTrue("a normal new cook runs meanwhile", r.state.cook.samples.isEmpty())
         r.controller.continueCook()
         assertFalse(r.state.oldCookChoice); assertEquals(3, r.state.cook.samples.size)
     }
 
-    @Test fun a_recent_cook_does_not_ask_and_new_cook_answers_the_question() = runTest {
+    @Test fun a_recent_cook_does_not_ask_and_the_new_cook_answer_closes_the_question() = runTest {
         val dao = FakeCookDao(); openCook(dao, listOf(10.0, 20.0, 30.0))
         val r = Rig(this, dao = dao, address = "AA")
         r.controller.resume(); advanceTimeBy(20 * 60_000L)
@@ -236,7 +236,7 @@ class ReliabilityControllerTest {
         r.controller.disconnect(); advanceTimeBy(40 * 60_000L)
         r.controller.autoReconnect(); runCurrent()
         assertTrue(r.state.oldCookChoice)
-        r.controller.newCook()
+        r.controller.keepAsNewCook()
         assertFalse(r.state.oldCookChoice); assertTrue(r.state.cook.samples.isEmpty())
     }
 

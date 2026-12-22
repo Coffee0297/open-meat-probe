@@ -112,6 +112,15 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
     private var firedLowBase = false
     private var firedDevice = false
     private var firedConnection = false
+    /**
+     * A probe frame was accepted on this connection ([newConnection] clears it). PULL, FIVE_MINUTES and a "no signal" reading are judged
+     * only then: before it, the only reading there is is an old one, and an old reading must not sound an alarm.
+     */
+    private var heard = false
+    /** Rest-peak is judged only from readings at or after this time (a joined old cook was resting before the join); null: from the take-out. */
+    private var restFromT: Double? = null
+    /** Another cook that counts as in progress while this one is (the saved cook the user is asked about). */
+    var alsoInProgress = false
 
     init { publish() }
 
@@ -130,6 +139,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val out = ArrayList<AlertEvent>()
         if (f.probe != 1) return out
         probe = f
+        heard = true
         probeQuiet = false // the probe just spoke
         setpoint.onProbeTarget(f.targetC)
         if (f.noSignal) {
@@ -151,21 +161,6 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         }
         recompute(nowMs, out); checkAlerts(nowMs, out)
         checkCustom(nowMs, out)
-        publish()
-        return out
-    }
-
-    /**
-     * A reading that arrives while the user is still asked whether the kept (old) cook is the one being cooked: it is shown as
-     * the live temperature and can sound the take-out alarm, but it is not added to the cook, so nothing moves into resting or done
-     * and no estimate is made from it. The caller keeps the frame and hands it to [onProbe] once the user has answered.
-     */
-    fun onProbePreview(f: InFrame.Probe, nowMs: Long): List<AlertEvent> {
-        val out = ArrayList<AlertEvent>()
-        if (f.probe != 1) return out
-        probe = f
-        setpoint.onProbeTarget(f.targetC)
-        if (!f.noSignal) { validProbe = f; checkPull(out) }
         publish()
         return out
     }
@@ -212,7 +207,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val last = samples.last()
         val k = planResult.k; val oven = currentPlan.ovenC
         val rise = if (k != null && oven != null && oven > last.c) k * (oven - last.c) else 0.0
-        phase = Phase.RESTING; pull = PullInfo(last.t, last.c, rise); rest = null
+        phase = Phase.RESTING; pull = PullInfo(last.t, last.c, rise); rest = null; restFromT = null
         publish()
         return emptyList()
     }
@@ -222,7 +217,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val out = ArrayList<AlertEvent>()
         calibration?.let { currentPlan = currentPlan.copy(calib = it.previous) }
         calibration = null
-        phase = Phase.COOKING; pull = null; result = null; rest = null
+        phase = Phase.COOKING; pull = null; result = null; rest = null; restFromT = null
         recompute(nowMs, out)
         // the reading may already be at or above the take-out temperature: then the user knows; below it the alarm is armed again
         val at = planResult.pullC?.let { Units.jsRound(it).toInt() }
@@ -255,6 +250,33 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         // Custom alerts whose condition already holds count as met: a resume does not raise them again.
         customEval.seed(customAlerts, samples.lastOrNull()?.c, elapsedSec(nowMs))
         publish()
+    }
+
+    /** A new connection starts: nothing heard on it yet, so the reading kept from before does not count for the alarms. */
+    fun newConnection() { heard = false }
+
+    /**
+     * Joins this cook onto an older cook of the same food (the user said it is the same meat): the old readings go first, this
+     * cook's readings, take-out and clock are moved by [shiftSec] onto the old cook's clock, and the old cook's start is kept.
+     * Nothing is replayed: the live reading and the "already raised" flags stay, so an alarm the user stopped stays stopped, and
+     * the alarms are judged once against the latest reading. If this cook was taken out meanwhile its own take-out time and
+     * temperature win; otherwise a resting old cook keeps its take-out and its rest peak is judged only from readings after the join.
+     */
+    fun join(oldStartMs: Long, oldSamples: List<Sample>, oldPhase: Phase, oldPull: PullInfo?, shiftSec: Double, nowMs: Long): List<AlertEvent> {
+        val mine = samples.map { Sample(it.t + shiftSec, it.c) }
+        val floor = mine.firstOrNull()?.t ?: Double.POSITIVE_INFINITY
+        samples.clear(); samples.addAll(oldSamples); samples.addAll(mine)
+        startMs = oldStartMs
+        if (phase == Phase.COOKING && oldPhase == Phase.RESTING && oldPull != null) {
+            phase = Phase.RESTING; pull = oldPull; rest = null; restFromT = floor
+        } else {
+            pull = pull?.let { it.copy(t = it.t + shiftSec) }
+        }
+        val out = ArrayList<AlertEvent>()
+        recompute(nowMs, out); checkAlerts(nowMs, out)
+        customEval.seed(customAlerts, samples.lastOrNull()?.c, elapsedSec(nowMs))
+        publish()
+        return out
     }
 
     /** The custom alerts to watch. An alert whose condition already holds when it is added does not fire. */
@@ -326,11 +348,11 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
             }
             Phase.RESTING -> {
                 val pl = pull ?: return
-                val since = samples.filter { it.t >= pl.t }
+                val since = restReadings(pl)
                 val rp = CarryOver.restPeak(since, pl.c)
                 rest = rp
                 val last = since.lastOrNull()
-                if (rp.peaked && last != null && last.t - pl.t >= MIN_REST_S) finishRest(rp, out)
+                if (rp.peaked && last != null && last.t - maxOf(pl.t, restFromT ?: pl.t) >= MIN_REST_S) finishRest(rp, out)
             }
             Phase.DONE -> {}
         }
@@ -340,7 +362,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val pl = pull!!
         phase = Phase.DONE
         result = CookResult(rp.peakC, rp.riseC, pl.rise)
-        val rest = samples.filter { it.t >= pl.t }
+        val rest = restReadings(pl)
         if (pl.rise > 0 && RestLearning.canLearn(rest, pl.t)) {
             val previous = currentPlan.calib ?: 1.0
             val updated = CarryOver.updateCalib(previous, pl.rise, rp.riseC)
@@ -350,17 +372,21 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         raise(out, AlertKind.REST_PEAK, tempC = Units.jsRound(rp.peakC).toInt(), riseC = rp.riseC)
     }
 
-    private fun inProgress() = ContactPolicy.cookInProgress(phase, samples)
+    private fun restReadings(pl: PullInfo): List<Sample> = samples.filter { it.t >= maxOf(pl.t, restFromT ?: pl.t) }
+
+    /** A cook is in progress here, or in the saved cook the user is asked about ([alsoInProgress]). */
+    fun inProgress() = alsoInProgress || ContactPolicy.cookInProgress(phase, samples)
 
     /** SIGNAL_LOST: the probe reports no signal while a cook is in progress. Cleared when the signal is back (or the cook is not in progress). */
     private fun signalLostCheck(out: MutableList<AlertEvent>) {
-        val want = (probe?.noSignal == true || probeQuiet) && inProgress()
+        val want = ((heard && probe?.noSignal == true) || probeQuiet) && inProgress()
         if (want && !firedLost) { firedLost = true; raise(out, AlertKind.SIGNAL_LOST) }
         else if (!want && firedLost) { firedLost = false; out += AlertEvent(AlertKind.SIGNAL_LOST, cleared = true) }
     }
 
     private fun checkAlerts(nowMs: Long, out: MutableList<AlertEvent>) {
         checkPull(out)
+        if (!heard) return
         val pr = validProbe ?: return
         val pullC = planResult.pullC ?: return
         if (startMs == null || phase != Phase.COOKING) return
@@ -385,7 +411,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
             firedPull = false; firedPullAt = null
             return
         }
-        val pr = validProbe ?: return
+        val pr = validProbe?.takeIf { heard } ?: return
         val pullInt = Units.jsRound(pullC).toInt()
         if (pr.tempC >= pullInt) {
             if (!firedPull) { firedPull = true; raise(out, AlertKind.PULL, pr.tempC, planResult.riseC) }

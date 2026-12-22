@@ -72,7 +72,12 @@ class CookService : Service() {
             return START_NOT_STICKY
         }
         closed = false
-        stopJob?.cancel(); stopJob = null // a start that arrives while the end-of-notice stop is waiting keeps the service
+        stopJob?.let {
+            // a start that arrives while the end-of-notice stop is waiting keeps the service; the "stopped looking" message is out of date
+            it.cancel(); stopJob = null
+            player?.stop()
+            getSystemService(NotificationManager::class.java).cancel(Notifications.STOPPED_ID)
+        }
         if (!enterForeground(controller.state.value)) { stopSelf(); return START_NOT_STICKY }
         when (intent?.action) {
             ACTION_ALARM_DISMISSED -> controller.dismissAlarm(intent.getLongExtra(EXTRA_ALARM_ID, -1))
@@ -166,7 +171,7 @@ class CookService : Service() {
         val c = container.controller
         val s = c.state.value
         if (!ContactPolicy.keepOnTaskRemoved(s.link, c.nowMs(), s.lastHeardMs)) {
-            c.stopAlarm()
+            // Swiping the app away is not an acknowledgement: a sounding alarm is not stopped, it comes back in the next session.
             c.disconnect() // the cook stays stored; the readings are queued for the database by the controller
             shutDown()
         }
@@ -194,6 +199,7 @@ class CookService : Service() {
             stopSelf()
             return
         }
+        postedStopped = false // a new loss later is announced again
         nm.notify(Notifications.STATUS_ID, Notifications.status(lctx, statusTitle(s), statusText(s)))
         val a = s.alarm
         if (a != shownAlarm) {

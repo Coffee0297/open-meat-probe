@@ -376,8 +376,8 @@
     <string name="chart_range_all_desc">Vis hele stegningen</string>
     <string name="chart_now">Nu</string>
     <string name="delete_cook_running">Stegningen er stadig i gang. Når du sletter den, afsluttes den, og en ny, tom stegning begynder.</string>
-    <string name="old_cook_title">Den gemte stegning er gammel</string>
-    <string name="old_cook_text">Den seneste måling i den gemte stegning er over 30 minutter gammel. Er det stadig den samme mad?</string>
+    <string name="old_cook_title">Samme mad som den gemte stegning?</string>
+    <string name="old_cook_text">Den seneste måling i den gemte stegning er over 30 minutter gammel. Denne stegning kører allerede som en ny med alle alarmer. Er det den samme mad, så fortsæt den gemte stegning, så lægges de to sammen.</string>
     <string name="old_cook_continue">Fortsæt stegningen</string>
     <string name="old_cook_new">Ny stegning</string>
     <string name="storage_error">Stegningen kunne ikke gemmes på telefonen. Der kan mangle målinger i Historik.</string>

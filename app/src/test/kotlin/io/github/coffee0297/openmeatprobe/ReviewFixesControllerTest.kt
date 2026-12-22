@@ -77,7 +77,7 @@ class ReviewFixesControllerTest {
         assertEquals(at, r.state.lastReadingMs)
     }
 
-    // ---- 4: readings while the old cook is asked about ----
+    // ---- 4: the old cook is offered while a normal new cook runs ----
 
     private suspend fun oldCookRig(scope: TestScope, phase: String = "COOKING"): Rig {
         val dao = FakeCookDao(); openCook(dao, listOf(10.0, 20.0, 30.0), phase)
@@ -88,37 +88,157 @@ class ReviewFixesControllerTest {
         return r
     }
 
-    @Test fun readings_during_the_question_are_shown_and_sound_the_take_out_alarm_but_do_not_enter_the_old_cook() = runTest {
+    @Test fun an_old_cook_starts_a_normal_new_cook_at_once_with_its_own_readings_stored() = runTest {
         val r = oldCookRig(this)
-        r.frame(41)
-        assertEquals(3, r.state.cook.samples.size)
-        assertEquals(41, r.state.cook.probe!!.tempC)
-        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+        assertTrue(r.state.cook.samples.isEmpty())
+        r.frame(8); r.wait(20); r.frame(9)
+        assertEquals(listOf(8.0, 9.0), r.state.cook.samples.map { it.c })
+        assertEquals(2, r.dao.cooks.size)
+        val temp = r.dao.cooks.keys.last()
+        assertEquals(listOf(8.0, 9.0), r.dao.readings(temp).map { it.c })
+        assertEquals(3, r.dao.readings(1L).size)
+        assertTrue(r.dao.cooks.getValue(1L).ended); assertFalse(r.dao.cooks.getValue(temp).ended)
+        assertTrue(r.state.oldCookChoice)
     }
 
-    @Test fun continuing_hands_the_held_readings_to_the_old_cook_in_order() = runTest {
+    @Test fun the_take_out_alarm_works_during_the_question_and_meat_out_marks_the_new_cook() = runTest {
+        val r = oldCookRig(this)
+        for (c in 30..41) { r.wait(30); r.frame(c) }
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+        r.controller.markPulled()
+        assertEquals(Phase.RESTING, r.state.cook.phase)
+        assertEquals(41.0, r.state.cook.pull!!.c, 0.0)
+        val old = r.dao.cooks.getValue(1L)
+        assertEquals("COOKING", old.phase); assertNull(old.pullC)     // the old cook's last reading is not marked
+    }
+
+    @Test fun continuing_joins_readings_notes_and_take_out_onto_the_old_cook_in_one_go() = runTest {
         val r = oldCookRig(this)
         r.frame(33); r.wait(20); r.frame(34)
-        assertEquals(3, r.state.cook.samples.size)
-        r.controller.continueCook()
-        assertEquals(listOf(10.0, 20.0, 30.0, 33.0, 34.0), r.state.cook.samples.map { it.c })
-    }
-
-    @Test fun a_new_cook_gets_the_held_readings_and_the_old_one_none() = runTest {
-        val r = oldCookRig(this)
-        r.frame(8); r.wait(20); r.frame(9)
-        r.controller.newCook()
+        r.controller.addNote("Turned"); runCurrent()
+        r.controller.continueCook(); runCurrent()
         assertFalse(r.state.oldCookChoice)
-        assertEquals(listOf(8.0, 9.0), r.state.cook.samples.map { it.c })
-        assertEquals(3, r.dao.readings.count { it.cookId == 1L })
+        assertEquals(listOf(10.0, 20.0, 30.0, 33.0, 34.0), r.state.cook.samples.map { it.c })
+        assertTrue(r.state.cook.samples[3].t > 60.0)
+        assertEquals(1, r.dao.cooks.size)
+        assertFalse(r.dao.cooks.getValue(1L).ended)
+        assertEquals(listOf(10.0, 20.0, 30.0, 33.0, 34.0), r.dao.readings(1L).map { it.c })
+        assertEquals(r.state.cook.samples.map { it.t }, r.dao.readings(1L).map { it.t })
+        assertEquals(1L, r.dao.notes.single().cookId); assertEquals("Turned", r.dao.notes.single().text)
+        assertEquals(1L, r.controller.currentCookId())
+        r.wait(20); r.frame(35)                                           // carries on in the old cook
+        assertEquals(1, r.dao.cooks.size); assertEquals(6, r.dao.readings(1L).size)
     }
 
-    @Test fun a_rest_never_finishes_while_the_question_is_open() = runTest {
+    @Test fun continuing_keeps_probe_2_samples_of_the_new_cook_on_the_old_one() = runTest {
+        val r = oldCookRig(this)
+        r.frame(33); r.link.emit(probe2Frame(20)); runCurrent()
+        r.wait(20); r.frame(34); r.link.emit(probe2Frame(21)); runCurrent()
+        r.controller.continueCook(); runCurrent()
+        assertEquals(listOf(20.0, 21.0), r.state.samples2.map { it.c })
+        assertEquals(listOf(20.0, 21.0), r.dao.readings2(1L).map { it.c })
+        assertEquals(1, r.dao.cooks.size)
+    }
+
+    @Test fun a_take_out_pressed_during_the_question_keeps_its_own_time_and_temperature_when_continuing() = runTest {
+        val r = oldCookRig(this)
+        r.frame(33); r.wait(20); r.frame(36)
+        r.controller.markPulled()
+        val pull = r.state.cook.pull!!
+        r.wait(30); r.frame(37)
+        r.controller.continueCook(); runCurrent()
+        val shift = r.state.cook.samples[3].t       // the new cook's first reading was at its own 0
+        assertEquals(Phase.RESTING, r.state.cook.phase)
+        assertEquals(36.0, r.state.cook.pull!!.c, 0.0)
+        assertEquals(pull.t + shift, r.state.cook.pull!!.t, 0.0)
+        assertEquals("RESTING", r.dao.cooks.getValue(1L).phase)
+        assertEquals(36.0, r.dao.cooks.getValue(1L).pullC!!, 0.0)
+        assertEquals(r.state.cook.pull!!.t, r.dao.cooks.getValue(1L).pullT!!, 0.0)
+    }
+
+    @Test fun continuing_does_not_replay_a_take_out_alarm_the_user_stopped() = runTest {
+        val r = oldCookRig(this)
+        for (c in 30..41) { r.wait(30); r.frame(c) }
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+        r.controller.stopAlarm()
+        r.controller.continueCook(); runCurrent()
+        assertNull(r.state.alarm)
+        r.wait(30); r.frame(42)
+        assertNull(r.state.alarm)
+    }
+
+    @Test fun a_resting_old_cook_keeps_its_take_out_and_gets_no_take_out_alarm_when_continued() = runTest {
         val r = oldCookRig(this, phase = "RESTING")
-        r.frame(31)
-        repeat(30) { r.wait(30); r.frame(if (it < 20) 33 else 30) }
+        for (c in 30..41) { r.wait(30); r.frame(c) }
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)             // the new cook is a normal cook
+        r.controller.continueCook(); runCurrent()
+        assertEquals(Phase.RESTING, r.state.cook.phase)
+        assertEquals(30.0, r.state.cook.pull!!.c, 0.0)
+        assertNull(r.state.alarm)
+        assertEquals("RESTING", r.dao.cooks.getValue(1L).phase)
+    }
+
+    @Test fun a_rest_is_judged_only_from_readings_after_joining() = runTest {
+        val r = oldCookRig(this, phase = "RESTING")
+        r.frame(8); r.wait(30); r.frame(8)                             // raw meat on the probe
+        r.controller.continueCook(); runCurrent()
+        repeat(12) { r.wait(30); r.frame(9) }
         assertEquals(Phase.RESTING, r.state.cook.phase)
         assertNull(r.state.alarm)
+    }
+
+    @Test fun new_cook_answer_only_closes_the_question_and_leaves_the_old_cook_as_it_was() = runTest {
+        val r = oldCookRig(this)
+        r.frame(8); r.wait(20); r.frame(9)
+        r.controller.keepAsNewCook()
+        assertFalse(r.state.oldCookChoice)
+        assertEquals(listOf(8.0, 9.0), r.state.cook.samples.map { it.c })
+        assertEquals(2, r.dao.cooks.size)
+        assertEquals(listOf(10.0, 20.0, 30.0), r.dao.readings(1L).map { it.c })
+        assertTrue(r.dao.cooks.getValue(1L).ended)
+    }
+
+    @Test fun an_unanswered_question_loses_nothing_on_disconnect() = runTest {
+        val r = oldCookRig(this)
+        r.frame(8); r.wait(20); r.frame(9)
+        r.controller.disconnect(); runCurrent()
+        assertFalse(r.state.oldCookChoice)
+        assertEquals(2, r.dao.cooks.size)
+        assertEquals(listOf(8.0, 9.0), r.dao.readings(r.dao.cooks.keys.last()).map { it.c })
+        assertEquals(3, r.dao.readings(1L).size)
+    }
+
+    @Test fun no_empty_temporary_cook_and_the_old_cook_comes_back_when_no_reading_ever_arrived() = runTest {
+        val r = oldCookRig(this)
+        r.controller.disconnect(); runCurrent()
+        assertEquals(1, r.dao.cooks.size)
+        assertFalse(r.dao.cooks.getValue(1L).ended)
+        assertEquals(listOf(10.0, 20.0, 30.0), r.state.cook.samples.map { it.c })
+        assertEquals(1L, r.controller.currentCookId())
+    }
+
+    @Test fun while_the_question_is_open_a_cook_resumed_at_45_degrees_is_still_in_progress() = runTest {
+        val r = oldCookRig(this)
+        r.frame(45); r.controller.stopAlarm()
+        r.wait(100)                                  // base silent: an idle probe would end after 60 s
+        assertTrue("an idle session would have ended silently", r.state.active)
+        assertEquals(AlertKind.CONNECTION_LOST, r.state.alarm?.kind)
+    }
+
+    @Test fun after_new_cook_a_cook_at_45_degrees_is_idle_again() = runTest {
+        val r = oldCookRig(this)
+        r.frame(45)
+        r.controller.keepAsNewCook()
+        r.wait(70)
+        assertFalse(r.state.active)
+    }
+
+    @Test fun deleting_the_old_cook_while_it_is_offered_drops_the_offer() = runTest {
+        val r = oldCookRig(this)
+        r.frame(8)
+        r.controller.cookDeleted(1L)
+        assertFalse(r.state.oldCookChoice)
+        assertEquals(listOf(8.0), r.state.cook.samples.map { it.c })
     }
 
     // ---- 6: alarms nobody acknowledged come back after a reconnect ----
@@ -174,6 +294,51 @@ class ReviewFixesControllerTest {
         r.wait(120)
         assertFalse(r.state.probeQuiet)
         assertEquals(AlertKind.CONNECTION_LOST, r.state.alarm?.kind)
+    }
+
+    @Test fun a_probe_that_never_returns_after_a_reconnect_is_signal_lost_90_seconds_after_the_reconnect() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        r.frame(12); r.base()
+        r.link._state.value = LinkState.RECONNECTING; runCurrent()
+        r.wait(5)
+        r.link._state.value = LinkState.CONNECTED; runCurrent()
+        repeat(12) { r.wait(7); r.base() }                    // 84 s: not yet
+        assertNull(r.state.alarm)
+        repeat(4) { r.wait(7); r.base() }                     // more than 90 s of base frames only
+        assertTrue(r.state.probeQuiet)
+        assertEquals(AlertKind.SIGNAL_LOST, r.state.alarm?.kind)
+    }
+
+    // ---- C: a re-armed alarm waits for the thermometer ----
+
+    @Test fun a_re_armed_take_out_alarm_does_not_sound_from_an_old_reading_nor_from_a_plan_edit_while_disconnected() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        for (c in 30..40) { r.wait(30); r.frame(c) }
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+        r.controller.disconnect()
+        r.controller.connect("AA"); runCurrent()
+        r.wait(5)
+        assertNull(r.state.alarm)
+        r.controller.setPlan(r.state.plan.copy(goalC = 38.0)); r.wait(3)
+        assertNull("a plan edit must not queue an alarm from the old reading", r.state.alarm)
+        r.frame(41)
+        assertEquals(AlertKind.PULL, r.state.alarm?.kind)
+    }
+
+    // ---- D: probe 2 keeps its curve when the cook is resumed ----
+
+    @Test fun reconnecting_keeps_the_probe_2_curve() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        r.frame(20); r.link.emit(probe2Frame(30)); runCurrent()
+        r.wait(20); r.frame(21); r.link.emit(probe2Frame(31)); runCurrent()
+        assertEquals(2, r.state.samples2.size)
+        r.controller.disconnect()
+        r.controller.connect("AA"); runCurrent()
+        assertEquals(listOf(30.0, 31.0), r.state.samples2.map { it.c })
+        assertNull(r.state.probe2)                             // the old frame is gone
     }
 
     // ---- 11: undo clears the rest-peak notice ----

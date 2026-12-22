@@ -76,5 +76,15 @@ class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
     override fun summaries() = kotlinx.coroutines.flow.flowOf(emptyList<io.github.coffee0297.openmeatprobe.data.CookSummary>())
     override suspend fun notesWithPhotos(id: Long) = notes.filter { it.cookId == id && it.photoPath != null }
     override suspend fun allPhotoPaths() = notes.mapNotNull { it.photoPath }
+    override suspend fun moveReadings(from: Long, to: Long, dt: Double) {
+        val moved = readings.filter { it.cookId == from }
+        readings.removeAll(moved)
+        for (x in moved) readings += x.copy(cookId = to, t = x.t + dt)
+    }
+    override suspend fun moveNotes(from: Long, to: Long, dt: Double) {
+        val moved = notes.filter { it.cookId == from }
+        notes.removeAll(moved)
+        for (x in moved) notes += x.copy(cookId = to, t = x.t + dt)
+    }
     override suspend fun deleteCook(id: Long) { cooks.remove(id); readings.removeAll { it.cookId == id }; notes.removeAll { it.cookId == id } }
 }

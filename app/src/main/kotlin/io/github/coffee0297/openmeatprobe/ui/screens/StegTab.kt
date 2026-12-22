@@ -92,14 +92,12 @@ fun stegModel(s: ControllerState): StegModel {
     val probe = cook.probe
     val lost = probe == null || probe.noSignal || s.probeQuiet
     val old = !s.live && !s.simulated // the reading is from before the connection dropped, or not yet heard on this connection
-    // While the old-cook question is open the new readings are not in the cook: the live temperature comes from the probe
-    val previewC = if (s.oldCookChoice) probe?.takeUnless { it.noSignal }?.tempC else null
-    val last = previewC?.toDouble() ?: cook.samples.lastOrNull()?.c
+    val last = cook.samples.lastOrNull()?.c
     val live = !old && !lost && last != null
     val stage = Stages.of(cook.phase, live, last, cook.plan.pullC, if (old) null else s.remainingSec, s.alarm?.kind == AlertKind.PULL)
     // An old reading is shown only as the last reading: no lead, time left or range is derived from it as if it were current.
     val hero = Heroes.of(cook, s.plan, if (old) null else s.remainingSec, s.nowMs)?.takeUnless { old || lost }
-    val core = previewC?.takeIf { !old && !lost } ?: hero?.coreC ?: Heroes.of(cook, s.plan, null, s.nowMs)?.coreC ?: probe?.takeUnless { it.noSignal }?.tempC
+    val core = hero?.coreC ?: Heroes.of(cook, s.plan, null, s.nowMs)?.coreC ?: probe?.takeUnless { it.noSignal }?.tempC
     return StegModel(stage, old, lost, hero, core)
 }
 
@@ -393,7 +391,7 @@ private fun OldCookChoice() {
         Text(stringResource(R.string.old_cook_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.old_cook_text))
         MainButton(stringResource(R.string.old_cook_continue), controller::continueCook, Modifier.testTag("old_cook_continue"))
-        SideButton(stringResource(R.string.old_cook_new), controller::newCook, Modifier.fillMaxWidth().testTag("old_cook_new"))
+        SideButton(stringResource(R.string.old_cook_new), controller::keepAsNewCook, Modifier.fillMaxWidth().testTag("old_cook_new"))
     }
 }
 
