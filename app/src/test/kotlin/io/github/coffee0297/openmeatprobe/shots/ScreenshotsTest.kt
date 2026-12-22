@@ -64,6 +64,10 @@ import io.github.coffee0297.openmeatprobe.ui.screens.CustomAlertsCard
 import io.github.coffee0297.openmeatprobe.ui.screens.DiagnosticsScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.HistoryScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.LiveScreen
+import io.github.coffee0297.openmeatprobe.ui.screens.Tab
+import io.github.coffee0297.openmeatprobe.ui.screens.AlarmAudibilityContent
+import io.github.coffee0297.openmeatprobe.ui.screens.FullScreenCard
+import io.github.coffee0297.openmeatprobe.ui.AlarmProblem
 import io.github.coffee0297.openmeatprobe.ui.screens.PasteurCard
 import io.github.coffee0297.openmeatprobe.ui.screens.PlanScreen
 import io.github.coffee0297.openmeatprobe.ui.screens.ScanContent
@@ -107,6 +111,8 @@ class Shot(
     val variants: List<Variant> = listOf(DA_LIGHT),
     val scroll: Boolean = true,
     val dialog: Boolean = false,
+    /** What the alarm audibility card shows; nothing wrong by default. */
+    val problems: List<AlarmProblem> = emptyList(),
     val state: () -> Scripted = { script() },
     val prepare: (AppContainer) -> Unit = {},
     val interact: (ComposeTestRule) -> Unit = {},
@@ -125,7 +131,7 @@ private fun tap(r: ComposeTestRule, tag: String) {
     r.onNodeWithTag(tag).performClick()
     if (was) r.waitForIdle()
 }
-private fun live(s: Scripted, seen: Boolean = true) = @Composable { LiveScreen(s.state, C, {}, {}, fullScreenHintSeen = seen) }
+private fun live(s: Scripted, seen: Boolean = true, tab: Tab = Tab.STEG) = @Composable { LiveScreen(s.state, C, {}, {}, {}, fullScreenHintSeen = seen, initialTab = tab) }
 
 @Composable
 private fun Page(content: @Composable () -> Unit) {
@@ -195,25 +201,28 @@ private fun flatPreset() = preset { it.cut.shape == Shape.FLAT && !it.cut.safety
 val SCENES: List<Shot> = listOf(
     // start and scan
     Shot("start", ALL_VARIANTS, scroll = true, state = { script {} }) { _ ->
-        StartScreen(hasSavedCook = false, onHistory = {}, onConnect = {}, onSimulate = {}, onDiagnostics = {}, onSettings = {}, onPlan = {})
+        StartScreen(hasSavedCook = false, onHistory = {}, onConnect = {}, onSimulate = {}, onSettings = {}, onPlan = {})
+    },
+    Shot("start_with_last_cook", ALL_VARIANTS, prepare = { seedHistory(it) }, state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ ->
+        StartScreen(hasSavedCook = false, onHistory = {}, onConnect = {}, onSimulate = {}, onSettings = {}, onPlan = {})
     },
     Shot("start_permission_missing", state = { script {} }) { _ ->
-        StartScreen(hasSavedCook = false, onHistory = {}, onConnect = {}, onSimulate = {}, onDiagnostics = {}, onSettings = {}, onPlan = {}, permissionDenied = true)
+        StartScreen(hasSavedCook = false, onHistory = {}, onConnect = {}, onSimulate = {}, onSettings = {}, onPlan = {}, permissionDenied = true)
     },
-    Shot("scan_searching", scroll = false) { _ -> ScanContent(true, emptyList(), {}, {}, {}) },
-    Shot("scan_devices_found", scroll = false) { _ ->
-        ScanContent(true, listOf(FoundDevice("JOYBIBIQ-7721", "C4:0F:AA:10:77:21", -58), FoundDevice("JOYBIBIQ-3F09", "C4:0F:AA:10:3F:09", -81)), {}, {}, {})
+    Shot("scan_searching", scroll = false) { _ -> ScanContent(true, emptyList(), {}, {}, {}, animate = false) },
+    Shot("scan_devices_found", ALL_VARIANTS, scroll = false) { _ ->
+        ScanContent(true, listOf(FoundDevice("JOYBIBIQ-7721", "C4:0F:AA:10:77:21", -58), FoundDevice("JOYBIBIQ-3F09", "C4:0F:AA:10:3F:09", -81), FoundDevice("JOYBIBIQ-A210", "C4:0F:AA:10:A2:10", -72)), {}, {}, {}, animate = false)
     },
     Shot("scan_bluetooth_off", scroll = false) { _ -> ScanContent(false, emptyList(), {}, {}, {}) },
 
     // live
     Shot("live_just_connected", state = { script { connect(); frame(21) } }, content = { s -> live(s)() }),
     Shot("live_mid_cook", ALL_VARIANTS, state = { script { cookFor(40) } }, content = { s -> live(s)() }),
-    Shot("live_five_minutes_left", state = { script { cookToAlarm(AlertKind.FIVE_MINUTES) } }, content = { s -> live(s)() }),
+    Shot("live_five_minutes_left", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.FIVE_MINUTES) } }, content = { s -> live(s)() }),
     Shot("live_take_out_alarm", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL) } }, content = { s -> live(s)() }),
-    Shot("live_resting", state = { script { cookToAlarm(AlertKind.PULL); rest(6) } }, content = { s -> live(s)() }),
-    Shot("live_done", state = { script { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, content = { s -> live(s)() }),
-    Shot("live_connection_lost_stale", state = {
+    Shot("live_resting", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(6) } }, content = { s -> live(s)() }),
+    Shot("live_done", ALL_VARIANTS, state = { script { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, content = { s -> live(s)() }),
+    Shot("live_connection_lost_stale", ALL_VARIANTS, state = {
         script { cookFor(40); link._state.value = LinkState.RECONNECTING; wait(150) }
     }, content = { s -> live(s)() }),
     Shot("live_bluetooth_off", state = {
@@ -223,13 +232,23 @@ val SCENES: List<Shot> = listOf(
     Shot("live_low_battery", state = { script { cookFor(40); frame(state.cook.probe!!.tempC, status = 5) } }, content = { s -> live(s)() }),
     Shot("live_setpoint_not_confirmed", state = { script { cookFor(40); controller.sendSetpoint(60); wait(10) } }, content = { s -> live(s)() }),
     Shot("live_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s)() }),
+    Shot("live_old_cook_choice", state = { script { cookFor(40) } }, content = { s -> LiveScreen(s.state.copy(oldCookChoice = true), C, {}, {}, {}) }),
+    Shot("live_thermometer_tab", ALL_VARIANTS, state = { script { cookFor(40); base(probes = 1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
+    Shot("live_thermometer_tab_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
+    Shot("live_plan_tab", state = { script(planOf(ROAST_PLAN, roundPreset())) { cookFor(20) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("audibility_warnings", scroll = false) { _ ->
+        Page { AlarmAudibilityContent(listOf(AlarmProblem.VOLUME_OFF, AlarmProblem.NOTIFICATIONS_OFF)); FullScreenCard(onDismiss = {}) }
+    },
     Shot("live_fullscreen_alarm_hint", state = { script { cookFor(40) } }, content = { s -> live(s, seen = false)() }),
 
     // plan
     Shot("plan_round", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_picker", dialog = true, scroll = false, state = { script(planOf(ROAST_PLAN, roundPreset())) }, interact = { tap(it, "preset_open") }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_picker_levels", dialog = true, scroll = false, state = { script(ROAST_PLAN) }, interact = { tap(it, "preset_open"); tap(it, "food_row_beef_steak") }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_no_estimate_food", state = { script(CookPlan(ovenC = null, goalC = 96.0, foodId = "other_rye_bread")) }) { _ -> PlanScreen(C, {}) },
     Shot("plan_flat", state = { script(planOf(CookPlan(ovenC = 200.0, shape = Shape.FLAT, thicknessCm = 3.0), flatPreset())) }) { _ -> PlanScreen(C, {}) },
     Shot("plan_no_oven_temperature", state = { script(planOf(CookPlan(ovenC = null, shape = Shape.ROUND, weightKg = 1.8), roundPreset())) }) { _ -> PlanScreen(C, {}) },
-    Shot("plan_below_minimum_doneness", state = { script(CookPlan(ovenC = 200.0, goalC = 55.0, shape = Shape.OBLONG, weightKg = 1.2, category = PasteurCategory.OTHER_MEAT, foodId = "pork_chops")) }) { _ -> PlanScreen(C, {}) },
+    Shot("plan_below_minimum_doneness", ALL_VARIANTS, state = { script(CookPlan(ovenC = 200.0, goalC = 55.0, shape = Shape.OBLONG, weightKg = 1.2, category = PasteurCategory.OTHER_MEAT, foodId = "pork_chops")) }) { _ -> PlanScreen(C, {}) },
 
     // dialogs and cards
     Shot("add_note_dialog", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { tap(it, "add_note") }, content = { s -> live(s)() }),
@@ -269,12 +288,12 @@ val SCENES: List<Shot> = listOf(
     Shot("notification_alarm_take_out", scroll = false, state = { script { cookToAlarm(AlertKind.PULL) } }) { s ->
         val ctx = LocalContext.current
         val a = s.state.alarm!!
-        Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.text(ctx, a, C))) }
+        Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.title(ctx, a, C), AlertText.text(ctx, a, C))) }
     },
     Shot("notification_alarm_five_minutes", scroll = false, state = { script { cookToAlarm(AlertKind.FIVE_MINUTES) } }) { s ->
         val ctx = LocalContext.current
         val a = s.state.alarm!!
-        Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.text(ctx, a, C))) }
+        Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.title(ctx, a, C), AlertText.text(ctx, a, C))) }
     },
     Shot("notification_stopped_looking", scroll = false) { _ ->
         Page { NotificationData("Status channel, one-off message", Notifications.stopped(LocalContext.current)) }
@@ -328,8 +347,10 @@ class ScreenshotsTest {
         repeat(3) {
             val img = render(scene, v, h)
             val density = 420 / 160.0
-            val last = lastContentRow(img)
-            if (last < img.height - 8 * density) {
+            // the tab screens keep their navigation bar at the bottom of any height: it is not content
+            val ignore = if (scene.id.startsWith("live_")) (100 * density).toInt() else 0
+            val last = lastContentRow(img, ignore)
+            if (last < img.height - ignore - 8 * density) {
                 val keep = minOf(img.height, last + (24 * density).toInt())
                 return if (keep <= (914 * density).toInt() + 4) null else img.getSubimage(0, 0, img.width, keep)
             }
@@ -338,15 +359,16 @@ class ScreenshotsTest {
         error("content taller than the capture")
     }
 
-    private fun lastContentRow(img: BufferedImage): Int {
-        val bg = img.getRGB(2, img.height - 1)
-        for (y in img.height - 1 downTo 0) for (x in 0 until img.width step 3) if (img.getRGB(x, y) != bg) return y
+    private fun lastContentRow(img: BufferedImage, ignoreBottom: Int = 0): Int {
+        val bg = img.getRGB(2, img.height - 1 - ignoreBottom)
+        for (y in img.height - 1 - ignoreBottom downTo 0) for (x in 0 until img.width step 3) if (img.getRGB(x, y) != bg) return y
         return 0
     }
 
     private fun render(scene: Shot, v: Variant, heightDp: Int): BufferedImage {
         RuntimeEnvironment.setQualifiers("${v.lang}-w${v.widthDp}dp-h${heightDp}dp-port-${if (v.dark) "night" else "notnight"}-420dpi")
         RuntimeEnvironment.setFontScale(v.fontScale)
+        io.github.coffee0297.openmeatprobe.ui.AlarmAudibility.testOverride = scene.problems
         rule.mainClock.autoAdvance = true
         val ctx: Context = app
         val scripted = scene.state()

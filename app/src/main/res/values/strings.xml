@@ -3,27 +3,24 @@
     <string name="app_name">Open Meat Probe</string>
 
     <!-- Start screen -->
-    <string name="start_title">Open Meat Probe</string>
-    <string name="start_body">Unofficial app for JOYBIBIQ wireless meat thermometers. It never connects to the internet.</string>
+    <string name="start_body">Turn the thermometer on and keep it close to the phone. The app never uses the internet.</string>
     <string name="connect_thermometer">Connect thermometer</string>
     <string name="try_simulated">Try with a simulated thermometer</string>
-    <string name="permission_needed">Bluetooth permission is needed to find and talk to the thermometer. You can allow it in the system settings for this app.</string>
+    <string name="permission_needed">The app needs Bluetooth permission to find the thermometer. Give it in the phone\'s settings for this app.</string>
     <string name="open_settings">Settings</string>
     <string name="open_plan">Cook plan</string>
-    <string name="open_diagnostics">Diagnostics</string>
+    <string name="open_diagnostics">Troubleshooting</string>
     <string name="back">Back</string>
 
     <!-- Scan screen -->
     <string name="scan_title">Find thermometer</string>
-    <string name="scan_searching">Searching for thermometers nearby. Switch the thermometer on and keep it close.</string>
+    <string name="scan_searching">Looking for thermometers nearby. Turn the thermometer on and keep it close to the phone.</string>
     <string name="scan_none_yet">No thermometer found yet.</string>
-    <string name="scan_bluetooth_off">Bluetooth is switched off.</string>
+    <string name="scan_bluetooth_off">Bluetooth is off</string>
     <string name="turn_on_bluetooth">Turn on Bluetooth</string>
-    <string name="signal_strength">Signal %1$d dBm</string>
     <string name="connect_to_device">Connect to %1$s</string>
 
     <!-- Live screen -->
-    <string name="live_title">Cooking</string>
     <string name="core_temperature">Core temperature</string>
     <string name="core_temp_none">No reading yet</string>
     <string name="status_not_connected">Not connected</string>
@@ -34,7 +31,7 @@
     <string name="status_simulated">Simulated thermometer</string>
     <string name="status_syncing">Asking the thermometer for its state …</string>
     <string name="signal_lost_banner">The probe has lost its connection to the base.</string>
-    <string name="setpoint_label">Thermometer alarm</string>
+    <string name="setpoint_label">Alarm temperature on the thermometer</string>
     <string name="setpoint_none">Not known yet</string>
     <string name="setpoint_decrease">Lower the alarm temperature by one degree</string>
     <string name="setpoint_increase">Raise the alarm temperature by one degree</string>
@@ -53,87 +50,83 @@
     <!-- Hero -->
     <string name="core_temp_value">%1$s</string>
     <string name="lead_no_goal">No goal set</string>
-    <string name="lead_pull_at">Pull at %1$s</string>
+    <string name="lead_pull_at">Take out at %1$s</string>
     <string name="lead_goal">Goal %1$s</string>
-    <string name="lead_pull_now">Pull the meat now</string>
+    <string name="lead_pull_now">Take the meat out now</string>
     <string name="lead_goal_reached">Goal reached</string>
     <string name="lead_resting">Resting</string>
     <string name="lead_peaked">Peaked at %1$s</string>
-    <string name="eta_rises_to">It will rise to about %1$s while resting.</string>
-    <string name="eta_soon">Any moment now</string>
+    <string name="eta_rises_to">It rises to about %1$s while it rests.</string>
+    <string name="eta_soon">In a moment</string>
     <string name="eta_in">in about %1$s, at %2$s</string>
     <string name="eta_collecting">Collecting readings …</string>
     <string name="eta_too_early">Too early to predict the time</string>
     <string name="eta_not_rising">The temperature is not rising yet</string>
     <string name="eta_oven_cold">The oven is not hot enough for the goal</string>
     <string name="eta_reached">The temperature has been reached</string>
-    <string name="eta_risen_since">Risen %1$s since the pull at %2$s</string>
+    <string name="eta_risen_since">Risen %1$s since the meat came out at %2$s</string>
     <string name="eta_rose">Rose %1$s while resting</string>
     <string name="sub_range">Probably between %1$s and %2$s.</string>
     <string name="sub_rough">Rough estimate without an oven temperature.</string>
     <string name="sub_too_early">The estimate comes once the core has risen a couple of degrees.</string>
     <string name="sub_expected_peak">Expected peak around %1$s.</string>
     <string name="sub_predicted">Predicted rise was %1$s. The next estimate for the same shape is adjusted.</string>
-    <string name="rail_goal">goal</string>
-    <string name="rail_pull">out</string>
-    <string name="rail_description">Core temperature rail, %1$s</string>
-    <string name="phase_hint_resting">Leave the probe in, so the app can measure how much the core rises.</string>
-    <string name="phase_hint_done">The log is kept until you start a new cook.</string>
+    <string name="phase_hint_resting">Leave the probe in, so the app can see how much the core rises.</string>
+    <string name="phase_hint_done">The cook is saved in History.</string>
     <string name="meat_is_out">The meat is out</string>
     <string name="undo_pull">Undo, it\'s still cooking</string>
-    <string name="stop_alarm">Stop alarm</string>
+    <string name="stop_alarm">Stop the alarm</string>
     <string name="ok">OK</string>
-    <string name="new_cook">Start a new cook</string>
+    <string name="new_cook">New cook</string>
     <string name="new_cook_confirm_title">Start a new cook?</string>
-    <string name="new_cook_confirm_text">This deletes the log of the current cook and starts over.</string>
-    <string name="new_cook_confirm">Delete the log and start over</string>
+    <string name="new_cook_confirm_text">The current cook is saved in History. You start again with an empty cook.</string>
+    <string name="new_cook_confirm">Start new cook</string>
     <string name="cancel">Cancel</string>
 
     <!-- Plan -->
-    <string name="plan_title">Cook plan</string>
-    <string name="plan_oven">Oven or grill temperature (%1$s)</string>
-    <string name="plan_goal">Finished temperature, after resting (%1$s)</string>
+    <string name="plan_title">Plan</string>
+    <string name="plan_oven">Oven or grill</string>
+    <string name="plan_goal">Finished after resting</string>
     <string name="plan_shape">Shape</string>
     <string name="shape_flat">Flat</string>
     <string name="shape_oblong">Oblong</string>
     <string name="shape_round">Round</string>
-    <string name="plan_weight">Weight (kg)</string>
-    <string name="plan_thickness">Thickness (cm)</string>
+    <string name="plan_weight">Weight</string>
+    <string name="plan_thickness">Thickness</string>
     <string name="plan_rest">How it rests</string>
     <string name="rest_uncovered">Uncovered</string>
     <string name="rest_foil">Loosely under foil</string>
     <string name="rest_wrapped">Fully wrapped</string>
-    <string name="plan_no_goal">Enter the temperature the meat should end at.</string>
+    <string name="plan_no_goal">Choose a food, or type the temperature the meat should end at.</string>
     <string name="plan_no_oven">Without an oven temperature the time is only a rough guess, and the carry-over cannot be calculated.</string>
     <string name="plan_oven_cold">The oven is not hotter than the goal, so the meat will not reach it.</string>
     <string name="plan_need_thickness">Enter the thickness to include the carry-over.</string>
     <string name="plan_need_weight">Enter the weight to include the carry-over.</string>
     <string name="plan_target_only">This food has no time estimate and no carry-over. The alarm sounds when the core reaches the target.</string>
-    <string name="plan_ready">Expected carry-over: %1$s. Pull the meat at %2$s to end at %3$s.</string>
     <string name="plan_adjusted_suffix">Adjusted from your earlier cooks.</string>
 
     <!-- Thermometer alarm -->
-    <string name="use_pull_temperature">Set to the pull temperature, %1$s</string>
-    <string name="use_pull_temperature_none">Set to the pull temperature</string>
+    <string name="use_pull_temperature">Set to the take-out temperature, %1$s</string>
+    <string name="use_pull_temperature_none">Set to the take-out temperature</string>
     <string name="setpoint_note_default">The thermometer beeps by itself at this temperature.</string>
     <string name="setpoint_note_sending">Sending %1$s …</string>
     <string name="setpoint_note_silent">The thermometer has not confirmed %1$s. It still shows %2$s.</string>
     <string name="setpoint_note_confirmed">The thermometer has confirmed %1$s.</string>
-    <string name="auto_send">Keep the thermometer\'s alarm on the pull temperature automatically</string>
-    <string name="silence_thermometer">Silence thermometer</string>
+    <string name="auto_send">Keep the alarm on the take-out temperature</string>
+    <string name="silence_thermometer">Switch off the thermometer\'s alarm</string>
     <string name="silence_failed">The thermometer has not stopped its alarm. Press a button on the base to silence it.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="fullscreen_hint">The pull alarm will only be a heads-up notification, not a full-screen alarm over the lock screen, until you allow full-screen notifications.</string>
-    <string name="fullscreen_open_settings">Allow full-screen alarm</string>
+    <string name="fullscreen_hint">Allow full-screen alarms, so you see the alarm when the phone is locked.</string>
+    <string name="fullscreen_open_settings">Allow full screen</string>
     <string name="settings_unit">Temperature unit</string>
     <string name="unit_celsius">°C</string>
     <string name="unit_fahrenheit">°F</string>
-    <string name="settings_alerts">Alerts</string>
-    <string name="settings_alerts_hint">Each alert shows a banner, plays a sound and vibrates when it is on.</string>
-    <string name="alert_switch_five_minutes">5 minutes before the meat should come out</string>
-    <string name="alert_switch_pull">Time to take the meat out</string>
+    <string name="settings_alerts">Alarms</string>
+    <string name="settings_alerts_hint">Choose which alarms show a message, sound and vibrate.</string>
+    <string name="alert_switch_five_minutes">5 minutes before take-out</string>
+    <string name="alert_switch_pull">Take the meat out</string>
     <string name="alert_switch_signal_lost">Probe signal lost</string>
     <string name="alert_switch_connection_lost">Connection to the thermometer lost</string>
     <string name="alert_switch_low_battery">Low battery</string>
@@ -141,36 +134,36 @@
     <string name="alert_switch_rest_peak">The rest has peaked</string>
 
     <!-- Alerts -->
-    <string name="alert_pull_rise">Take the meat out now. The core is %1$s.</string>
-    <string name="alert_pull_goal">The target temperature is reached: %1$s.</string>
+    <string name="alert_pull_rise">The core is %1$s. It rises a little more while the meat rests.</string>
+    <string name="alert_pull_goal">The goal %1$s is reached.</string>
     <string name="alert_rest_peak">The rest has peaked at %1$s.</string>
     <string name="alert_five_minutes">About 5 minutes until the meat should come out.</string>
     <string name="alert_signal_lost">The probe has lost its connection to the base.</string>
     <string name="alert_connection_lost">Lost contact with the thermometer. Trying again.</string>
     <string name="alert_low_battery">Low battery in the probe or the base.</string>
     <string name="alert_device_alarm">The thermometer is sounding its alarm.</string>
-    <string name="alert_custom">Custom alert.</string>
+    <string name="alert_custom">Your reminder.</string>
 
     <!-- Notifications -->
     <string name="channel_status">Cook in progress</string>
     <string name="channel_alarm">Alarms</string>
-    <string name="notification_title">Core %1$s</string>
+    <string name="notification_title">The core is %1$s</string>
     <string name="notification_waiting_title">Waiting for the thermometer</string>
     <string name="notification_text_waiting">No time estimate yet</string>
     <string name="notification_lost_title">Connection lost</string>
     <string name="notification_lost_text">Last reading %1$s at %2$s. Trying to reconnect.</string>
     <string name="notification_lost_text_none">Trying to reconnect.</string>
     <string name="notification_disconnect">Disconnect</string>
-    <string name="notification_stopped">Stopped looking for the thermometer. The cook is saved.</string>
-    <string name="core_temp_last_reading">Last reading, not live</string>
+    <string name="notification_stopped">The cook is saved. Open the app to connect again.</string>
+    <string name="core_temp_last_reading">Last reading</string>
     <string name="notification_bluetooth_off">Bluetooth is off</string>
 
     <!-- Diagnostics -->
-    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_title">Troubleshooting</string>
     <string name="diagnostics_empty">No frames yet. Connect a thermometer or start the simulation.</string>
     <string name="diagnostics_intro">The last frames sent and received, newest first.</string>
-    <string name="share_diagnostics">Share diagnostics</string>
-    <string name="share_diagnostics_chooser">Share diagnostics</string>
+    <string name="share_diagnostics">Share troubleshooting report</string>
+    <string name="share_diagnostics_chooser">Share troubleshooting report</string>
     <string name="direction_in">Received</string>
     <string name="direction_out">Sent</string>
     <string name="direction_note">Note</string>
@@ -178,16 +171,10 @@
     <string name="chart_desc_now">Cook chart. Core temperature now %1$s.</string>
     <string name="chart_desc_goal">Goal %1$s.</string>
     <string name="chart_desc_left">About %1$s left.</string>
-    <string name="chart_legend_measured">The solid line is the measured core temperature.</string>
-    <string name="chart_legend_forecast">The dotted line is the expected course.</string>
-    <string name="chart_legend_pull">The dashed horizontal line is the pull temperature, the solid one is the goal.</string>
-    <string name="chart_legend_goal">The solid horizontal line is the goal.</string>
-    <string name="chart_legend_pulled">The vertical line is when the meat came out.</string>
-    <string name="chart_legend_notes">Dots on the time axis are notes.</string>
 
     <!-- Notes -->
     <string name="add_note">Add note</string>
-    <string name="note_dialog_title">Add a note</string>
+    <string name="note_dialog_title">New note</string>
     <string name="note_hint">What happened?</string>
     <string name="note_chip_foil">Wrapped in foil</string>
     <string name="note_chip_heat_down">Turned down the heat</string>
@@ -199,29 +186,26 @@
     <string name="note_remove_photo">Remove photo</string>
     <string name="note_save">Save note</string>
     <string name="note_photo_failed">The photo could not be saved.</string>
-    <string name="note_time">At %1$s</string>
+    <string name="note_time">Note after %1$s</string>
     <string name="notes_title">Notes</string>
     <string name="note_photo_description">Photo for the note at %1$s</string>
     <string name="close">Close</string>
 
     <!-- Export -->
-    <string name="export_csv">Export CSV</string>
+    <string name="export_csv">Share as CSV file</string>
     <string name="export_csv_chooser">Share the cook as CSV</string>
     <string name="export_failed">Could not export the cook.</string>
 
     <!-- History -->
     <string name="open_history">History</string>
     <string name="history_title">History</string>
-    <string name="history_empty">No cooks yet. Cooks with a real thermometer are saved here.</string>
-    <string name="history_duration">Duration %1$s</string>
+    <string name="history_empty">Cooks with a real thermometer are saved here. Simulated cooks are not saved.</string>
+    <string name="history_duration">Took %1$s</string>
     <string name="history_goal">Goal %1$s</string>
     <string name="history_peak">Peak %1$s</string>
     <string name="history_in_progress">In progress</string>
     <string name="history_thumbnail">Chart of the cook</string>
     <string name="detail_title">Cook</string>
-    <string name="detail_plan">Plan: oven %1$s, goal %2$s</string>
-    <string name="detail_pull">Taken out at %1$s, %2$s</string>
-    <string name="detail_result">Peak %1$s, rose %2$s during the rest (expected %3$s)</string>
     <string name="detail_no_notes">No notes for this cook.</string>
     <string name="cook_again">Cook this again</string>
     <string name="delete_cook">Delete</string>
@@ -232,15 +216,15 @@
 
     <!-- Presets -->
     <string name="preset_title">Food</string>
-    <string name="preset_hint">Choose a cut to fill in the finished temperature, shape and rest method. You can still type any temperature below.</string>
+    <string name="preset_hint">Tap to choose a food</string>
     <string name="preset_choose">Choose food</string>
     <string name="preset_search">Search (flæskesteg, salmon, …)</string>
     <string name="preset_recent">Recently used</string>
-    <string name="preset_none">No food: I type the temperature myself</string>
+    <string name="preset_none">No food – I\'ll type the temperature myself</string>
     <string name="preset_no_results">No cut matches. Choose \"No food\" and type your own temperature.</string>
     <string name="preset_levels">Doneness</string>
     <string name="preset_no_target">No reliable core temperature was found for this food. Type the temperature you want in the goal field.</string>
-    <string name="preset_below_minimum_chip">%1$s (below the safe minimum)</string>
+    <string name="preset_below_minimum_chip">Under the safe minimum</string>
     <string name="group_beef">Beef</string>
     <string name="group_pork">Pork</string>
     <string name="group_veal_lamb">Veal and lamb</string>
@@ -272,26 +256,26 @@
     <string name="category_off">Off</string>
     <string name="category_other_meat">Beef, pork, lamb</string>
     <string name="category_poultry">Poultry</string>
-    <string name="pasteur_title">Pasteurisation guidance</string>
-    <string name="pasteur_progress">%1$d %% of the time needed at the temperatures reached</string>
-    <string name="pasteur_held">Held %1$s of %2$s at or above %3$s</string>
-    <string name="pasteur_instant_reached">Held at or above %1$s for 30 s, where the table needs no more hold time.</string>
-    <string name="pasteur_held_instant">Held %1$s at or above %2$s.</string>
-    <string name="pasteur_below_table">The core is below %1$s, the lowest temperature in the table, so nothing counts yet.</string>
-    <string name="pasteur_done">The table time is reached.</string>
-    <string name="pasteur_not_done">Not yet reached.</string>
+    <string name="pasteur_title">Is the core hot long enough?</string>
+    <string name="pasteur_progress">%1$d %% of the time needed</string>
+    <string name="pasteur_held">The core has been at least %3$s for %1$s of the %2$s needed.</string>
+    <string name="pasteur_instant_reached">The core has been at least %1$s for 30 seconds. That is enough at this temperature.</string>
+    <string name="pasteur_held_instant">The core has been at least %2$s for %1$s of the 30 seconds needed.</string>
+    <string name="pasteur_below_table">The core is under %1$s. Below that temperature the time does not count.</string>
+    <string name="pasteur_done">Time reached</string>
+    <string name="pasteur_not_done">Not reached yet</string>
     <string name="pasteur_disclaimer">Guidance based on USDA FSIS industry tables. Readings are whole degrees, so each counts 0.5 °C lower, and the instant row counts only after 30 s. Probe placement and your thermometer\'s accuracy matter; not a guarantee.</string>
     <string name="pasteur_no_data">No readings yet.</string>
 
     <!-- Custom alerts -->
-    <string name="custom_title">Custom alerts</string>
-    <string name="custom_none">No custom alerts yet.</string>
-    <string name="custom_add">Add alert</string>
-    <string name="custom_edit_title">Custom alert</string>
+    <string name="custom_title">Own reminders</string>
+    <string name="custom_none">No reminders yet.</string>
+    <string name="custom_add">Add reminder</string>
+    <string name="custom_edit_title">Reminder</string>
     <string name="custom_trigger_rises">Temperature rises to</string>
     <string name="custom_trigger_falls">Temperature falls to</string>
-    <string name="custom_trigger_after">After minutes</string>
-    <string name="custom_trigger_every">Every minutes</string>
+    <string name="custom_trigger_after">After a number of minutes</string>
+    <string name="custom_trigger_every">At regular intervals</string>
     <string name="custom_value_temp">Temperature (°%1$s)</string>
     <string name="custom_value_minutes">Minutes</string>
     <string name="custom_label">Label</string>
@@ -303,15 +287,14 @@
     <string name="custom_summary_after">After %1$s min</string>
     <string name="custom_summary_every">Every %1$s min</string>
     <string name="custom_summary_repeat">, repeats</string>
-    <string name="alert_switch_custom">Custom alerts</string>
+    <string name="alert_switch_custom">Own reminders</string>
     <string name="alert_custom_labelled">%1$s</string>
 
     <!-- Base controls -->
-    <string name="base_title">Base unit</string>
-    <string name="base_wait">Waiting for the base unit to report.</string>
+    <string name="base_title">Sound and unit</string>
+    <string name="base_wait">Waiting for the base …</string>
     <string name="base_sound">Sound on the base</string>
-    <string name="base_unit">Display on the base</string>
-    <string name="base_timer_hint">The base has no timer buttons and the original app has no timer, so this app offers none either. For a countdown, use a custom alert (elapsed time).</string>
+    <string name="base_unit">Unit on the base</string>
     <string name="base_note_sending">Sending …</string>
     <string name="base_note_confirmed">Confirmed by the thermometer.</string>
     <string name="base_note_silent">Not confirmed by the thermometer.</string>
@@ -324,15 +307,14 @@
     <string name="probe2_signal_ok">Probe 2 signal: good</string>
     <string name="probe2_signal_lost">Probe 2 signal: lost</string>
     <string name="probe_count_line">Probes reported by the base: %1$d</string>
-    <string name="chart_legend_probe2">The thin line is probe 2.</string>
 
     <plurals name="chart_desc_notes">
         <item quantity="one">%1$d note.</item>
         <item quantity="other">%1$d notes.</item>
     </plurals>
     <plurals name="probe_variant_hint">
-        <item quantity="one">This base reports %1$d probe. That is unverified: please share diagnostics.</item>
-        <item quantity="other">This base reports %1$d probes. That is unverified: please share diagnostics.</item>
+        <item quantity="one">This base reports %1$d probe. That is unverified: please share the troubleshooting report.</item>
+        <item quantity="other">This base reports %1$d probes. That is unverified: please share the troubleshooting report.</item>
     </plurals>
 
     <!-- Diagnostics: decoded frames -->
@@ -391,4 +373,77 @@
     <string name="alarm_warn_notifications">Notifications are off for this app, so an alarm cannot be seen.</string>
     <string name="alarm_warn_open_sound">Sound settings</string>
     <string name="alarm_warn_open_notifications">Notification settings</string>
+    <string name="start_headline">Ready for the next cook</string>
+    <string name="start_no_cut">No food chosen yet</string>
+    <string name="start_last_cook">Latest cook</string>
+    <string name="scan_found">Thermometers nearby</string>
+    <string name="scan_bluetooth_off_hint">Turn Bluetooth on so the phone can find the thermometer.</string>
+    <string name="signal_strong">Strong signal</string>
+    <string name="signal_medium">Medium signal</string>
+    <string name="signal_weak">Weak signal</string>
+    <string name="connect_short">Connect</string>
+    <string name="tab_cook">Cook</string>
+    <string name="tab_plan">Plan</string>
+    <string name="tab_thermometer">Thermometer</string>
+    <string name="menu">Menu</string>
+    <string name="core_temp_last_reading_at">Last reading at %1$s</string>
+    <string name="status_waiting_reading">Waiting for a reading from the probe …</string>
+    <string name="hero_status_connected">Connected</string>
+    <string name="hero_status_simulated">Simulated thermometer</string>
+    <string name="hero_status_lost">No connection</string>
+    <string name="hero_status_connecting">Connecting …</string>
+    <string name="hero_battery">Probe battery: %1$s</string>
+    <string name="hero_take_out_at">Take out at</string>
+    <string name="hero_take_out_now">Take out now</string>
+    <string name="hero_goal">Goal</string>
+    <string name="hero_risen">Risen since taking out</string>
+    <string name="hero_peak">Peaked at</string>
+    <string name="alarm_headline">Take the meat out now</string>
+    <string name="new_cook_confirm_text_simulated">The simulated cook is not saved in History. You start again with an empty cook.</string>
+    <string name="phase_hint_done_simulated">The simulated cook is not saved.</string>
+    <string name="ready_about">Ready around %1$s</string>
+    <string name="ready_about_range">Ready around %1$s, give or take %2$d min</string>
+    <string name="cut_none">No food chosen</string>
+    <string name="cut_open_plan">Tap to see or change the plan</string>
+    <string name="add_reminder">Add reminder</string>
+    <string name="plan_done_after_rest">Finished after resting</string>
+    <string name="plan_rises">It rises about %1$s more while it rests.</string>
+    <string name="plan_no_carry">Almost no carry-over. Take the meat out when the core reaches the goal.</string>
+    <string name="plan_curve_oven">In the oven</string>
+    <string name="plan_curve_rest">Resting</string>
+    <string name="plan_curve_description">Curve: the core rises in the oven to the take-out temperature and on during the rest to the finished temperature</string>
+    <string name="step_less">Less: %1$s</string>
+    <string name="step_more">More: %1$s</string>
+    <string name="battery_title">Battery</string>
+    <string name="settings_diagnostics_hint">For troubleshooting: see the data packets the app sends and receives.</string>
+    <string name="alert_title_pull">Take the meat out now, %1$s</string>
+    <string name="alert_title_five_minutes">About 5 minutes to take-out</string>
+    <string name="alert_title_signal_lost">The probe lost its signal</string>
+    <string name="alert_title_connection_lost">Connection to the thermometer lost</string>
+    <string name="alert_title_low_battery">Low battery</string>
+    <string name="alert_title_device_alarm">Thermometer alarm</string>
+    <string name="alert_title_rest_peak">The rest has peaked, %1$s</string>
+    <string name="alert_title_custom">Reminder</string>
+    <string name="diagnostics_group_thermometer">The thermometer</string>
+    <string name="diagnostics_group_packets">Data packets</string>
+    <string name="chart_label_goal">Goal</string>
+    <string name="chart_label_pull">Take out</string>
+    <string name="chart_label_probe2">Probe 2</string>
+    <string name="note_clock">at %1$s</string>
+    <string name="history_empty_title">No cooks yet</string>
+    <string name="history_empty_action">Start a cook</string>
+    <string name="detail_fact_oven">Oven</string>
+    <string name="detail_fact_goal">Goal</string>
+    <string name="detail_fact_pulled">Taken out</string>
+    <string name="detail_fact_peak">Highest temperature</string>
+    <string name="detail_fact_rise">Rise while resting</string>
+    <string name="detail_pulled_value">%1$s after %2$s</string>
+    <string name="detail_rise_value">%1$s (expected %2$s)</string>
+    <string name="preset_change">Change</string>
+    <string name="preset_below_minimum_note">Doneness levels with a warning triangle are under the safe minimum.</string>
+    <string name="preset_type_yourself">Type your own</string>
+    <string name="pasteur_more">Read more</string>
+    <string name="pasteur_less">Hide</string>
+    <string name="notification_stopped_title">The app stopped looking for the thermometer</string>
+    <string name="cut_choose">Tap to choose a food in the plan</string>
 </resources>

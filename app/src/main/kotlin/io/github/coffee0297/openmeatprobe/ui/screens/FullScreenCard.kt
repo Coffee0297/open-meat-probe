@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +39,7 @@ fun rememberFullScreenAllowed(): Boolean {
 @Composable
 fun FullScreenCard(onDismiss: (() -> Unit)?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    Card(modifier.fillMaxWidth().testTag("fullscreen_card")) {
+    OmpCard(modifier.fillMaxWidth().testTag("fullscreen_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.fullscreen_hint))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

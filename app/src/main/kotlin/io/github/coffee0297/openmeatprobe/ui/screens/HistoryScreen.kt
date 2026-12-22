@@ -1,5 +1,14 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import io.github.coffee0297.openmeatprobe.core.Presets
+import io.github.coffee0297.openmeatprobe.ui.PresetText
+import io.github.coffee0297.openmeatprobe.ui.components.CutImage
+import io.github.coffee0297.openmeatprobe.ui.components.MainButton
+import io.github.coffee0297.openmeatprobe.ui.components.SubScreen
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,29 +52,26 @@ import io.github.coffee0297.openmeatprobe.data.CookSummary
 import io.github.coffee0297.openmeatprobe.ui.Format
 import io.github.coffee0297.openmeatprobe.ui.chart.MiniChart
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(unit: TempUnit, onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val container = LocalContext.current.container
     val list by container.db.cooks().summaries().collectAsStateWithLifecycle(initialValue = null)
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.history_title), modifier = Modifier.semantics { heading() }) },
-            navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                }
-            },
-        )
-    }) { padding ->
+    SubScreen(stringResource(R.string.history_title), onBack) { padding ->
         val rows = list
         when {
             rows == null -> Box(Modifier.fillMaxSize().padding(padding))
-            rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("history_empty"))
+            rows.isEmpty() -> Column(
+                Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+            ) {
+                CutImage(null, 120.dp)
+                Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.testTag("history_empty"))
+                MainButton(stringResource(R.string.history_empty_action), onBack)
             }
-            else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(rows, key = { it.cook.id }) { HistoryRow(it, unit) { onOpen(it.cook.id) } }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -79,21 +85,26 @@ private fun HistoryRow(s: CookSummary, unit: TempUnit, onClick: () -> Unit) {
         value = container.db.cooks().readings(s.cook.id).map { Sample(it.t, it.c) }
     }
     val c = s.cook
+    val cut = c.foodId?.let(Presets::cut)
+    val danish = PresetText.isDanish()
     val description = stringResource(R.string.history_thumbnail)
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("history_row")) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(Format.dateTime(context, c.startMs), style = MaterialTheme.typography.titleMedium)
-                if (c.title.isNotBlank()) Text(c.title, style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.history_duration, Format.duration(context, s.lastT ?: 0.0)), style = MaterialTheme.typography.bodyMedium)
-                val line = listOfNotNull(
-                    c.goalC?.let { stringResource(R.string.history_goal, Format.degUnit(it, unit)) },
-                    (c.peakC ?: s.maxC)?.let { stringResource(R.string.history_peak, Format.degUnit(it, unit)) },
-                ).joinToString(", ")
-                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium)
-                if (!c.ended) Text(stringResource(R.string.history_in_progress), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            MiniChart(samples, c.goalC, Modifier.size(width = 96.dp, height = 56.dp).semantics { contentDescription = description })
+    val name = cut?.let { PresetText.name(it, danish) } ?: c.title.ifBlank { stringResource(R.string.detail_title) }
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick).padding(12.dp).testTag("history_row"),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CutImage(cut, 64.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            Text(Format.dateTime(context, c.startMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val line = listOfNotNull(
+                stringResource(R.string.history_duration, Format.duration(context, s.lastT ?: 0.0)),
+                (c.peakC ?: s.maxC)?.let { stringResource(R.string.history_peak, Format.degUnit(it, unit)) },
+            ).joinToString("  ·  ")
+            Text(line, style = MaterialTheme.typography.bodyMedium)
+            if (!c.ended) Text(stringResource(R.string.history_in_progress), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         }
+        MiniChart(samples, c.goalC, Modifier.size(width = 72.dp, height = 48.dp).semantics { contentDescription = description })
     }
 }

@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
+import io.github.coffee0297.openmeatprobe.ui.components.StepButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -37,7 +38,7 @@ fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookControlle
     val shown = state.draftTarget2C ?: pending?.takeIf { it.state != SetpointState.CONFIRMED }?.value ?: p.targetC
     val dec = stringResource(R.string.setpoint_decrease)
     val inc = stringResource(R.string.setpoint_increase)
-    Card(modifier.fillMaxWidth().testTag("probe2_card")) {
+    OmpCard(modifier.fillMaxWidth().testTag("probe2_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.probe2_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(
@@ -46,9 +47,9 @@ fun Probe2Card(state: ControllerState, unit: TempUnit, controller: CookControlle
             )
             Text(stringResource(R.string.probe2_setpoint), style = MaterialTheme.typography.labelLarge)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { controller.nudgeSetpoint2(-1) }, modifier = Modifier.size(56.dp).testTag("probe2_down").semantics { contentDescription = dec }) { Text("−", fontSize = 22.sp) }
+                StepButton("−", dec, Modifier.testTag("probe2_down")) { controller.nudgeSetpoint2(-1) }
                 Text(Format.degUnit(shown, unit), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("probe2_setpoint"))
-                OutlinedButton(onClick = { controller.nudgeSetpoint2(1) }, modifier = Modifier.size(56.dp).testTag("probe2_up").semantics { contentDescription = inc }) { Text("+", fontSize = 22.sp) }
+                StepButton("+", inc, Modifier.testTag("probe2_up")) { controller.nudgeSetpoint2(1) }
             }
             val note = when (pending?.state) {
                 SetpointState.SENT -> stringResource(R.string.setpoint_note_sending, Format.degUnit(pending.value, unit))

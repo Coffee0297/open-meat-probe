@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
+import io.github.coffee0297.openmeatprobe.ui.components.StepButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,19 +40,13 @@ fun DeviceCard(state: ControllerState, unit: TempUnit, controller: CookControlle
     val pull = state.cook.plan.pullC
     val dec = stringResource(R.string.setpoint_decrease)
     val inc = stringResource(R.string.setpoint_increase)
-    Card(Modifier.fillMaxWidth().testTag("device_card")) {
+    OmpCard(Modifier.fillMaxWidth().testTag("device_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.setpoint_label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = { controller.nudgeSetpoint(-1) },
-                    modifier = Modifier.size(56.dp).testTag("setpoint_down").semantics { contentDescription = dec },
-                ) { Text("−", fontSize = 22.sp) }
-                Text(Format.degUnit(shown, unit), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("setpoint"))
-                OutlinedButton(
-                    onClick = { controller.nudgeSetpoint(1) },
-                    modifier = Modifier.size(56.dp).testTag("setpoint_up").semantics { contentDescription = inc },
-                ) { Text("+", fontSize = 22.sp) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepButton("−", dec, Modifier.testTag("setpoint_down")) { controller.nudgeSetpoint(-1) }
+                Text(Format.degUnit(shown, unit), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f).testTag("setpoint"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                StepButton("+", inc, Modifier.testTag("setpoint_up")) { controller.nudgeSetpoint(1) }
             }
             OutlinedButton(
                 onClick = controller::usePullAsSetpoint,
@@ -72,8 +67,8 @@ fun DeviceCard(state: ControllerState, unit: TempUnit, controller: CookControlle
                 modifier = Modifier.testTag("setpoint_note"),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = state.plan.autoSend, onCheckedChange = onAutoSend, modifier = Modifier.testTag("auto_send"))
-                Text(stringResource(R.string.auto_send), modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.auto_send), modifier = Modifier.weight(1f).padding(end = 12.dp))
+                androidx.compose.material3.Switch(checked = state.plan.autoSend, onCheckedChange = onAutoSend, modifier = Modifier.testTag("auto_send"))
             }
             if (state.cook.base?.alarm == true) {
                 OutlinedButton(

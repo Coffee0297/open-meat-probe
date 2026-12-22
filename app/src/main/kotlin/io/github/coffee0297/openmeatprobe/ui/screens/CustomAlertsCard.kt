@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +56,7 @@ fun CustomAlertsCard(unit: TempUnit, modifier: Modifier = Modifier) {
     val container = LocalContext.current.container
     val rows by container.customAlerts.collectAsStateWithLifecycle(initialValue = emptyList())
     var editing by remember { mutableStateOf<CustomAlert?>(null) }
-    Card(modifier.fillMaxWidth().testTag("custom_alerts_card")) {
+    OmpCard(modifier.fillMaxWidth().testTag("custom_alerts_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (rows.isEmpty()) Text(stringResource(R.string.custom_none))
@@ -82,6 +82,16 @@ fun CustomAlertsCard(unit: TempUnit, modifier: Modifier = Modifier) {
             onDismiss = { editing = null },
         )
     }
+}
+
+/** The reminder editor opened directly (from the cook page): a new reminder that rises to 60 degrees by default. */
+@Composable
+fun AddReminderDialog(unit: TempUnit, onDismiss: () -> Unit) {
+    val container = LocalContext.current.container
+    CustomAlertDialog(
+        alert = CustomAlert(0, CustomTrigger.RISES_TO, 60.0), unit = unit,
+        onSave = { container.saveCustomAlert(it); onDismiss() }, onDelete = onDismiss, onDismiss = onDismiss,
+    )
 }
 
 @Composable

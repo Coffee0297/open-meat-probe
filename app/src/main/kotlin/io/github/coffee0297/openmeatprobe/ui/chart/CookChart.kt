@@ -7,15 +7,24 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import io.github.coffee0297.openmeatprobe.ui.theme.HeroColors
+import java.util.TimeZone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +96,8 @@ data class ChartData(
     val notes: List<CookNote> = emptyList(),
     /** Probe 2's readings, drawn as a second, thinner curve. */
     val samples2: List<Sample> = emptyList(),
+    /** Cook clock time (ms) of second 0; with it the time axis shows clock times. */
+    val startMs: Long? = null,
 )
 
 private class Geo(val w: Float, val h: Float, val l: Float, val r: Float, val t: Float, val b: Float, val win: TimeWindow, val scale: YScale) {
@@ -94,10 +105,10 @@ private class Geo(val w: Float, val h: Float, val l: Float, val r: Float, val t:
     fun y(c: Double) = (t + (h - t - b) * (1 - scale.fraction(c))).toFloat()
 }
 
-private const val PLOT_LEFT_DP = 38
-private const val PLOT_RIGHT_DP = 8
+private const val PLOT_LEFT_DP = 40
+private const val PLOT_RIGHT_DP = 12
 private const val PLOT_TOP_DP = 8
-private const val PLOT_BOTTOM_DP = 24
+private const val PLOT_BOTTOM_DP = 26
 
 private fun windowOf(data: ChartData, vp: ChartViewport): TimeWindow =
     ChartWindows.window(vp, data.samples.last().t, data.remainingSec)
@@ -121,36 +132,60 @@ fun chartDescription(data: ChartData, unit: TempUnit): String {
     return parts.joinToString(" ")
 }
 
-/** The legend sentences for what the chart currently shows. */
+/** Colours and widths of one chart: on a page, or inside the coloured hero. */
+class ChartStyle(
+    val curve: Color, val fill: Color?, val grid: Color, val label: Color, val goal: Color, val pull: Color, val note: Color, val probe2: Color,
+    val curveWidth: Dp, val lineLabels: Boolean,
+)
+
 @Composable
-fun chartLegend(data: ChartData): String {
-    val parts = ArrayList<String>()
-    parts += stringResource(R.string.chart_legend_measured)
-    if (data.forecast.isNotEmpty()) parts += stringResource(R.string.chart_legend_forecast)
-    parts += stringResource(if (data.pullC != null) R.string.chart_legend_pull else R.string.chart_legend_goal)
-    if (data.pullT != null) parts += stringResource(R.string.chart_legend_pulled)
-    if (data.notes.isNotEmpty()) parts += stringResource(R.string.chart_legend_notes)
-    if (data.samples2.size > 1) parts += stringResource(R.string.chart_legend_probe2)
-    return parts.joinToString(" ")
+fun pageChartStyle(): ChartStyle {
+    val c = MaterialTheme.colorScheme
+    return ChartStyle(c.secondary, c.secondary.copy(alpha = 0.16f), c.outlineVariant, c.onSurfaceVariant, c.onSurface, c.tertiary, c.tertiary, c.onSurfaceVariant, 3.dp, true)
 }
 
-/** Chart plus the time range row and the legend; a port of the web app's drawChart with Compose Canvas. */
+fun heroChartStyle(h: HeroColors) = ChartStyle(h.on, h.on.copy(alpha = 0.22f), h.on.copy(alpha = 0.22f), h.onMuted, h.on, h.on, h.on, h.onMuted, 4.dp, true)
+
+/** The selected window of a chart; shared by the chart and its range row so they can sit in different places. */
+@Stable
+class ChartState(private val container: io.github.coffee0297.openmeatprobe.AppContainer) {
+    var vp by mutableStateOf(ChartWindows.select(container.chartRange))
+    fun select(r: ChartRange) { container.chartRange = r; vp = ChartWindows.select(r) }
+    fun now() { vp = ChartWindows.select(vp.range ?: container.chartRange) }
+}
+
 @Composable
-fun CookChartBlock(data: ChartData, unit: TempUnit, onNoteClick: (CookNote) -> Unit, modifier: Modifier = Modifier) {
+fun rememberChartState(): ChartState {
     val container = LocalContext.current.container
-    var vp by remember { mutableStateOf(ChartWindows.select(container.chartRange)) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box {
-            CookChart(data, unit, onNoteClick, Modifier.fillMaxWidth().height(240.dp), vp) { vp = it }
-            if (vp.showNow) {
-                FilledTonalButton(
-                    onClick = { vp = ChartWindows.select(vp.range ?: container.chartRange) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 12.dp).heightIn(min = 48.dp).testTag("chart_now"),
-                ) { Text(stringResource(R.string.chart_now)) }
-            }
+    return remember { ChartState(container) }
+}
+
+/** Chart plus (optionally) the time range row; the detail page uses both together. */
+@Composable
+fun CookChartBlock(
+    data: ChartData, unit: TempUnit, onNoteClick: (CookNote) -> Unit, modifier: Modifier = Modifier,
+    state: ChartState = rememberChartState(), style: ChartStyle = pageChartStyle(), showRange: Boolean = true,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CookChartWithNow(data, unit, onNoteClick, state, style, Modifier.fillMaxWidth().height(220.dp))
+        if (showRange) ChartRangeRow(state)
+    }
+}
+
+/** The chart with the "Now" button that appears once it has been panned away from the newest reading. */
+@Composable
+fun CookChartWithNow(data: ChartData, unit: TempUnit, onNoteClick: (CookNote) -> Unit, state: ChartState, style: ChartStyle, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        CookChart(data, unit, onNoteClick, Modifier.matchParentSize(), state.vp, { state.vp = it }, style)
+        if (state.vp.showNow) {
+            Text(
+                stringResource(R.string.chart_now),
+                style = MaterialTheme.typography.labelLarge, color = style.curve,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 12.dp).heightIn(min = 48.dp).widthIn(min = 48.dp)
+                    .clip(MaterialTheme.shapes.medium).background(style.fill ?: Color.Transparent).clickable(role = Role.Button, onClick = state::now)
+                    .padding(horizontal = 14.dp, vertical = 12.dp).testTag("chart_now"),
+            )
         }
-        RangeRow(vp.range) { r -> container.chartRange = r; vp = ChartWindows.select(r) }
-        Text(chartLegend(data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("chart_legend"))
     }
 }
 
@@ -168,19 +203,26 @@ private fun rangeDescription(r: ChartRange) = when (r) {
     ChartRange.WHOLE -> R.string.chart_range_all_desc
 }
 
-/** The selectable time ranges under the graph. [selected] is null while a pinch-zoomed span matches none. */
+/** The selectable time ranges. The selected one is a filled pill; none is selected while a pinch-zoomed span matches no range. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RangeRow(selected: ChartRange?, onSelect: (ChartRange) -> Unit) {
+fun ChartRangeRow(state: ChartState, modifier: Modifier = Modifier) {
     val groupDescription = stringResource(R.string.chart_range_group)
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = groupDescription },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    FlowRow(
+        modifier.fillMaxWidth().semantics { contentDescription = groupDescription },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (r in ChartRange.entries) {
+            val on = r == state.vp.range
             val desc = stringResource(rangeDescription(r))
-            FilterChip(
-                selected = r == selected, onClick = { onSelect(r) }, label = { Text(stringResource(rangeLabel(r))) },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("range_" + r.name).semantics { contentDescription = desc; this.selected = r == selected },
+            Text(
+                stringResource(rangeLabel(r)), style = MaterialTheme.typography.labelLarge,
+                color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
+                    .background(if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable(role = Role.Tab) { state.select(r) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .testTag("range_" + r.name).semantics { contentDescription = desc; this.selected = on },
             )
         }
     }
@@ -223,17 +265,20 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.chartGes
 @Composable
 fun CookChart(
     data: ChartData, unit: TempUnit, onNoteClick: ((CookNote) -> Unit)?, modifier: Modifier = Modifier,
-    viewport: ChartViewport = ChartViewport(), onViewportChange: ((ChartViewport) -> Unit)? = null,
+    viewport: ChartViewport = ChartViewport(), onViewportChange: ((ChartViewport) -> Unit)? = null, style: ChartStyle = pageChartStyle(),
 ) {
     if (data.samples.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
-    val line = MaterialTheme.colorScheme.outlineVariant
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurface
-    val accent = MaterialTheme.colorScheme.primary
-    val noteColor = MaterialTheme.colorScheme.tertiary
-    val probe2Color = MaterialTheme.colorScheme.secondary
+    val line = style.grid
+    val muted = style.label
+    val ink = style.goal
+    val accent = style.curve
+    val noteColor = style.note
+    val probe2Color = style.probe2
+    val goalWord = stringResource(R.string.chart_label_goal)
+    val pullWord = stringResource(R.string.chart_label_pull)
+    val probe2Word = stringResource(R.string.chart_label_probe2)
     val description = chartDescription(data, unit)
     val density = androidx.compose.ui.platform.LocalDensity.current
     fun px(d: Dp) = with(density) { d.toPx() }
@@ -269,35 +314,57 @@ fun CookChart(
     Canvas(modifier.testTag("cook_chart").semantics { contentDescription = description }.then(noteTap).then(gestures)) {
         val g = geo(data, viewport, size.width, size.height, PLOT_LEFT_DP.dp.toPx(), PLOT_RIGHT_DP.dp.toPx(), PLOT_TOP_DP.dp.toPx(), PLOT_BOTTOM_DP.dp.toPx())
         val sc = g.scale
-        val labelSize = 11.sp
+        val labelSize = 12.sp
+        val ticks = if (sc.ticks.size > 4) sc.ticks.filterIndexed { i, _ -> i % 2 == 0 } else sc.ticks
         for (v in sc.ticks) {
             val yy = g.y(v.toDouble())
             drawLine(line, Offset(g.l, yy), Offset(size.width - g.r, yy), strokeWidth = 1.dp.toPx())
+        }
+        for (v in ticks) {
             val text = Math.round(Units.fromCelsius(v.toDouble(), unit)).toString()
-            drawLabel(measurer, text, g.l - 5.dp.toPx(), yy, muted, labelSize, alignRight = true)
+            drawLabel(measurer, text, g.l - 6.dp.toPx(), g.y(v.toDouble()), muted, labelSize, alignRight = true)
         }
         val step = ChartMath.stepMinutes(g.win.span)
-        var m = max(step, (ceil(g.win.start / 60 / step) * step).toInt())
-        while (m * 60 <= g.win.end) {
-            drawLabel(measurer, Format.duration(context, m * 60.0), g.x(m * 60.0), size.height - 10.dp.toPx(), muted, labelSize, center = true)
-            m += step
+        val baseY = size.height - 11.dp.toPx()
+        val startMs = data.startMs
+        if (startMs == null) {
+            var m = max(step, (ceil(g.win.start / 60 / step) * step).toInt())
+            while (m * 60 <= g.win.end) {
+                drawLabel(measurer, Format.duration(context, m * 60.0), g.x(m * 60.0), baseY, muted, labelSize, center = true)
+                m += step
+            }
+        } else {
+            // clock times at whole multiples of the step, in the phone's time zone
+            val stepSec = step * 60L
+            val offset = TimeZone.getDefault().getOffset(startMs) / 1000L
+            val startSec = startMs / 1000L + offset
+            var k = ceil((startSec + g.win.start) / stepSec).toLong()
+            while (k * stepSec - startSec <= g.win.end) {
+                val t = (k * stepSec - startSec).toDouble()
+                drawLabel(measurer, Format.clock(context, startMs + (t * 1000).toLong()), g.x(t), baseY, muted, labelSize, center = true)
+                k++
+            }
         }
         clipRect(left = g.l, top = 0f, right = size.width - g.r, bottom = size.height) {
-            fun hline(v: Double, color: Color, dash: FloatArray?) {
-                drawLine(color, Offset(g.l, g.y(v)), Offset(size.width - g.r, g.y(v)), strokeWidth = 1.5.dp.toPx(), pathEffect = dash?.let { PathEffect.dashPathEffect(it, 0f) })
+            fun hline(v: Double, color: Color, dash: FloatArray?, w: Float) {
+                drawLine(color, Offset(g.l, g.y(v)), Offset(size.width - g.r, g.y(v)), strokeWidth = w, pathEffect = dash?.let { PathEffect.dashPathEffect(it, 0f) })
             }
-            data.goalC?.let { hline(it, ink, null) }
-            data.pullC?.let { hline(it, accent, floatArrayOf(5.dp.toPx(), 4.dp.toPx())) }
+            if (style.fill != null) drawFill(g, data.samples, style.fill, size.height - g.b)
+            data.goalC?.let { hline(it, ink.copy(alpha = 0.75f), null, 1.5.dp.toPx()) }
+            data.pullC?.let { hline(it, accent, floatArrayOf(8.dp.toPx(), 6.dp.toPx()), 2.dp.toPx()) }
             data.pullT?.takeIf { it in g.win }?.let {
                 drawLine(muted, Offset(g.x(it), g.t), Offset(g.x(it), size.height - g.b), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()), 0f))
             }
             if (data.forecast.size > 1) {
-                drawCurve(g, data.forecast, accent, 1.5.dp.toPx(), PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f))
+                drawCurve(g, data.forecast, accent, 2.5.dp.toPx(), PathEffect.dashPathEffect(floatArrayOf(1f, 7.dp.toPx()), 0f))
             }
             if (data.samples2.size > 1) drawCurve(g, data.samples2, probe2Color, 1.5.dp.toPx(), null)
-            drawCurve(g, data.samples, accent, 2.5.dp.toPx(), null)
+            drawCurve(g, data.samples, accent, style.curveWidth.toPx(), null)
             val last = data.samples.last()
-            if (last.t in g.win) drawCircle(accent, 4.dp.toPx(), Offset(g.x(last.t), g.y(last.c)))
+            if (last.t in g.win) {
+                drawCircle(accent.copy(alpha = 0.3f), 10.dp.toPx(), Offset(g.x(last.t), g.y(last.c)))
+                drawCircle(accent, 5.dp.toPx(), Offset(g.x(last.t), g.y(last.c)))
+            }
             for (n in data.notes) {
                 if (n.t !in g.win) continue
                 val xx = g.x(n.t); val base = size.height - g.b
@@ -305,14 +372,44 @@ fun CookChart(
                 drawCircle(noteColor, 5.dp.toPx(), Offset(xx, base))
             }
         }
+        if (style.lineLabels) {
+            val right = size.width - g.r - 6.dp.toPx()
+            data.goalC?.let {
+                val l = measurer.measure(goalWord + " " + Format.deg(it, unit), TextStyle(color = ink, fontSize = labelSize, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+                drawText(l, topLeft = Offset(right - l.size.width, g.y(it) - l.size.height - 2.dp.toPx()))
+            }
+            data.pullC?.let {
+                val l = measurer.measure(pullWord + " " + Format.deg(it, unit), TextStyle(color = accent, fontSize = labelSize, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+                drawText(l, topLeft = Offset(right - l.size.width, g.y(it) + 3.dp.toPx()))
+            }
+            if (data.samples2.size > 1) {
+                val e = data.samples2.last()
+                if (e.t in g.win) {
+                    val l = measurer.measure(probe2Word, TextStyle(color = probe2Color, fontSize = labelSize))
+                    drawText(l, topLeft = Offset(minOf(g.x(e.t) + 6.dp.toPx(), size.width - g.r - l.size.width), g.y(e.c) - l.size.height - 4.dp.toPx()))
+                }
+            }
+        }
     }
+}
+
+private fun DrawScope.drawFill(g: Geo, pts: List<Sample>, color: Color, bottom: Float) {
+    val from = max(0, pts.indexOfLast { it.t < g.win.start })
+    val to = pts.indexOfFirst { it.t > g.win.end }.let { if (it < 0) pts.lastIndex else it }
+    if (to <= from) return
+    val path = Path()
+    path.moveTo(g.x(pts[from].t), bottom)
+    for (i in from..to) path.lineTo(g.x(pts[i].t), g.y(pts[i].c))
+    path.lineTo(g.x(pts[to].t), bottom)
+    path.close()
+    drawPath(path, Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), startY = g.t, endY = bottom))
 }
 
 /** A small chart for history rows: only the measured line and the goal. */
 @Composable
 fun MiniChart(samples: List<Sample>, goalC: Double?, modifier: Modifier = Modifier) {
     if (samples.size < 2) return
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.secondary
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(modifier) {
         val g = geo(ChartData(samples, goalC), ChartViewport(), size.width, size.height, 2.dp.toPx(), 2.dp.toPx(), 2.dp.toPx(), 2.dp.toPx())

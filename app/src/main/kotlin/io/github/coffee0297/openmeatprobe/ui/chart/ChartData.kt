@@ -23,5 +23,6 @@ fun liveChartData(s: ControllerState): ChartData? {
         remainingSec = rem,
         notes = s.notes,
         samples2 = s.samples2,
+        startMs = c.startMs,
     )
 }

@@ -200,7 +200,7 @@ class CookService : Service() {
                 nm.cancel(Notifications.ALARM_ID)
             } else {
                 player?.start(a.loops)
-                nm.notify(Notifications.ALARM_ID, Notifications.alarm(lctx, a, AlertText.text(lctx, a, unit)))
+                nm.notify(Notifications.ALARM_ID, Notifications.alarm(lctx, a, AlertText.title(lctx, a, unit), AlertText.text(lctx, a, unit)))
             }
         }
     }

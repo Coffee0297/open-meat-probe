@@ -1,5 +1,16 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextAlign
+import io.github.coffee0297.openmeatprobe.core.Presets
+import io.github.coffee0297.openmeatprobe.ui.PresetText
+import io.github.coffee0297.openmeatprobe.ui.components.CutImage
+import io.github.coffee0297.openmeatprobe.ui.components.MainButton
+import io.github.coffee0297.openmeatprobe.ui.components.Panel
+import io.github.coffee0297.openmeatprobe.ui.components.SectionTitle
+import io.github.coffee0297.openmeatprobe.ui.components.SideButton
+import io.github.coffee0297.openmeatprobe.ui.components.SubScreen
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
@@ -68,50 +79,50 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
     }
     var confirmDelete by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<CookNote?>(null) }
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.detail_title), modifier = Modifier.semantics { heading() }) },
-            navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                }
-            },
-        )
-    }) { padding ->
+    val danish = PresetText.isDanish()
+    SubScreen(stringResource(R.string.detail_title), onBack) { padding ->
         val l = loaded
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 8.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (l == null) return@Column
             val c = l.cook
-            Text(Format.dateTime(context, c.startMs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("detail_date"))
-            if (c.title.isNotBlank()) Text(c.title, style = MaterialTheme.typography.titleMedium)
-            if (c.ovenC != null || c.goalC != null) {
-                val na = "-"
-                Text(stringResource(R.string.detail_plan, c.ovenC?.let { Format.degUnit(it, unit) } ?: na, c.goalC?.let { Format.degUnit(it, unit) } ?: na))
-            }
-            if (c.pullT != null && c.pullC != null) {
-                Text(stringResource(R.string.detail_pull, Format.degUnit(c.pullC, unit), Format.duration(context, c.pullT)))
-            }
-            if (c.peakC != null && c.riseC != null) {
-                Text(stringResource(R.string.detail_result, Format.degUnit(c.peakC, unit), Format.delta(c.riseC, unit), Format.delta(c.pullRise ?: 0.0, unit)), modifier = Modifier.testTag("detail_result"))
+            val cut = c.foodId?.let(Presets::cut)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                CutImage(cut, 72.dp)
+                Column {
+                    Text(cut?.let { PresetText.name(it, danish) } ?: c.title.ifBlank { stringResource(R.string.detail_title) }, style = MaterialTheme.typography.titleLarge)
+                    Text(Format.dateTime(context, c.startMs), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("detail_date"))
+                }
             }
             if (l.samples.isNotEmpty()) {
-                CookChartBlock(ChartData(l.samples, c.goalC, null, c.pullT, notes = l.notes, samples2 = l.samples2), unit, onNoteClick = { viewing = it })
+                CookChartBlock(ChartData(l.samples, c.goalC, null, c.pullT, notes = l.notes, samples2 = l.samples2, startMs = c.startMs), unit, onNoteClick = { viewing = it })
+            }
+            val facts = buildList {
+                c.ovenC?.let { add(stringResource(R.string.detail_fact_oven) to Format.degUnit(it, unit)) }
+                c.goalC?.let { add(stringResource(R.string.detail_fact_goal) to Format.degUnit(it, unit)) }
+                if (c.pullT != null && c.pullC != null) add(stringResource(R.string.detail_fact_pulled) to stringResource(R.string.detail_pulled_value, Format.degUnit(c.pullC, unit), Format.duration(context, c.pullT)))
+                c.peakC?.let { add(stringResource(R.string.detail_fact_peak) to Format.degUnit(it, unit)) }
+                if (c.riseC != null) add(stringResource(R.string.detail_fact_rise) to stringResource(R.string.detail_rise_value, Format.delta(c.riseC, unit), Format.delta(c.pullRise ?: 0.0, unit)))
+            }
+            if (facts.isNotEmpty()) Panel(Modifier.testTag("detail_facts")) {
+                for ((k, v) in facts) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(k, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.45f))
+                    Text(v, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End, modifier = Modifier.weight(0.55f).then(if (k == stringResource(R.string.detail_fact_rise)) Modifier.testTag("detail_result") else Modifier))
+                }
             }
             PasteurCard(l.samples, PasteurCategory.entries.firstOrNull { it.name == c.category } ?: PasteurCategory.OFF, unit)
-            Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            if (l.notes.isEmpty()) Text(stringResource(R.string.detail_no_notes), style = MaterialTheme.typography.bodyMedium)
-            else NoteList(l.notes, onOpen = { viewing = it })
+            SectionTitle(stringResource(R.string.notes_title))
+            if (l.notes.isEmpty()) Text(stringResource(R.string.detail_no_notes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else NoteList(l.notes, onOpen = { viewing = it }, startMs = c.startMs)
 
-            OutlinedButton(
-                onClick = { Export.share(context, CsvCook(c.startMs, l.samples, c.pullT, l.notes)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("detail_export"),
-            ) { Text(stringResource(R.string.export_csv)) }
-            Button(onClick = { onCookAgain(c) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("cook_again")) {
-                Text(stringResource(R.string.cook_again))
-            }
+            MainButton(stringResource(R.string.cook_again), { onCookAgain(c) }, Modifier.testTag("cook_again"))
+            SideButton(
+                stringResource(R.string.export_csv),
+                { Export.share(context, CsvCook(c.startMs, l.samples, c.pullT, l.notes)) },
+                Modifier.fillMaxWidth().testTag("detail_export"),
+            )
             TextButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("delete_cook")) {
                 Text(stringResource(R.string.delete_cook), color = MaterialTheme.colorScheme.error)
             }
@@ -132,6 +143,7 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
                     dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
                 )
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
     viewing?.let { NoteViewDialog(it, onDismiss = { viewing = null }) }

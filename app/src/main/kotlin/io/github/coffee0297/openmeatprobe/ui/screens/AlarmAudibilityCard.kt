@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,8 +33,15 @@ fun AlarmAudibilityCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var problems by remember { mutableStateOf(AlarmAudibility.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { problems = AlarmAudibility.read(context) }
+    AlarmAudibilityContent(problems, modifier)
+}
+
+/** The stateless card: one line and one button per problem. */
+@Composable
+fun AlarmAudibilityContent(problems: List<AlarmProblem>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     if (problems.isEmpty()) return
-    Card(modifier.fillMaxWidth().testTag("alarm_audibility"), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+    OmpCard(modifier.fillMaxWidth().testTag("alarm_audibility"), container = MaterialTheme.colorScheme.errorContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in problems) {
                 Text(

@@ -55,4 +55,8 @@ object Format {
         val r = Math.round(v * 10) / 10.0
         return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
     }
+
+    /** [field] with the decimal mark of the language in use (comma in Danish), for what is shown in a text field. */
+    fun localField(v: Double?): String =
+        field(v).replace('.', java.text.DecimalFormatSymbols.getInstance(java.util.Locale.getDefault()).decimalSeparator)
 }

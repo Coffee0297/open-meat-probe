@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import io.github.coffee0297.openmeatprobe.ui.components.OmpCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -42,7 +42,7 @@ fun BaseControlsCard(state: ControllerState, controller: CookController, modifie
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("base_note_" + c.name),
         )
     }
-    Card(modifier.fillMaxWidth().testTag("base_card")) {
+    OmpCard(modifier.fillMaxWidth().testTag("base_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.base_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (base == null) { Text(stringResource(R.string.base_wait)); return@Column }
@@ -57,7 +57,6 @@ fun BaseControlsCard(state: ControllerState, controller: CookController, modifie
                 FilterChip(selected = base.unitF, onClick = { controller.setBaseControl(BaseControl.UNIT_F, 1) }, label = { Text(stringResource(R.string.unit_fahrenheit)) }, modifier = Modifier.testTag("base_unit_f"))
             }
             note(BaseControl.UNIT_F)
-            Text(stringResource(R.string.base_timer_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("base_timer_hint"))
         }
     }
 }

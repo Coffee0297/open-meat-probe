@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -81,15 +82,20 @@ fun PhotoImage(path: String, description: String, size: Dp?, modifier: Modifier 
 
 /** The notes of a cook, one row each: time, text, small photo. Tap a row to open it. */
 @Composable
-fun NoteList(notes: List<CookNote>, onOpen: (CookNote) -> Unit, modifier: Modifier = Modifier) {
+fun NoteList(notes: List<CookNote>, onOpen: (CookNote) -> Unit, modifier: Modifier = Modifier, startMs: Long? = null) {
+    val context = LocalContext.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (n in notes.sortedBy { it.t }) {
             val time = Format.elapsed(n.t)
+            val clock = startMs?.let { Format.clock(context, it + (n.t * 1000).toLong()) }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onOpen(n) }.testTag("note_row"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                Column(Modifier.widthIn(min = 56.dp)) {
+                    Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    if (clock != null) Text(stringResource(R.string.note_clock, clock), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(n.text.ifBlank { stringResource(R.string.note_photo_attached) }, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 n.photo?.let { PhotoImage(it, stringResource(R.string.note_photo_description, time), 48.dp) }
             }

@@ -41,7 +41,7 @@ object HeroText {
         PlanHint.NeedWeight -> c.getString(R.string.plan_need_weight)
         PlanHint.TargetOnly -> c.getString(R.string.plan_target_only)
         is PlanHint.Ready -> {
-            val base = c.getString(R.string.plan_ready, Format.delta(h.riseC, u, 1), Format.deg(h.pullC, u), Format.deg(h.goalC, u))
+            val base = if (h.riseC > 0.5) c.getString(R.string.plan_rises, Format.delta(h.riseC, u, 0)) else c.getString(R.string.plan_no_carry)
             if (h.adjusted) base + " " + c.getString(R.string.plan_adjusted_suffix) else base
         }
     }

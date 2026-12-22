@@ -19,7 +19,11 @@ object AlarmAudibility {
         if (!notificationsEnabled || channelBlocked) add(AlarmProblem.NOTIFICATIONS_OFF)
     }
 
+    /** A test seam: the screenshot scenes show a phone with nothing wrong (a test device has the alarm volume at 0). */
+    @Volatile var testOverride: List<AlarmProblem>? = null
+
     fun read(context: Context): List<AlarmProblem> {
+        testOverride?.let { return it }
         val audio = context.getSystemService(AudioManager::class.java)
         val nm = context.getSystemService(NotificationManager::class.java)
         val channel = nm?.getNotificationChannel(Notifications.ALARM_CHANNEL)

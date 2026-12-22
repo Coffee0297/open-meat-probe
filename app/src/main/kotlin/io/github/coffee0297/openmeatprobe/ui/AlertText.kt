@@ -22,4 +22,19 @@ object AlertText {
             AlertKind.CUSTOM -> if (a.label.isNullOrBlank()) context.getString(R.string.alert_custom) else context.getString(R.string.alert_custom_labelled, a.label)
         }
     }
+
+    /** The short headline of an alarm: what matters first (also the title of its notification). */
+    fun title(context: Context, a: AlarmInfo, unit: TempUnit = TempUnit.C): String {
+        val t = Format.deg(a.tempC?.toDouble() ?: 0.0, unit)
+        return when (a.kind) {
+            AlertKind.PULL -> context.getString(R.string.alert_title_pull, t)
+            AlertKind.FIVE_MINUTES -> context.getString(R.string.alert_title_five_minutes)
+            AlertKind.SIGNAL_LOST -> context.getString(R.string.alert_title_signal_lost)
+            AlertKind.CONNECTION_LOST -> context.getString(R.string.alert_title_connection_lost)
+            AlertKind.LOW_BATTERY -> context.getString(R.string.alert_title_low_battery)
+            AlertKind.DEVICE_ALARM -> context.getString(R.string.alert_title_device_alarm)
+            AlertKind.REST_PEAK -> context.getString(R.string.alert_title_rest_peak, t)
+            AlertKind.CUSTOM -> if (a.label.isNullOrBlank()) context.getString(R.string.alert_title_custom) else a.label
+        }
+    }
 }

@@ -29,7 +29,7 @@ import kotlin.math.exp
 class Scripted(val controller: CookController, val state: ControllerState)
 
 /** The plan most scenes cook: a 1.8 kg round roast at 160 C, finished temperature 54 C. */
-val ROAST_PLAN = CookPlan(ovenC = 160.0, goalC = 54.0, shape = Shape.ROUND, weightKg = 1.8, rest = RestMethod.FOIL)
+val ROAST_PLAN = CookPlan(ovenC = 160.0, goalC = 54.0, shape = Shape.ROUND, weightKg = 1.8, rest = RestMethod.FOIL, foodId = "beef_roast")
 
 /**
  * Drives the real [CookController] with the test [FakeLink] and a virtual clock, the way the controller tests do,

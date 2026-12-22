@@ -65,9 +65,9 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
                 onHistory = { nav.navigate(Routes.HISTORY) },
                 onConnect = { nav.navigate(Routes.SCAN) },
                 onSimulate = { container.startSimulated() },
-                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onPlan = { nav.navigate(Routes.PLAN) },
+                onOpenCook = { id -> nav.navigate("${Routes.DETAIL}/$id") },
             )
         }
         composable(Routes.SCAN) {
@@ -82,6 +82,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
                 unit = settings.unit,
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onHistory = { nav.navigate(Routes.HISTORY) },
                 fullScreenHintSeen = settings.fullScreenHintSeen,
             )
         }
@@ -100,7 +101,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
                 },
             )
         }
-        composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack() }, onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) }) }
         composable(Routes.PLAN) { PlanScreen(settings.unit, onBack = { nav.popBackStack() }) }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
     }

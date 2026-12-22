@@ -68,16 +68,16 @@ object Notifications {
     fun stopped(context: Context): Notification =
         NotificationCompat.Builder(context, STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(context.getString(R.string.notification_stopped_title))
             .setContentText(context.getString(R.string.notification_stopped))
             .setAutoCancel(true)
             .setContentIntent(openApp(context, false))
             .build()
 
-    fun alarm(context: Context, alarm: AlarmInfo, text: String): Notification {
+    fun alarm(context: Context, alarm: AlarmInfo, title: String, text: String): Notification {
         val b = NotificationCompat.Builder(context, ALARM_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

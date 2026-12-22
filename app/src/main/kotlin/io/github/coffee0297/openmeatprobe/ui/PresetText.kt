@@ -10,6 +10,9 @@ import io.github.coffee0297.openmeatprobe.core.SafetyText
 
 /** String resources for the preset enums, and the cut name in the language in use. */
 object PresetText {
+    @androidx.compose.runtime.Composable
+    fun isDanish(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "da"
+
     fun name(c: FoodCut, danish: Boolean): String = if (danish) c.nameDa else c.nameEn
 
     @StringRes fun group(g: FoodGroup) = when (g) {

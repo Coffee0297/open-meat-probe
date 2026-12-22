@@ -41,7 +41,7 @@ object Palette {
 /** One hero colour with its text colours. [onMuted] is a solid colour (not a transparency) so its contrast can be computed. */
 @Immutable
 class HeroColors(val container: Color, val on: Color) {
-    val onMuted: Color = lerp(container, on, 0.86f)
+    val onMuted: Color = lerp(container, on, 0.93f)
     /** The take-out and goal lines and the translucent fill under the curve. */
     val fill: Color = on.copy(alpha = 0.18f)
     val isDark: Boolean get() = Contrast.luminance(container) < 0.18

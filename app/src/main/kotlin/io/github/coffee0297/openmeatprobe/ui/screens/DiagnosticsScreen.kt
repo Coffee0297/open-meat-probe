@@ -1,5 +1,10 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.foundation.layout.*
+import io.github.coffee0297.openmeatprobe.ui.components.MainButton
+import io.github.coffee0297.openmeatprobe.ui.components.Panel
+import io.github.coffee0297.openmeatprobe.ui.components.SectionTitle
+import io.github.coffee0297.openmeatprobe.ui.components.SubScreen
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
@@ -52,40 +57,33 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val state by context.container.controller.state.collectAsStateWithLifecycle()
     val newestFirst = remember(log) { log.asReversed() }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.diagnostics_title), modifier = Modifier.semantics { heading() }) },
-            navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                }
-            },
-        )
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
+    SubScreen(stringResource(R.string.diagnostics_title), onBack) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MainButton(
+                stringResource(R.string.share_diagnostics),
+                {
                     val text = DiagnosticsReport.build(
                         log, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(),
                         android.os.Build.VERSION.RELEASE, android.os.Build.VERSION.SDK_INT,
                     )
                     DiagnosticsReport.share(context, text)
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("share_diagnostics"),
-            ) {
-                Icon(Icons.Default.Share, contentDescription = null)
-                Text(stringResource(R.string.share_diagnostics), modifier = Modifier.padding(start = 8.dp))
-            }
-            Text(stringResource(R.string.diagnostics_intro), style = MaterialTheme.typography.bodyMedium)
+                Modifier.testTag("share_diagnostics"),
+            )
+            Text(stringResource(R.string.diagnostics_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val base = state.cook.base
             if (base != null) {
-                Text(stringResource(R.string.probe_count_line, base.probeCount), modifier = Modifier.testTag("probe_count"))
-                if (base.probeCount != 1) Text(pluralStringResource(R.plurals.probe_variant_hint, base.probeCount, base.probeCount), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("variant_hint_diag"))
+                Panel {
+                    SectionTitle(stringResource(R.string.diagnostics_group_thermometer))
+                    Text(stringResource(R.string.probe_count_line, base.probeCount), modifier = Modifier.testTag("probe_count"))
+                    if (base.probeCount != 1) Text(pluralStringResource(R.plurals.probe_variant_hint, base.probeCount, base.probeCount), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("variant_hint_diag"))
+                }
             }
-            if (newestFirst.isEmpty()) Text(stringResource(R.string.diagnostics_empty))
+            SectionTitle(stringResource(R.string.diagnostics_group_packets))
+            if (newestFirst.isEmpty()) Text(stringResource(R.string.diagnostics_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.fillMaxSize().testTag("frame_list")) {
                 items(newestFirst, key = { it.id }) { e ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("frame_row")) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("frame_row")) {
                         val dir = stringResource(
                             when (e.direction) {
                                 LogDirection.IN -> R.string.direction_in
@@ -93,11 +91,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                                 LogDirection.NOTE -> R.string.direction_note
                             },
                         )
-                        Text("${timeFormat.format(Date(e.atMs))}  $dir", style = MaterialTheme.typography.labelSmall)
+                        Text("${timeFormat.format(Date(e.atMs))}  $dir", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         if (e.hex.isNotEmpty()) Text(e.hex, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
-                        Text(FrameText.describe(context, e), style = MaterialTheme.typography.bodySmall)
+                        Text(FrameText.describe(context, e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
