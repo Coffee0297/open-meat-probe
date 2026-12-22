@@ -159,7 +159,7 @@ fun StegTab(
 
             when (cook.phase) {
                 Phase.COOKING -> if (!takeOutAlarm) MainButton(
-                    stringResource(R.string.meat_is_out), controller::markPulled, Modifier.testTag("mark_pulled"), enabled = cook.samples.isNotEmpty(),
+                    stringResource(if (state.plan.neutralFood) R.string.food_is_out else R.string.meat_is_out), controller::markPulled, Modifier.testTag("mark_pulled"), enabled = cook.samples.isNotEmpty(),
                 )
                 Phase.RESTING -> SideButton(stringResource(R.string.undo_pull), controller::undoPull, Modifier.fillMaxWidth().testTag("undo_pull"))
                 Phase.DONE -> {
