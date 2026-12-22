@@ -55,6 +55,8 @@ data class CookEntity(
     val riseC: Double? = null,
     /** The user started another cook (or this one was thrown away); it will not be resumed. */
     val ended: Boolean = false,
+    /** The calibration factor before this cook's rest taught a new one (null: it taught nothing); lets Undo work after a restart. */
+    val calibPrev: Double? = null,
 )
 
 @Entity(
@@ -137,6 +139,7 @@ interface CookDao {
     fun summaries(): Flow<List<CookSummary>>
 
     @Query("SELECT * FROM note WHERE photoPath IS NOT NULL AND cookId = :id") suspend fun notesWithPhotos(id: Long): List<NoteEntity>
+    @Query("SELECT photoPath FROM note WHERE photoPath IS NOT NULL") suspend fun allPhotoPaths(): List<String>
     @Query("DELETE FROM cook WHERE id = :id") suspend fun deleteCook(id: Long)
 }
 
@@ -162,9 +165,16 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** Version 4: the calibration factor before a cook's rest taught a new one (for Undo after a restart). */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `cook` ADD COLUMN `calibPrev` REAL")
+    }
+}
+
 @Database(
     entities = [CalibrationEntity::class, CookEntity::class, ReadingEntity::class, NoteEntity::class, CustomAlertEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -175,6 +185,6 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val NAME = "open-meat-probe.db"
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }

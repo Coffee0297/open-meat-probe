@@ -34,7 +34,7 @@ class Milestone6ControllerTest {
                 override fun gatt(): ThermometerLink = fake
                 override fun simulated(): ThermometerLink = fake
             },
-            wallClock = Clock { scope.currentTime }, cooks = dao,
+            holdFirstFrame = false, wallClock = Clock { scope.currentTime }, cooks = dao,
         )
         val state get() = controller.state.value
     }

@@ -29,7 +29,7 @@ class ContactLimitsTest {
                 override fun gatt(): ThermometerLink = fake
                 override fun simulated(): ThermometerLink = fake
             },
-            wallClock = Clock { scope.currentTime }, cooks = FakeCookDao(),
+            holdFirstFrame = false, wallClock = Clock { scope.currentTime }, cooks = FakeCookDao(),
         )
         val state get() = controller.state.value
     }
@@ -67,7 +67,7 @@ class ContactLimitsTest {
         advanceTimeBy(11_000); assertFalse(r.state.active)
     }
 
-    @Test fun a_connection_that_never_got_a_frame_is_not_given_up() = runTest {
+    @Test fun a_connection_started_by_hand_that_never_got_a_frame_is_not_given_up() = runTest {
         val r = connected()
         advanceTimeBy(30 * 60_000L)
         assertTrue(r.state.active)

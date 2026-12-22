@@ -29,7 +29,7 @@ class CookPersistenceTest {
                 override fun gatt(): ThermometerLink = link
                 override fun simulated(): ThermometerLink = SimLink(link, true)
             },
-            wallClock = Clock { scope.currentTime + clockOffset }, cooks = dao,
+            holdFirstFrame = false, wallClock = Clock { scope.currentTime + clockOffset }, cooks = dao,
         )
     }
 

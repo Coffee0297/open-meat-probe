@@ -13,10 +13,13 @@ class StatusModelTest {
     private val probe = Frames.parseFrame(probeFrame(23)) as InFrame.Probe
 
     private fun st(link: LinkState, stale: Boolean, p: InFrame.Probe? = probe, at: Long? = 1000, rem: Double? = 600.0) =
-        ControllerState(link = link, cook = CookState(probe = p), remainingSec = rem, stale = stale, lastFrameMs = at)
+        ControllerState(link = link, cook = CookState(probe = p), remainingSec = rem, stale = stale, lastFrameMs = at, live = link == LinkState.CONNECTED && !stale)
 
     @Test fun live_shows_the_core_and_the_time_left() =
         assertEquals(StatusModel.Live(23, 600.0), StatusModel.of(st(LinkState.CONNECTED, false)))
+
+    @Test fun connecting_never_shows_an_old_reading_or_time_left_as_current() =
+        assertEquals(StatusModel.Waiting(), StatusModel.of(st(LinkState.CONNECTING, false)))
 
     @Test fun reconnecting_is_lost_with_the_last_reading_and_no_time_left() =
         assertEquals(StatusModel.Lost(23, 1000, false), StatusModel.of(st(LinkState.RECONNECTING, true)))
