@@ -1,6 +1,10 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import io.github.coffee0297.openmeatprobe.ui.CutArt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -244,14 +248,18 @@ private fun CutRow(c: FoodCut, danish: Boolean, unit: TempUnit, tag: String, onC
     FoodRow(PresetText.name(c, danish), c, temps, Modifier.testTag(tag), onClick, secondary = other.takeIf { !it.equals(PresetText.name(c, danish), true) })
 }
 
-/** One row of at least 48 dp: room for a picture (a plain placeholder until the illustrations exist), the name, the temperatures. */
+/** One row of at least 48 dp: room for a picture (the cut's drawing, a letter when there is none), the name, the temperatures. */
 @Composable
 private fun FoodRow(name: String, c: FoodCut?, temps: String, modifier: Modifier, onClick: () -> Unit, secondary: String? = null) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        val art = c?.let { CutArt.res(it.illustration) }
+        if (art != null) {
+            // decorative: the name next to it already says what it is
+            Image(painterResource(art), contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape))
+        } else Box(
             Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).clearAndSetSemantics { },
             contentAlignment = Alignment.Center,
         ) { Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium) }
