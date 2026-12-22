@@ -28,6 +28,16 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     phone and leave it for two hours. The ongoing notification keeps updating; the log has no gaps
     over 1 minute; the 5-minute and pull alarms sound and the pull alarm shows full screen over
     the lock screen.
-12. [ ] **Probe 2** (only if you have a two-probe model): both probes show and can be set.
+11. [ ] **Base off, nothing cooking.** Switch the base off with nothing cooking: the notification says
+    *Connection lost* and is gone after about a minute.
+12. [ ] **Base off during a cook.** With a cook running (core risen 3 °C or more), switch the base off:
+    the notification says *Connection lost* with the last reading and time, never a live-looking
+    temperature; the big temperature on the live screen is marked *Last reading, not live*. After
+    10 minutes the notification is replaced by one dismissible message that the cook is saved.
+    *Disconnect* on the notification removes it at once.
+13. [ ] **Swipe the app away while connected.** The notification stays and keeps updating; reopening
+    shows the live cook. **Swipe it away with the base off:** the notification disappears;
+    reopening continues the cook and reconnects.
+14. [ ] **Probe 2** (only if you have a two-probe model): both probes show and can be set.
 
 Report results in the "hardware test" discussion or an issue, with the diagnostics file.

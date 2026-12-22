@@ -1,12 +1,19 @@
 # Changelog
 
-## 0.1.2
+## 0.1.3
 
 - Removed: the base timer control. On real hardware, starting the timer from the app makes the base beep at once (also with 60 s), so
   the alarm bit (status bit6) really means "sounding". The base has no timer buttons and the original app has no timer, so correct use
   is unknown. Use a custom alert on elapsed time. Timer fields are still shown in Diagnostics, and Silence still stops a running timer.
 - The first writes are confirmed on a real thermometer: alarm temperature of probe 1, sound, display unit and timer (value, start, stop;
   seconds). Silencing a sounding alarm, sync/version requests and probe 2 are still untested.
+- Fixed: when the base is switched off the ongoing notification no longer shows an old temperature as live. It says "Connection lost"
+  with the last reading and its time, has a Disconnect action, and the live screen marks the big temperature as the last reading.
+- The app stops looking for a silent thermometer by itself: after 1 minute with no cook in progress (everything removed, nothing
+  posted), after 10 minutes during a cook (one dismissible message; the cook is saved). A cook in progress is resting, or cooking with
+  the core risen 3 degrees.
+- Swiping the app away keeps monitoring (and the notification) while the thermometer is connected; with the base off, reconnecting,
+  Bluetooth off or the simulator it closes everything. Reopening continues the cook and reconnects.
 
 ## 0.1.1
 
