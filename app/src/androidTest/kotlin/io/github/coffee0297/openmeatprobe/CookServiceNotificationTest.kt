@@ -106,7 +106,12 @@ class CookServiceNotificationTest {
     private fun connectAndCook() {
         instrumentation.runOnMainSync { container.connect("AA:BB:CC:DD:EE:FF") }
         waitFor("status notification") { status() != null }
-        for (t in listOf(20, 22, 25, 30)) { link.now += 20_000; link.probe(t) }
+        // Each frame is handled before the scripted clock moves on, so it gets its own time (the first one is held until the
+        // second confirms it, see ProbeGate). Emitting all four at once would stamp them with the same time and make one reading.
+        for (t in listOf(20, 22, 25, 30)) {
+            link.now += 20_000; link.probe(t)
+            if (t != 20) waitFor("probe $t handled") { container.controller.state.value.cook.probe?.tempC == t }
+        }
         waitFor("live title") { status()?.let { title(it) } == en.getString(R.string.notification_title, "30°C") }
     }
 
