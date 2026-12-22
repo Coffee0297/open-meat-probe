@@ -101,7 +101,11 @@ class CookServiceNotificationTest {
     private fun connectAndCook() {
         instrumentation.runOnMainSync { container.connect("AA:BB:CC:DD:EE:FF") }
         waitFor("status notification") { status() != null }
-        for (t in listOf(20, 22, 25, 30)) { link.now += 20_000; link.probe(t) }
+        // one frame at a time, so each reading gets its own second on the scripted clock (the cook then counts as in progress)
+        for (t in listOf(20, 22, 25, 30)) {
+            link.now += 20_000; link.probe(t)
+            waitFor("reading $t") { container.controller.state.value.cook.probe?.tempC == t }
+        }
         waitFor("live title") { status()?.let { title(it) } == en.getString(R.string.notification_title, "30°C") }
     }
 
