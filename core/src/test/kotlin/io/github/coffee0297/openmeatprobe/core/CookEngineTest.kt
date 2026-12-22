@@ -644,7 +644,7 @@ class CookEngineTest {
         val fired = ArrayList<AlertEvent>()
         for (c in 40..56) { fired += e.onProbe(probe(c), at); at += 30_000 }
         assertTrue(AlertKind.PULL in kinds(fired))
-        val events = e.join(t0 - (gap * 1000).toLong(), oldSamples(10, 20, 30), Phase.COOKING, null, gap, at)
+        val events = e.join(t0 - (gap * 1000).toLong(), oldSamples(10, 20, 30), gap, at)
         assertEquals(listOf(10.0, 20.0, 30.0), e.state.samples.take(3).map { it.c })
         assertEquals(gap, e.state.samples[3].t, 0.0)
         assertEquals(t0 - 3_600_000L, e.state.startMs)
@@ -658,28 +658,73 @@ class CookEngineTest {
         for (c in 40..50) { e.onProbe(probe(c), at); at += 30_000 }
         e.markPulled(at)
         val pulled = e.state.pull!!
-        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), Phase.COOKING, null, 3600.0, at)
+        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), 3600.0, at)
         assertEquals(Phase.RESTING, e.state.phase)
         assertEquals(50.0, e.state.pull!!.c, 0.0)
         assertEquals(pulled.t + 3600.0, e.state.pull!!.t, 0.0)
     }
 
-    @Test fun a_resting_old_cook_keeps_its_take_out_and_judges_the_rest_peak_only_from_readings_after_the_join() {
+    @Test fun a_take_out_pressed_before_joining_still_refuses_learning_across_a_gap_over_180_s() {
         val e = engine(plan.copy(ovenC = 180.0))
         var at = t0
-        for (c in listOf(8, 9, 9)) { e.onProbe(probe(c), at); at += 30_000 }   // raw meat on the probe
-        val oldPull = PullInfo(100.0, 55.0, 5.0)
-        e.join(t0 - 7_200_000L, oldSamples(50, 55, 57, 58, 58), Phase.RESTING, oldPull, 7200.0, at)
+        for (c in 40..50) { e.onProbe(probe(c), at); at += 30_000 }
+        e.markPulled(at)
+        e.join(t0 - 7_200_000L, oldSamples(10, 20, 30), 7200.0, at)
+        for (c in listOf(51, 52, 53)) { at += 30_000; e.onProbe(probe(c), at) }
+        at += 200_000; e.onProbe(probe(54), at)           // a gap over 180 s inside the rest
+        repeat(12) { at += 30_000; e.onProbe(probe(53), at) }
+        assertEquals(Phase.DONE, e.state.phase)
+        assertNull("a gap refuses learning", e.state.calibration)
+    }
+
+    @Test fun a_restored_rest_does_not_turn_done_silently() {
+        val e = engine(plan.copy(ovenC = 180.0))
+        val rest = listOf(50, 54, 55, 56, 56, 56, 55, 55, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54)
+            .mapIndexed { i, c -> Sample(i * 30.0, c.toDouble()) }
+        e.restore(t0, rest, Phase.RESTING, PullInfo(0.0, 50.0, 6.0), null, t0 + 3_000_000L)
         assertEquals(Phase.RESTING, e.state.phase)
-        assertEquals(oldPull, e.state.pull)
-        // minutes of steady readings after the join: the rest peak is judged from them alone, and only after the minimum rest
-        repeat(8) { at += 30_000; e.onProbe(probe(9), at) }
-        assertEquals("the old readings must not finish the rest at once", Phase.RESTING, e.state.phase)
+        val ev = e.onProbe(probe(54), t0 + 3_000_000L)
+        assertEquals(Phase.DONE, e.state.phase)
+        assertTrue("the end of the rest is announced", AlertKind.REST_PEAK in kinds(ev))
+    }
+
+    @Test fun a_first_no_signal_frame_after_a_reconnect_cannot_sound_take_out_or_five_minutes_from_the_old_reading() {
+        val e = engine()
+        ramp(e, 10, 50)                                         // 5 minutes notice has sounded; take-out not yet
+        e.rearm(setOf(AlertKind.FIVE_MINUTES)); e.newConnection()
+        val at = t0 + 41 * 30_000L
+        val ev = e.onProbe(probe(0, status = 4 or 8), at) + e.tick(at + 1000, at, LinkState.CONNECTED)
+        assertFalse(AlertKind.FIVE_MINUTES in kinds(ev)); assertFalse(AlertKind.PULL in kinds(ev))
+        val e2 = engine()
+        ramp(e2, 10, 56); e2.rearm(setOf(AlertKind.PULL)); e2.newConnection()
+        val ev2 = e2.onProbe(probe(0, status = 4 or 8), at) + e2.tick(at + 1000, at, LinkState.CONNECTED)
+        assertFalse(AlertKind.PULL in kinds(ev2))
+    }
+
+    @Test fun a_stopped_signal_lost_does_not_sound_again_only_because_of_a_reconnect() {
+        val e = engine()
+        ramp(e, 10, 14)
+        val at = t0 + 10 * 30_000L
+        assertTrue(AlertKind.SIGNAL_LOST in kinds(e.onProbe(probe(0, status = 4 or 8), at)))   // the user stops it; the flag stays
+        e.newConnection()
+        e.tick(at + 1000, at + 1000, LinkState.CONNECTED)
+        assertFalse(AlertKind.SIGNAL_LOST in kinds(e.onProbe(probe(0, status = 4 or 8), at + 2000)))
+    }
+
+    @Test fun raising_or_removing_the_goal_while_no_reading_is_current_stops_a_sounding_take_out_alarm() {
+        val e = engine()
+        ramp(e, 10, 56)
+        e.newConnection()                                       // the link dropped: no current reading
+        val raised = e.setPlan(plan.copy(goalC = 70.0), t0 + 60 * 30_000L)
+        assertTrue(raised.any { it.kind == AlertKind.PULL && it.cleared })
+        val e2 = engine()
+        ramp(e2, 10, 56); e2.newConnection()
+        assertTrue(e2.setPlan(plan.copy(goalC = null), t0 + 60 * 30_000L).any { it.kind == AlertKind.PULL && it.cleared })
     }
 
     @Test fun joining_with_no_new_reading_puts_the_old_cook_back() {
         val e = engine()
-        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), Phase.COOKING, null, 0.0, t0)
+        e.join(t0 - 3_600_000L, oldSamples(10, 20, 30), 0.0, t0)
         assertEquals(listOf(10.0, 20.0, 30.0), e.state.samples.map { it.c })
         assertEquals(Phase.COOKING, e.state.phase)
     }

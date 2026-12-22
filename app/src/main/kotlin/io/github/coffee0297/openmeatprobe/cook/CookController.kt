@@ -176,11 +176,16 @@ class CookController(
     /** The database id of the cook being stored, known once the first write ran. */
     private class CookRef { @Volatile var id: Long? = null }
 
-    /** What is needed to put a new cook back onto the saved one it may belong to. [inProgress]: it counted as a cook in progress. */
+    /** The saved cook (it was still cooking) that a new cook may be joined onto; [inProgress]: it counted as a cook in progress. */
     private class OldCook(
         val id: Long?, val startMs: Long, val samples: List<Sample>, val samples2: List<Sample>, val notes: List<CookNote>,
-        val phase: Phase, val pull: PullInfo?, val inProgress: Boolean,
+        val inProgress: Boolean, val lastReadingMs: Long?,
     )
+
+    /** A join whose database write failed or could not run: retried with the next publish, after everything was rewritten to the old cook. */
+    private class PendingJoin(val oldId: Long, val temp: CookRef, val shiftSec: Double)
+    private var pendingJoin: PendingJoin? = null
+    private var joinQueued = false
 
     init {
         if (cooks != null) scope.launch {
@@ -220,7 +225,10 @@ class CookController(
         if (cookSimulated) newCook()
         // New meat: a finished cook is never continued; the old one stays in history.
         else if (engine.state.phase == Phase.DONE && engine.state.samples.isNotEmpty()) newCook()
-        else if (oldCook == null && isOldCook()) startNewCookBesideOld()
+        else if (oldCook == null && isOldCook()) {
+            // an old cook that was resting is over: it stays in history as it is and nothing is asked
+            if (engine.state.phase == Phase.COOKING) startNewCookBesideOld() else newCook()
+        }
         attach(factory.gatt())
         autoSession = auto
         link!!.connect(address)
@@ -241,9 +249,11 @@ class CookController(
      */
     private fun startNewCookBesideOld() {
         val c = engine.state
+        val id = cookRef?.id
+        if (cooks != null && id == null) { newCook(); return } // never stored: nothing to join onto
         val old = OldCook(
-            cookRef?.id, c.startMs ?: return, c.samples, samples2.toList(), notes, c.phase, c.pull,
-            ContactPolicy.cookInProgress(c.phase, c.samples),
+            id, c.startMs ?: return, c.samples, samples2.toList(), notes,
+            ContactPolicy.cookInProgress(c.phase, c.samples), lastReadingMs,
         )
         resetCook(markEnded = false)
         oldCook = old
@@ -251,7 +261,13 @@ class CookController(
     }
 
     /** "New cook" in the question: only closes it. The saved cook stays in history as it was. */
-    fun keepAsNewCook() { dropOldCook(); publish() }
+    fun keepAsNewCook() {
+        dropOldCook()
+        // with no reading yet nothing has ended the saved cook in the database: do it, so it is not offered again
+        val dao = cooks
+        if (dao != null && engine.state.samples.isEmpty()) writes.trySend { dao.endOpenCooks(); wrote() }
+        publish()
+    }
 
     private fun dropOldCook() { oldCook = null; engine.alsoInProgress = false }
 
@@ -268,24 +284,43 @@ class CookController(
         val old = oldCook ?: return
         val now = nowMs()
         val mine = engine.state
-        val shift = mine.startMs?.let { (it - old.startMs) / 1000.0 } ?: 0.0
+        // whole seconds, like every other sample time
+        val shift = mine.startMs?.let { Units.jsRound((it - old.startMs) / 1000.0).toDouble() } ?: 0.0
         val temp = cookRef
         dropOldCook()
-        apply(engine.join(old.startMs, old.samples, old.phase, old.pull, shift, now))
+        apply(engine.join(old.startMs, old.samples, shift, now))
         if (engine.state.phase != Phase.COOKING) afterTakeOut()
         val merged2 = old.samples2 + samples2.map { Sample(it.t + shift, it.c) }
         samples2.clear(); samples2.addAll(merged2)
         notes = old.notes + notes.map { it.copy(t = it.t + shift) }
-        if (old.id == null) return // nothing was stored for the saved cook: the new cook's own rows carry on
-        val c = engine.state
-        val ref = CookRef().also { it.id = old.id }
-        cookRef = ref
-        persistedSamples = c.samples.size; persistedLast = c.samples.lastOrNull()
-        persistedSamples2 = samples2.size; persistedLast2 = samples2.lastOrNull()
-        val row = rowOf(old.id)
-        persistedRow = row
-        val dao = cooks
-        if (dao != null && temp != null) writes.trySend { temp.id?.let { dao.joinCook(row, it, shift) }; wrote() }
+        if (mine.samples.isEmpty()) lastReadingMs = old.lastReadingMs
+        val oldId = old.id ?: return // no database: memory only
+        cookRef = CookRef().also { it.id = oldId }
+        resyncStored()
+        pendingJoin = temp?.let { PendingJoin(oldId, it, shift) }
+    }
+
+    /** What the database holds is no longer known to match memory: everything is written again to the cook being stored (replace makes that safe). */
+    private fun resyncStored() {
+        persistedSamples = 0; persistedLast = null; persistedSamples2 = 0; persistedLast2 = null; persistedRow = null
+    }
+
+    /** Moves the temporary cook onto the saved one in the database; on failure everything is written again and the move is retried. */
+    private fun queueJoin(dao: CookDao, pj: PendingJoin) {
+        joinQueued = true
+        writes.trySend {
+            val tempId = pj.temp.id
+            try {
+                if (tempId != null) dao.joinCook(rowOf(pj.oldId), tempId, pj.shiftSec)
+                else resyncStored() // the temporary cook never reached the database: its readings are written to the saved cook from memory
+                pendingJoin = null; joinQueued = false
+                wrote()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                resyncStored(); joinQueued = false // the next publish writes everything again and queues the move again
+                throw e
+            }
+        }
     }
 
     /** The app is open (true) or in the background (false): a hand-started connection that never heard anything is only given up in the background. */
@@ -787,6 +822,7 @@ class CookController(
             persistedSamples2 = 0; persistedLast2 = null
             writes.trySend { dao.endOpenCooks(); wrote() }
         }
+        pendingJoin?.let { if (!joinQueued) queueJoin(dao, it) }
         val row = rowOf(ref.id)
         // A finished cook keeps the plan it was finished with: editing the plan afterwards must not rewrite it.
         val frozen = persistedRow?.phase == Phase.DONE.name && c.phase == Phase.DONE

@@ -79,7 +79,16 @@ class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
     override suspend fun moveReadings(from: Long, to: Long, dt: Double) {
         val moved = readings.filter { it.cookId == from }
         readings.removeAll(moved)
-        for (x in moved) readings += x.copy(cookId = to, t = x.t + dt)
+        for (x in moved) {
+            readings.removeAll { it.cookId == to && it.probe == x.probe && it.t == x.t + dt }
+            readings += x.copy(cookId = to, t = x.t + dt)
+        }
+    }
+    /** Makes the next [joinCook] fail as a whole (a transaction rolls back), like a full disk. */
+    var failJoinOnce = false
+    override suspend fun joinCook(old: io.github.coffee0297.openmeatprobe.data.CookEntity, tempId: Long, shiftSec: Double) {
+        if (failJoinOnce) { failJoinOnce = false; error("disk full") }
+        super.joinCook(old, tempId, shiftSec)
     }
     override suspend fun moveNotes(from: Long, to: Long, dt: Double) {
         val moved = notes.filter { it.cookId == from }

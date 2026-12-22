@@ -167,24 +167,61 @@ class ReviewFixesControllerTest {
         assertNull(r.state.alarm)
     }
 
-    @Test fun a_resting_old_cook_keeps_its_take_out_and_gets_no_take_out_alarm_when_continued() = runTest {
-        val r = oldCookRig(this, phase = "RESTING")
-        for (c in 30..41) { r.wait(30); r.frame(c) }
-        assertEquals(AlertKind.PULL, r.state.alarm?.kind)             // the new cook is a normal cook
-        r.controller.continueCook(); runCurrent()
-        assertEquals(Phase.RESTING, r.state.cook.phase)
-        assertEquals(30.0, r.state.cook.pull!!.c, 0.0)
-        assertNull(r.state.alarm)
-        assertEquals("RESTING", r.dao.cooks.getValue(1L).phase)
+    @Test fun an_old_cook_that_was_resting_is_closed_into_history_and_nothing_is_asked() = runTest {
+        val dao = FakeCookDao(); openCook(dao, listOf(10.0, 20.0, 30.0), "RESTING")
+        val r = Rig(this, dao = dao, address = "AA")
+        r.controller.resume(); advanceTimeBy(40 * 60_000L)
+        assertTrue(r.controller.autoReconnect()); runCurrent()
+        assertFalse(r.state.oldCookChoice)
+        assertTrue(r.state.cook.samples.isEmpty())
+        assertEquals("RESTING", dao.cooks.getValue(1L).phase)           // as it was: no peak, no learning
+        assertTrue(dao.cooks.getValue(1L).ended)
+        r.frame(45)                                                      // treated as not in progress: ends silently after 1 minute
+        r.wait(70)
+        assertFalse(r.state.active); assertNull(r.state.alarm)
+        assertEquals(3, dao.readings(1L).size)
     }
 
-    @Test fun a_rest_is_judged_only_from_readings_after_joining() = runTest {
-        val r = oldCookRig(this, phase = "RESTING")
-        r.frame(8); r.wait(30); r.frame(8)                             // raw meat on the probe
+    @Test fun joined_times_are_whole_seconds() = runTest {
+        val r = oldCookRig(this)
+        advanceTimeBy(500)
+        r.frame(33); r.wait(20); r.frame(34)
         r.controller.continueCook(); runCurrent()
-        repeat(12) { r.wait(30); r.frame(9) }
-        assertEquals(Phase.RESTING, r.state.cook.phase)
-        assertNull(r.state.alarm)
+        assertTrue(r.state.cook.samples.all { it.t == Math.rint(it.t) })
+        assertTrue(r.dao.readings(1L).all { it.t == Math.rint(it.t) })
+    }
+
+    @Test fun a_failed_join_keeps_memory_and_database_in_agreement_and_retries_without_losing_or_doubling_readings() = runTest {
+        val r = oldCookRig(this)
+        r.frame(33); r.wait(20); r.frame(34)
+        r.controller.addNote("Turned"); runCurrent()
+        r.dao.failJoinOnce = true
+        r.controller.continueCook(); runCurrent()
+        r.wait(5); r.wait(5)                                              // the next publishes write everything again and retry the move
+        assertFalse(r.state.storageError)
+        assertEquals(1, r.dao.cooks.size)
+        assertEquals(listOf(10.0, 20.0, 30.0, 33.0, 34.0), r.dao.readings(1L).map { it.c })
+        assertEquals(r.state.cook.samples.map { it.t }, r.dao.readings(1L).map { it.t })
+        assertEquals(1L, r.dao.notes.single().cookId)
+        r.wait(20); r.frame(35)
+        assertEquals(6, r.dao.readings(1L).size)
+    }
+
+    @Test fun continuing_before_any_reading_still_saves_the_plan_and_restores_the_last_reading_time() = runTest {
+        val r = oldCookRig(this)
+        val lastAt = 60_000L                                              // the saved cook's last reading
+        r.controller.setPlan(r.state.plan.copy(goalC = 66.0))
+        r.controller.continueCook(); runCurrent()
+        assertEquals(66.0, r.dao.cooks.getValue(1L).goalC!!, 0.0)
+        assertEquals(lastAt, r.state.lastReadingMs)
+        assertFalse(r.dao.cooks.getValue(1L).ended)
+    }
+
+    @Test fun new_cook_before_any_reading_closes_the_old_cook_in_the_database() = runTest {
+        val r = oldCookRig(this)
+        r.controller.keepAsNewCook(); runCurrent()
+        assertTrue(r.dao.cooks.getValue(1L).ended)
+        assertNull(r.dao.openCook())
     }
 
     @Test fun new_cook_answer_only_closes_the_question_and_leaves_the_old_cook_as_it_was() = runTest {

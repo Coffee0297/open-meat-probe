@@ -323,33 +323,41 @@ No INTERNET permission, no analytics, no accounts.
   live (`ControllerState.live`, remaining time) only after an accepted probe frame of the current connection.
 - **Restore before reconnect**: `resume()` is idempotent behind a mutex and `autoReconnect()` calls it first; `AppContainer.autoReconnect`
   also waits for the start-up restore and runs again after a recreation only when the activity was really started (`savedInstanceState == null`).
-- **Old / finished cook on connect**: DONE gives `newCook()`. A cook in progress whose last reading is older than `OLD_COOK_MS` (30 min) starts
-  a normal NEW cook at once with the same plan (`startNewCookBesideOld`): stored, every alarm works, nothing is held back. The saved cook
-  is kept in memory as `OldCook` (id, start, readings of both probes, notes, phase, take-out) and `ControllerState.oldCookChoice` offers to
-  join the two. The saved cook stays open in the database until the new cook's first reading is stored (so an empty temporary cook never
-  appears, and with no reading at all Disconnect puts the saved cook back).
+- **Old / finished cook on connect**: DONE gives `newCook()`. A saved cook whose last reading is older than `OLD_COOK_MS` (30 min) and that was
+  RESTING is over: it stays in history as it is (no peak message, no learning from it), a new cook starts, nothing is asked and it does not count as in
+  progress. One that was still COOKING starts a normal NEW cook at once with the same plan (`startNewCookBesideOld`): stored, every alarm works, nothing
+  is held back. The saved cook is kept in memory as `OldCook` (id, start, readings of both probes, notes, last reading time) and
+  `ControllerState.oldCookChoice` offers to join the two. It stays open in the database until the new cook's first reading is stored (so an empty
+  temporary cook never appears, and with no reading at all Disconnect puts the saved cook back).
   - "Continue" (`continueCook`) = `CookEngine.join` + `CookDao.joinCook`, one transaction: the new readings (both probes) and notes move to the old cook
-    shifted onto its clock, the old row is written (open again), the temporary cook is deleted. Nothing is replayed: the engine keeps the live
-    reading and its "already raised" flags and judges the alarms once against the latest reading, so an alarm the user stopped stays stopped.
-    A take-out pressed meanwhile keeps its own time and temperature; a RESTING old cook keeps its take-out unless one was pressed meanwhile, and its
-    rest peak (and the 5-minute minimum rest) is judged only from readings after the join, so raw or reheated meat cannot give "peaked" at once.
-  - "New cook" (`keepAsNewCook`) only closes the question; the old cook stays in history as it was. Never answered: the new cook is its own cook
-    (nothing is lost on Disconnect, give-up, swipe or process death). After process death the question is gone (it is in memory only).
+    shifted by a whole number of seconds onto its clock, the old row is written (open again, with the current plan), the temporary cook is deleted.
+    Nothing is replayed: the engine keeps its "already raised" flags and judges the alarms once against the latest reading, so an alarm the user
+    stopped stays stopped. A take-out pressed meanwhile keeps its own time and temperature; the rest, `RestLearning.canLearn` included, sees every
+    reading since that take-out, so a gap over 180 s refuses learning.
+  - If the database write fails (or the temporary cook never reached the database) the persisted counters are reset: everything is written again to
+    the old cook (replace makes that safe) and the move is retried with the next publish (`pendingJoin`; `moveReadings` is `UPDATE OR REPLACE`);
+    `wrote()` only after success, so memory and database agree and nothing is lost or doubled.
+  - "New cook" (`keepAsNewCook`) only closes the question (before any reading it also ends the saved cook in the database, so it is not offered
+    again); the old cook stays in history as it was. Never answered: the new cook is its own cook (nothing is lost on Disconnect, give-up, swipe or process
+    death). After process death the question is gone (it is in memory only).
   - While the question is open `CookEngine.alsoInProgress` makes the cook count as in progress if EITHER cook is (else a cook resumed at 45 degrees
     would end silently after 1 minute). The pasteurisation card and the live screen use the new cook's own readings. Deleting the old cook from
     history drops the offer (`cookDeleted`).
-  A finished cook's row is not rewritten (`persist` skips while the stored and current phase are DONE).
+  A finished cook's row is not rewritten (`persist` skips while the stored and current phase are DONE). `CookEngine.restore` never finishes a rest by
+  itself: a restored RESTING cook turns DONE only with the next reading, which announces it.
 - **Learning**: `RestLearning.canLearn` (gap <= 180 s, rest >= 300 s, no drop over 5 degrees within 60 s). The previous factor is stored in
   `cook.calibPrev` (database version 4, `MIGRATION_3_4`) and given back to `CookEngine.restore`, so Undo works after a restart.
 - **Plan fields**: `PlanField` / `FieldInput` (core) validate typed values; `PlanCard.NumberField` applies on Done, focus loss or 1.5 s idle.
 - **Storage**: write failures set `ControllerState.storageError` (cleared by the next successful write; a failed cook row or readings batch is
   sent again with the next publish). `flushWrites()` is a barrier used by `AppContainer.deleteCook`, which first ends the running cook.
 - **Audibility**: `AlarmAudibility.problems` (volume, total silence, notifications / alarm channel) drives `AlarmAudibilityCard`, re-read on resume.
-- **Waiting for the thermometer**: `CookEngine.newConnection()` (called on every attach and (re)connect, where `liveProbe` is cleared) makes
-  PULL, FIVE_MINUTES and a "no signal" reading count only after a probe frame was accepted on this connection (`heard`), so a re-armed alarm or a plan
-  edit while disconnected cannot sound from an old reading. A probe silent for 90 s is counted from the later of its last frame and the moment of the
+- **Waiting for the thermometer**: `CookEngine.newConnection()` (called on every attach and every link change to or from CONNECTED, where `liveProbe` is
+  cleared) forgets the last valid reading (`validProbe`) and sets `heard = false`, so a re-armed PULL or FIVE_MINUTES, a plan edit, or a first
+  "no signal" frame cannot sound from an old reading; "signal lost" is judged only after a probe frame of the connection (or a quiet probe), and
+  until then its flag is left as it is, so a stopped one does not sound again just because of a reconnect. Raising the goal above the reading, or
+  removing it, still stops a sounding take-out alarm without a current reading. A probe silent for 90 s is counted from the later of its last frame and the moment of the
   CONNECTED state (so a probe that never returns after a reconnect still gives SIGNAL_LOST). Probe 2's readings stay for the cook; only its current
-  frame, draft and pending write are cleared on a new session. The `AlarmPlayer` swallows a failing sound, so notifications still post.
+  frame, draft and pending write are cleared on a new session. `AlarmPlayer` vibrates first (own try), assigns the `AudioTrack` right after it is built (so `stop()` always releases it) and, if the tone cannot be played, logs it, keeps vibrating and falls back to the default alarm ringtone (alarm usage, looping where the API allows); `AlarmPlayerTest` makes the tone throw.
 - **Swipe and notice**: swiping the app away is not an acknowledgement (`onTaskRemoved` no longer calls `stopAlarm`; the alarm is re-armed by the
   disconnect). A start that arrives while the "stopped looking" notice is waiting cancels the notice, its sound and its message, and an active
   session clears `postedStopped`, so a later loss is announced again. `CookServiceRulesTest` (Robolectric, `ServiceTestApp`) covers both.

@@ -145,8 +145,8 @@ interface CookDao {
     @Query("SELECT photoPath FROM note WHERE photoPath IS NOT NULL") suspend fun allPhotoPaths(): List<String>
     @Query("DELETE FROM cook WHERE id = :id") suspend fun deleteCook(id: Long)
 
-    /** Moves the readings of [from] (both probes) to cook [to], [dt] seconds later. */
-    @Query("UPDATE reading SET cookId = :to, t = t + :dt WHERE cookId = :from") suspend fun moveReadings(from: Long, to: Long, dt: Double)
+    /** Moves the readings of [from] (both probes) to cook [to], [dt] seconds later; a reading already there at that time is replaced (a retried join). */
+    @Query("UPDATE OR REPLACE reading SET cookId = :to, t = t + :dt WHERE cookId = :from") suspend fun moveReadings(from: Long, to: Long, dt: Double)
     @Query("UPDATE note SET cookId = :to, t = t + :dt WHERE cookId = :from") suspend fun moveNotes(from: Long, to: Long, dt: Double)
 
     /**
