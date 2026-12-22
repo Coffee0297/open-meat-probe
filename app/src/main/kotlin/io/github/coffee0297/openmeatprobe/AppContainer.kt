@@ -68,6 +68,10 @@ class AppContainer(private val app: Context) {
         cooks = db.cooks(),
     )
 
+    /** Completes once the saved cook is restored: a reconnect waits for it (restore first, then reconnect). */
+    private val restored = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private var autoReconnectTried = false
+
     init {
         scope.launch {
             val first = settings.settings.first()
@@ -76,6 +80,8 @@ class AppContainer(private val app: Context) {
             controller.setPlan(first.plan)
             controller.loadCalibrations()
             controller.resume()
+            restored.complete(Unit)
+            cleanOrphanPhotos()
             settings.settings.map { it.alerts }.distinctUntilChanged().collect { controller.setAlerts(it) }
         }
         scope.launch { db.customAlerts().flow().collect { controller.setCustomAlerts(it.map(::customOf)) } }
@@ -101,6 +107,8 @@ class AppContainer(private val app: Context) {
 
     // ---- notes, photos, history ----
 
+    private companion object { const val ORPHAN_AGE_MS = 60 * 60 * 1000L }
+
     private val photoDir get() = File(app.filesDir, "photos").apply { mkdirs() }
 
     /** A new empty file for a photo (camera target or copy of a picked image). */
@@ -118,8 +126,26 @@ class AppContainer(private val app: Context) {
         } catch (e: Exception) { out.delete(); null }
     }
 
-    /** Deletes the photo files of a cook, then the cook with its readings and notes. */
-    suspend fun deleteCook(id: Long) = withContext(Dispatchers.IO) {
+    /** Photo files no note refers to (a dialog that was left, a camera that never returned) are removed; recent ones may still be in use. */
+    private suspend fun cleanOrphanPhotos() = withContext(Dispatchers.IO) {
+        try {
+            val used = db.cooks().allPhotoPaths().toSet()
+            val cutoff = System.currentTimeMillis() - ORPHAN_AGE_MS
+            photoDir.listFiles()?.forEach { if (it.path !in used && it.lastModified() < cutoff) it.delete() }
+        } catch (e: Exception) { /* cleaning is best effort */ }
+    }
+
+    /**
+     * Deletes the photo files of a cook, then the cook with its readings and notes. When it is the cook being recorded it is
+     * ended first (a new empty cook starts), so the controller never writes to a missing row.
+     */
+    suspend fun deleteCook(id: Long) {
+        if (controller.currentCookId() == id) controller.newCook()
+        controller.flushWrites()
+        deleteCookRows(id)
+    }
+
+    private suspend fun deleteCookRows(id: Long) = withContext(Dispatchers.IO) {
         val dao = db.cooks()
         for (n in dao.notesWithPhotos(id)) n.photoPath?.let { File(it).delete() }
         dao.deleteCook(id)
@@ -157,7 +183,12 @@ class AppContainer(private val app: Context) {
     }
 
     /** Reconnects to the remembered thermometer when Bluetooth permission is already granted. */
-    suspend fun autoReconnect() {
+    suspend fun autoReconnect(freshLaunch: Boolean = true) {
+        // Once per process unless the app was really started anew: a rotation after Disconnect must not reconnect.
+        val first = !autoReconnectTried
+        autoReconnectTried = true
+        if (!freshLaunch && !first) return
+        restored.await()
         if (io.github.coffee0297.openmeatprobe.ui.Permissions.hasConnect(app) && controller.autoReconnect()) CookService.start(app)
     }
 

@@ -371,4 +371,16 @@
     <string name="chart_range_60_desc">Vis den seneste time</string>
     <string name="chart_range_all_desc">Vis hele stegningen</string>
     <string name="chart_now">Nu</string>
+    <string name="delete_cook_running">Denne stegning kører stadig. Når du sletter den, afsluttes den, og en ny, tom stegning startes.</string>
+    <string name="old_cook_title">Den gemte stegning er gammel</string>
+    <string name="old_cook_text">Den gemte stegnings sidste måling er over 30 minutter gammel. Er det samme stykke kød?</string>
+    <string name="old_cook_continue">Fortsæt stegningen</string>
+    <string name="old_cook_new">Ny stegning</string>
+    <string name="storage_error">Stegningen kunne ikke gemmes på telefonen. Der kan mangle målinger i historikken.</string>
+    <string name="plan_value_range">Indtast en værdi mellem %1$s og %2$s</string>
+    <string name="alarm_warn_volume">Alarmlydstyrken er slået fra, så en alarm kan ikke høres.</string>
+    <string name="alarm_warn_silence">Total stilhed er slået til, så en alarm kan ikke høres.</string>
+    <string name="alarm_warn_notifications">Notifikationer er slået fra for appen, så en alarm kan ikke ses.</string>
+    <string name="alarm_warn_open_sound">Lydindstillinger</string>
+    <string name="alarm_warn_open_notifications">Notifikationsindstillinger</string>
 </resources>

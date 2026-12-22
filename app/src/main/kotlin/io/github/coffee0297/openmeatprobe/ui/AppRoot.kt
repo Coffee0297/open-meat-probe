@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.ui.screens.DiagnosticsScreen
 import io.github.coffee0297.openmeatprobe.data.Settings
@@ -34,7 +35,7 @@ object Routes {
 }
 
 @Composable
-fun AppRoot(alarmOpens: Int) {
+fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
     val context = LocalContext.current
     val container = context.container
     val nav = rememberNavController()
@@ -42,14 +43,17 @@ fun AppRoot(alarmOpens: Int) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
     val startRoute = remember { if (container.controller.state.value.active) Routes.LIVE else Routes.START }
 
-    LaunchedEffect(Unit) { container.autoReconnect() }
+    // Only a real start of the app reconnects; a rotation (the activity is recreated) after Disconnect must not.
+    LaunchedEffect(Unit) { container.autoReconnect(freshLaunch) }
     // Alarm notification opened the app: go straight to the live screen.
     LaunchedEffect(alarmOpens) {
         if (alarmOpens > 0 && state.active) nav.navigate(Routes.LIVE) { launchSingleTop = true }
     }
-    // A connection that was started (or reconnected) anywhere shows the live screen; a disconnect leaves it.
-    LaunchedEffect(state.active) {
-        val current = nav.currentDestination?.route
+    // A connection that was started (or reconnected) anywhere shows the live screen; when the session ends (Disconnect in the
+    // notification, giving up) the live screen is left. Keyed on the destination too, so it also holds when the screen was
+    // restored or navigated to after the session had ended.
+    val current = nav.currentBackStackEntryAsState().value?.destination?.route
+    LaunchedEffect(state.active, current) {
         if (state.active && (current == Routes.START || current == Routes.SCAN)) nav.navigate(Routes.LIVE) { popUpTo(Routes.START) { inclusive = true } }
         if (!state.active && current == Routes.LIVE) nav.navigate(Routes.START) { popUpTo(Routes.LIVE) { inclusive = true } }
     }

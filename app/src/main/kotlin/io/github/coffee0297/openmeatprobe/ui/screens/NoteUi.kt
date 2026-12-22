@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,10 +121,13 @@ fun AddNoteDialog(onSave: (text: String, photo: File?) -> Unit, onDismiss: () ->
     val context = LocalContext.current
     val container = context.container
     val scope = rememberCoroutineScope()
-    var text by remember { mutableStateOf("") }
-    var photo by remember { mutableStateOf<File?>(null) }
-    var cameraTarget by remember { mutableStateOf<File?>(null) }
-    fun setPhoto(f: File?) { photo?.takeIf { it != f }?.delete(); photo = f }
+    // Typed text, the attached photo and the camera target survive a rotation (paths are saved, not files).
+    var text by rememberSaveable { mutableStateOf("") }
+    var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val photo = photoPath?.let { File(it) }
+    val cameraTarget = cameraPath?.let { File(it) }
+    fun setPhoto(f: File?) { photo?.takeIf { it != f }?.delete(); photoPath = f?.path }
     val failed = stringResource(R.string.note_photo_failed)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -134,7 +138,7 @@ fun AddNoteDialog(onSave: (text: String, photo: File?) -> Unit, onDismiss: () ->
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = cameraTarget
         if (ok && f != null && f.length() > 0) setPhoto(f) else f?.delete()
-        cameraTarget = null
+        cameraPath = null
     }
     val chips = listOf(R.string.note_chip_foil, R.string.note_chip_heat_down, R.string.note_chip_turned, R.string.note_chip_wood)
     fun cancel() { photo?.delete(); onDismiss() }
@@ -160,8 +164,8 @@ fun AddNoteDialog(onSave: (text: String, photo: File?) -> Unit, onDismiss: () ->
                     ) { Text(stringResource(R.string.note_choose_photo)) }
                     OutlinedButton(
                         onClick = {
-                            val f = container.newPhotoFile(); cameraTarget = f
-                            try { camera.launch(container.photoUri(f)) } catch (e: Exception) { f.delete(); cameraTarget = null; Toast.makeText(context, failed, Toast.LENGTH_SHORT).show() }
+                            val f = container.newPhotoFile(); cameraPath = f.path
+                            try { camera.launch(container.photoUri(f)) } catch (e: Exception) { f.delete(); cameraPath = null; Toast.makeText(context, failed, Toast.LENGTH_SHORT).show() }
                         },
                         modifier = Modifier.weight(1f).testTag("note_take_photo"),
                     ) { Text(stringResource(R.string.note_take_photo)) }
