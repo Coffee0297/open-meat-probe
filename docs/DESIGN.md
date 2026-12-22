@@ -332,3 +332,35 @@ No INTERNET permission, no analytics, no accounts.
 - **Tests**: `ReliabilityControllerTest` (fake link, virtual time), `ReliabilityHelpersTest`, `ProbeGateTest`, `ContactPolicyTest`, `CookEngineTest`,
   `UnitsTest`. Not covered by automated tests (needs a phone): wake lock under Doze, notification delete intent, lock-screen flags, permission and
   settings pages, rotation behaviour, the real placeholder frame from the hardware.
+
+## Screenshots
+
+Every screen can be rendered to a PNG without a device or emulator: Robolectric native graphics draws the real composables
+on the JVM (SDK 35, so JDK 17 is enough; SDK 36 and up need JDK 21).
+
+```
+./gradlew :app:screenshots
+```
+
+Output: `shots-out/<nn>_<scene>_<variant>.png` (git-ignored), the full scrolled height of long screens as `..._full.png`, and contact
+sheets `sheet_<n>.png` (8 screens each) and `sheet_full_<n>.png` (4 full-height screens each) with the file name under each
+screen. The normal `test` run skips the screenshot class. It takes about 5 minutes; to redo only some scenes set OMP_ONLY=id1,id2 in the environment (sheets are then not rebuilt).
+
+Where it lives (`app/src/test/kotlin/.../shots/`):
+
+| File | What |
+|---|---|
+| `ScreenshotsTest.kt` | `SCENES`, the table of scenes, and the one test that renders them all (a failing scene is listed at the end, the others are still written) |
+| `ShotScript.kt` | `script { ... }`: drives the real `CookController` with `FakeLink` and a virtual clock (`cookFor`, `cookToAlarm`, `rest`, link state changes), so live scenes are states the app computed |
+| `ContactSheets.kt` | builds the sheets |
+
+Add a scene: append a `Shot(id, variants, ...)` to `SCENES`. `state` produces the controller state (`script { cookFor(40) }`),
+`prepare` fills the database (`seedHistory`), `interact` taps through the UI first (`tap(it, "add_note")`, `pickPreset(...)`), the
+trailing lambda is the real composable. Set `dialog = true` for scenes that end in a dialog (captured with all windows) and
+`scroll = false` for screens that never scroll. `variants = ALL_VARIANTS` adds English, dark, font scale 2.0 and a 320 dp width;
+the default is Danish, light, 411 x 914 dp at 420 dpi.
+
+Seams in the app code for this: `AppContainer(app, controllerOverride)` (a scripted controller instead of a thermometer),
+`OpenMeatProbeApp.container` has an `internal` setter, `ScanContent` is the stateless part of `ScanScreen`, and `StartScreen`
+takes `permissionDenied`. Not covered: the status bar and navigation bar, photos in notes, and the real notification layout (the
+notification scenes show the title, text and buttons of the notification the app builds).

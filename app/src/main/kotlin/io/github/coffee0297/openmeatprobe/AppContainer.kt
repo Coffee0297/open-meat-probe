@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Manual dependency injection: one container, held by the [Application]. */
-class AppContainer(private val app: Context) {
+class AppContainer(private val app: Context, controllerOverride: CookController? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val scanner = Scanner(app)
 
@@ -57,7 +57,8 @@ class AppContainer(private val app: Context) {
     /** Test hook: the simulated thermometer also reports a second probe. */
     @Volatile var simulatedProbe2 = false
 
-    val controller = CookController(
+    /** [controllerOverride] is a seam for the screenshot tests: a controller driven by a script instead of a thermometer. */
+    val controller: CookController = controllerOverride ?: CookController(
         scope = scope,
         store = DataStoreDeviceStore(app),
         factory = object : LinkFactory {
@@ -73,7 +74,7 @@ class AppContainer(private val app: Context) {
     private var autoReconnectTried = false
 
     init {
-        scope.launch {
+        if (controllerOverride == null) scope.launch {
             val first = settings.settings.first()
             controller.setAlerts(first.alerts)
             controller.setCustomAlerts(db.customAlerts().all().map(::customOf))
@@ -84,7 +85,7 @@ class AppContainer(private val app: Context) {
             cleanOrphanPhotos()
             settings.settings.map { it.alerts }.distinctUntilChanged().collect { controller.setAlerts(it) }
         }
-        scope.launch { db.customAlerts().flow().collect { controller.setCustomAlerts(it.map(::customOf)) } }
+        if (controllerOverride == null) scope.launch { db.customAlerts().flow().collect { controller.setCustomAlerts(it.map(::customOf)) } }
     }
 
     private fun customOf(e: CustomAlertEntity) = CustomAlert(
@@ -206,7 +207,7 @@ class OpenMeatProbeApp : Application() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(LanguageStore.wrap(base))
 
     lateinit var container: AppContainer
-        private set
+        internal set
 
     override fun onCreate() {
         super.onCreate()

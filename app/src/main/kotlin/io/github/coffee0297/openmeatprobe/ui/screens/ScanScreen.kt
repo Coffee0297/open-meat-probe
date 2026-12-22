@@ -53,6 +53,13 @@ fun ScanScreen(onBack: () -> Unit, onPicked: (String) -> Unit) {
     LaunchedEffect(bluetoothOn) {
         if (bluetoothOn) scanner.scan().collect { devices = it }
     }
+    ScanContent(bluetoothOn, devices, onBack, onTurnOnBluetooth = { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }, onPicked = onPicked)
+}
+
+/** The stateless part of the scan screen: what it shows for Bluetooth off, searching and devices found. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScanContent(bluetoothOn: Boolean, devices: List<FoundDevice>, onBack: () -> Unit, onTurnOnBluetooth: () -> Unit, onPicked: (String) -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.scan_title), modifier = Modifier.semantics { heading() }) },
@@ -67,7 +74,7 @@ fun ScanScreen(onBack: () -> Unit, onPicked: (String) -> Unit) {
             if (!bluetoothOn) {
                 Text(stringResource(R.string.scan_bluetooth_off))
                 Button(
-                    onClick = { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
+                    onClick = onTurnOnBluetooth,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.turn_on_bluetooth)) }
             } else {
