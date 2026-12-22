@@ -12,7 +12,7 @@ class ContactPolicyTest {
         assertTrue(ContactPolicy.cookInProgress(Phase.RESTING, emptyList()))
         assertFalse(ContactPolicy.cookInProgress(Phase.DONE, s(20.0, 60.0)))
         assertFalse(ContactPolicy.cookInProgress(Phase.COOKING, emptyList()))
-        assertFalse(ContactPolicy.cookInProgress(Phase.COOKING, s(20.0)))
+        assertFalse(ContactPolicy.cookInProgress(Phase.COOKING, s(20.0)))   // room temperature, never risen: idle
         assertFalse(ContactPolicy.cookInProgress(Phase.COOKING, s(20.0, 22.9)))
         assertTrue(ContactPolicy.cookInProgress(Phase.COOKING, s(20.0, 23.0)))
     }
@@ -52,5 +52,27 @@ class ContactPolicyTest {
         assertFalse(ContactPolicy.stale(LinkState.CONNECTED, 1_000_000, null))
         assertFalse(ContactPolicy.stale(LinkState.SIMULATED, 1_000_000, 0))
         assertFalse(ContactPolicy.stale(LinkState.DISCONNECTED, 1_000_000, 0))
+    }
+
+    @Test fun cold_meat_with_a_probe_in_it_is_a_cook_in_progress() {
+        assertTrue(ContactPolicy.cookInProgress(Phase.COOKING, s(4.0)))
+        assertTrue(ContactPolicy.cookInProgress(Phase.COOKING, s(14.9, 14.9)))
+        assertFalse(ContactPolicy.cookInProgress(Phase.COOKING, s(15.0, 16.0)))
+        assertFalse(ContactPolicy.cookInProgress(Phase.DONE, s(4.0)))
+        // the latest reading counts: a cold start that has since warmed past 15 without a 3 degree rise is idle again
+        assertTrue(ContactPolicy.cookInProgress(Phase.COOKING, s(4.0, 16.0)))   // rose 12
+    }
+
+    @Test fun unreachable_needs_connecting_a_cook_and_a_minute() {
+        assertFalse(ContactPolicy.unreachable(LinkState.CONNECTING, true, 59_999, 0))
+        assertTrue(ContactPolicy.unreachable(LinkState.CONNECTING, true, 60_000, 0))
+        assertFalse(ContactPolicy.unreachable(LinkState.CONNECTING, false, 600_000, 0))
+        assertFalse(ContactPolicy.unreachable(LinkState.CONNECTED, true, 600_000, 0))
+    }
+
+    @Test fun only_a_session_the_app_started_counts_silence_from_its_start() {
+        assertEquals(5L, ContactPolicy.giveUpReference(5, 1, true))
+        assertEquals(1L, ContactPolicy.giveUpReference(null, 1, true))
+        assertEquals(null, ContactPolicy.giveUpReference(null, 1, false))
     }
 }

@@ -179,7 +179,7 @@ class CookEngineTest {
 
     @Test fun signal_lost_fires_once_and_recovers() {
         val e = engine()
-        e.onProbe(probe(20), t0)
+        e.onProbe(probe(10), t0)
         val lost = e.onProbe(probe(0, status = 4 or 8), t0 + 1000)
         assertEquals(listOf(AlertKind.SIGNAL_LOST), kinds(lost))
         assertTrue(kinds(e.onProbe(probe(0, status = 4 or 8), t0 + 2000)).isEmpty())
@@ -194,7 +194,7 @@ class CookEngineTest {
 
     @Test fun connection_lost_after_90s_of_silence_and_recovers() {
         val e = engine()
-        e.onProbe(probe(20), t0)
+        e.onProbe(probe(10), t0)
         assertTrue(e.tick(t0 + 89_000, t0, LinkState.CONNECTED).isEmpty())
         val lost = e.tick(t0 + 91_000, t0, LinkState.CONNECTED)
         assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(lost))
@@ -206,7 +206,7 @@ class CookEngineTest {
 
     @Test fun connection_lost_when_the_link_is_reconnecting() {
         val e = engine()
-        e.onProbe(probe(20), t0)
+        e.onProbe(probe(10), t0)
         assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(e.tick(t0 + 5_000, t0, LinkState.RECONNECTING)))
         val back = e.tick(t0 + 8_000, t0 + 7_000, LinkState.CONNECTED)
         assertTrue(back.single().cleared)
@@ -214,7 +214,7 @@ class CookEngineTest {
 
     @Test fun connection_lost_while_waiting_for_bluetooth_and_recovers() {
         val e = engine()
-        e.onProbe(probe(20), t0)
+        e.onProbe(probe(10), t0)
         assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(e.tick(t0 + 5_000, t0, LinkState.WAITING_FOR_BLUETOOTH)))
         assertTrue(e.tick(t0 + 6_000, t0, LinkState.WAITING_FOR_BLUETOOTH).isEmpty())   // once, stays raised
         val back = e.tick(t0 + 8_000, t0 + 7_000, LinkState.CONNECTED)
@@ -425,5 +425,110 @@ class CookEngineTest {
         assertEquals(want, e.autoSendValue(t0 + 6_000))   // pending older than 5 s and still unechoed
         e.onProbe(probe(20, target = want), t0 + 7_000)
         assertNull(e.autoSendValue(t0 + 20_000))
+    }
+
+    // ---- reliability: loss only sounds for a cook in progress ----
+
+    @Test fun losing_the_base_with_nothing_cooking_does_not_sound() {
+        val e = engine()
+        e.onProbe(probe(20), t0)   // room temperature, not risen: idle
+        assertTrue(e.tick(t0 + 91_000, t0, LinkState.CONNECTED).isEmpty())
+        assertTrue(e.tick(t0 + 5_000, t0, LinkState.RECONNECTING).isEmpty())
+        assertTrue(kinds(e.onProbe(probe(0, status = 4 or 8), t0 + 100_000)).isEmpty())
+    }
+
+    @Test fun losing_the_base_after_a_finished_cook_does_not_sound() {
+        val e = engine()
+        for (c in 20..60) e.onProbe(probe(c), t0 + (c - 20) * 30_000L)
+        e.markPulled(t0 + 2_000_000)
+        // rest until it peaks and finishes
+        var t = t0 + 2_000_000
+        for (c in listOf(62, 63, 63, 63, 62, 62, 62, 62, 62, 62, 62, 62)) { t += 40_000; e.onProbe(probe(c), t) }
+        assertEquals(Phase.DONE, e.state.phase)
+        assertTrue(e.tick(t + 200_000, t, LinkState.CONNECTED).isEmpty())
+        assertTrue(e.tick(t + 5_000, t, LinkState.RECONNECTING).isEmpty())
+    }
+
+    @Test fun cold_meat_early_in_a_cook_counts_as_in_progress() {
+        val e = engine()
+        e.onProbe(probe(5), t0)
+        assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(e.tick(t0 + 91_000, t0, LinkState.CONNECTED)))
+    }
+
+    @Test fun an_unreachable_thermometer_during_a_cook_is_a_lost_contact() {
+        val e = engine()
+        e.onProbe(probe(5), t0)
+        assertEquals(listOf(AlertKind.CONNECTION_LOST), kinds(e.tick(t0 + 61_000, null, LinkState.CONNECTING, unreachable = true)))
+    }
+
+    // ---- a no-signal frame never feeds the pull check ----
+
+    @Test fun a_no_signal_frame_with_a_high_temperature_does_not_raise_pull() {
+        val e = engine()
+        for (c in 10..30) e.onProbe(probe(c), t0 + (c - 10) * 30_000L)
+        val t = t0 + 700_000
+        assertTrue(kinds(e.onProbe(probe(80, status = 4 or 8), t)).none { it == AlertKind.PULL })
+        assertTrue(kinds(e.tick(t + 1000, t, LinkState.CONNECTED)).none { it == AlertKind.PULL })
+        assertTrue(kinds(e.setPlan(plan.copy(goalC = 60.0), t + 2000)).none { it == AlertKind.PULL })
+    }
+
+    // ---- PULL no longer applies ----
+
+    @Test fun pull_is_cleared_when_the_goal_is_raised_above_the_core() {
+        val e = engine()
+        for (c in 10..54) e.onProbe(probe(c), t0 + (c - 10) * 30_000L)
+        val up = e.onProbe(probe(55), t0 + 45 * 30_000L)
+        assertEquals(listOf(AlertKind.PULL), kinds(up))
+        val ev = e.setPlan(plan.copy(goalC = 70.0), t0 + 46 * 30_000L)
+        assertTrue(ev.any { it.kind == AlertKind.PULL && it.cleared })
+    }
+
+    // ---- device alarm ----
+
+    @Test fun the_device_alarm_is_cleared_when_the_base_stops_and_can_be_acknowledged() {
+        val e = engine()
+        assertEquals(listOf(AlertKind.DEVICE_ALARM), kinds(e.onBase(base(alarm = true), t0)))
+        assertTrue(e.onBase(base(alarm = false), t0 + 1000).any { it.kind == AlertKind.DEVICE_ALARM && it.cleared })
+        // suppressed while another looping alarm sounds, then acknowledged: it must not start afterwards
+        e.onBase(base(alarm = true), t0 + 2000, otherLoopingAlarm = true)
+        e.acknowledgeDeviceAlarm()
+        assertTrue(kinds(e.onBase(base(alarm = true), t0 + 3000)).isEmpty())
+    }
+
+    // ---- clock ----
+
+    @Test fun a_clock_that_goes_backwards_does_not_reorder_readings() {
+        val e = engine()
+        e.onProbe(probe(20), t0)
+        e.onProbe(probe(22), t0 + 60_000)
+        e.onProbe(probe(24), t0 + 30_000)   // the clock jumped back
+        val ts = e.state.samples.map { it.t }
+        assertEquals(ts.sorted(), ts)
+        assertTrue(ts.all { it >= 0.0 })
+    }
+
+    // ---- learning the carry-over ----
+
+    private fun restedCook(gapAfterPullSec: Int): CookEngine {
+        val e = CookEngine(CookPlan(ovenC = 180.0, goalC = 55.0, shape = Shape.ROUND, weightKg = 1.2, rest = RestMethod.UNCOVERED))
+        for (c in 20..50) e.onProbe(probe(c), t0 + (c - 20) * 30_000L)
+        val pullAt = t0 + 31 * 30_000L
+        e.markPulled(pullAt)
+        var t = pullAt
+        t += gapAfterPullSec * 1000L
+        for (c in listOf(52, 54, 55, 55, 55, 54, 54, 54, 54, 54, 54, 54, 54, 54)) { t += 40_000; e.onProbe(probe(c), t) }
+        return e
+    }
+
+    @Test fun a_clean_rest_teaches_the_carry_over() {
+        val e = restedCook(gapAfterPullSec = 10)
+        assertEquals(Phase.DONE, e.state.phase)
+        assertNotNull(e.state.calibration)
+    }
+
+    @Test fun a_rest_with_a_reading_gap_over_three_minutes_teaches_nothing() {
+        val e = restedCook(gapAfterPullSec = 250)
+        assertEquals(Phase.DONE, e.state.phase)
+        assertNull(e.state.calibration)
     }
 }
