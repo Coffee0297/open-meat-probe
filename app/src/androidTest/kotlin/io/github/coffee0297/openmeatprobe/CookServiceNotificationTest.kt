@@ -85,10 +85,15 @@ class CookServiceNotificationTest {
         nm.cancelAll()
     }
 
+    private fun describeState(): String = container.controller.state.value.let {
+        "active=${it.active} link=${it.link} stale=${it.stale} live=${it.live} alarm=${it.alarm?.kind} phase=${it.cook.phase} " +
+            "samples=${it.cook.samples.size} stopped=${it.stoppedLooking} heard=${it.lastHeardMs} now=${it.nowMs} status=${status()?.let { n -> title(n) }}"
+    }
+
     private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
         while (!cond()) {
-            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for: $what")
+            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for: $what; ${describeState()}")
             Thread.sleep(100)
         }
     }
