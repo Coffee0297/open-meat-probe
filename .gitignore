@@ -19,3 +19,6 @@ keystore.properties
 # Local
 PROMPT.md
 .DS_Store
+
+# Screenshots (./gradlew :app:screenshots)
+shots-out/

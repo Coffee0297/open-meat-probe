@@ -36,9 +36,9 @@ import io.github.coffee0297.openmeatprobe.ui.Permissions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StartScreen(hasSavedCook: Boolean, onHistory: () -> Unit, onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onPlan: () -> Unit) {
+fun StartScreen(hasSavedCook: Boolean, onHistory: () -> Unit, onConnect: () -> Unit, onSimulate: () -> Unit, onDiagnostics: () -> Unit, onSettings: () -> Unit, onPlan: () -> Unit, permissionDenied: Boolean = false) {
     val context = LocalContext.current
-    var denied by remember { mutableStateOf(false) }
+    var denied by remember { mutableStateOf(permissionDenied) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // Notifications are optional; only the Bluetooth permissions decide.
         if (Permissions.hasConnect(context)) { denied = false; onConnect() } else denied = true

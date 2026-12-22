@@ -50,6 +50,9 @@ android {
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -83,6 +86,13 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // screenshot harness (docs/DESIGN.md, "Screenshots"): Robolectric native graphics + Roborazzi
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -94,4 +104,24 @@ dependencies {
     // room-testing's schema reader needs a serialization runtime as new as the one it was built with; the
     // androidTest classpath is aligned to the debug runtime classpath, so raising it here fixes both
     debugImplementation(libs.kotlinx.serialization.json)
+}
+
+// ./gradlew :app:screenshots renders every scene of ScreenshotsTest into <repo>/shots-out; the normal test run skips it.
+val screenshotsRequested = gradle.startParameter.taskNames.any { it == "screenshots" || it.endsWith(":screenshots") }
+tasks.withType<Test>().configureEach {
+    if (screenshotsRequested) {
+        filter.includeTestsMatching("*ScreenshotsTest")
+        systemProperty("omp.shots.out", rootProject.layout.projectDirectory.dir("shots-out").asFile.absolutePath)
+        systemProperty("roborazzi.test.record", "true")
+        outputs.upToDateWhen { false }
+        testLogging { showStandardStreams = true }
+        maxHeapSize = "3g"
+    } else {
+        filter.excludeTestsMatching("*ScreenshotsTest")
+    }
+}
+tasks.register("screenshots") {
+    group = "verification"
+    description = "Renders every screen into shots-out/ (Robolectric native graphics) and builds the contact sheets"
+    dependsOn("testDebugUnitTest")
 }
