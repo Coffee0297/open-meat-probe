@@ -40,4 +40,19 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     reopening continues the cook and reconnects.
 14. [ ] **Probe 2** (only if you have a two-probe model): both probes show and can be set.
 
+15. [ ] **Screen off for 15 minutes during a cook.** Start a cook with the real thermometer, turn the screen off and do not touch the
+    phone. Then switch the base off: *Connection lost* sounds within 90 s even though the screen is off. Switch it on again, wait for
+    the alarm to clear, and let the pull alarm come with the screen off. Check Battery use afterwards: the app is listed, but only for
+    the time a session was active; with nothing connected it must not hold the phone awake.
+16. [ ] **Second piece of meat.** Finish a cook (peak detected), take the probe out, put it in new, cold meat and connect again: a new
+    cook starts by itself and the old one is in History. Then do the same with a cook that was left *unfinished* for over 30 minutes:
+    the live screen offers *Fortsæt stegningen* / *Ny stegning*. Check that the first reading of a connection is never 0 degrees
+    (watch the graph and the exported CSV).
+17. [ ] **Alarm overlap.** Let the pull alarm sound and, without stopping it, switch the base off: the pull alarm keeps sounding;
+    *Stop* then reveals *Connection lost*; switching the base on clears that one. Swipe the alarm notification away: the sound stops.
+    Set a repeating custom alert and leave it unstopped: it sounds again next time. Press *Meat is out* while the base beeps: both stop
+    and the phone does not start again.
+18. [ ] **Cannot hear it.** Set the alarm volume to 0, then turn on total silence, then switch off notifications for the app: the live
+    screen shows a warning each time with a button to the right settings page.
+
 Report results in the "hardware test" discussion or an issue, with the diagnostics file.

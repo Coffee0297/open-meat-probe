@@ -298,3 +298,37 @@ No INTERNET permission, no analytics, no accounts.
 - **Service test**: `CookServiceNotificationTest` (androidTest) grants the Bluetooth and notification permissions with
   `UiAutomation`, replaces the Bluetooth link with `ScriptedLink` through `AppContainer.linkOverride`, and calls `onTaskRemoved` on
   `CookService.instance` (a test hook; a real swipe cannot be done from the test).
+
+## Release 0.1.3: reliability
+
+- **Wake lock**: `CookService.updateWakeLock` holds a partial lock (`openmeatprobe:cook`, safety limit 12 h, re-taken on every render) while
+  `WakeLockPolicy.shouldHold` (active and not simulated); released when the session ends, in `shutDown` and in `onDestroy`.
+  `CookController.onLinkState` calls `evaluateContact` at once, so a lost link does not wait for the tick.
+- **Time**: `Clock.System` is a `SteadyClock`: wall time at process start advanced by `SystemClock.elapsedRealtime`. Everything the
+  controller and engine compare uses it; stored `startMs` and displayed times are therefore wall-like but immune to clock changes.
+  `CookEngine` clamps reading times to never go backwards and `restore` moves the start back when the clock is behind the stored cook.
+- **Alarms**: `AlarmStack` (app, pure) keeps the active alarms; `top` = highest priority (PULL 3, other looping 2, notices 1), newest
+  among equals. `AlarmInfo.id` is unique per raise. `ControllerState.alarm` is the top. `stopAlarm` removes the top (and silences the
+  base for PULL / DEVICE_ALARM); `dismissAlarm(id)` is the notification's delete intent (`ACTION_ALARM_DISMISSED`, stale ids ignored).
+  The engine also emits cleared events for PULL (goal raised / reading fell below pull - 1) and DEVICE_ALARM (base stopped), and has
+  `acknowledgeDeviceAlarm`.
+- **In progress** (`ContactPolicy.cookInProgress`): RESTING, or COOKING with a 3 degree rise above the first reading, or the latest
+  reading under 15 degrees. The engine raises CONNECTION_LOST and SIGNAL_LOST only for a cook in progress. `ContactPolicy.unreachable`
+  (CONNECTING for 60 s with a cook in progress) is passed to `CookEngine.tick(unreachable = ...)`; `giveUpReference` counts silence from
+  the session start for automatic sessions only (`CookController.start(address, auto)`).
+- **First frame**: `ProbeGate` (core, pure) per probe in the controller; reset on every (re)connect; not used for the simulator. A frame is
+  live (`ControllerState.live`, remaining time) only after an accepted probe frame of the current connection.
+- **Restore before reconnect**: `resume()` is idempotent behind a mutex and `autoReconnect()` calls it first; `AppContainer.autoReconnect`
+  also waits for the start-up restore and runs again after a recreation only when the activity was really started (`savedInstanceState == null`).
+- **Old / finished cook on connect**: DONE gives `newCook()`; in progress and older than `OLD_COOK_MS` (30 min) sets
+  `oldCookChoice`, answered by `continueCook()` or `newCook()`. A finished cook's row is not rewritten (`persist` skips while the stored and
+  current phase are DONE).
+- **Learning**: `RestLearning.canLearn` (gap <= 180 s, rest >= 300 s, no drop over 5 degrees within 60 s). The previous factor is stored in
+  `cook.calibPrev` (database version 4, `MIGRATION_3_4`) and given back to `CookEngine.restore`, so Undo works after a restart.
+- **Plan fields**: `PlanField` / `FieldInput` (core) validate typed values; `PlanCard.NumberField` applies on Done, focus loss or 1.5 s idle.
+- **Storage**: write failures set `ControllerState.storageError` (cleared by the next successful write; a failed cook row or readings batch is
+  sent again with the next publish). `flushWrites()` is a barrier used by `AppContainer.deleteCook`, which first ends the running cook.
+- **Audibility**: `AlarmAudibility.problems` (volume, total silence, notifications / alarm channel) drives `AlarmAudibilityCard`, re-read on resume.
+- **Tests**: `ReliabilityControllerTest` (fake link, virtual time), `ReliabilityHelpersTest`, `ProbeGateTest`, `ContactPolicyTest`, `CookEngineTest`,
+  `UnitsTest`. Not covered by automated tests (needs a phone): wake lock under Doze, notification delete intent, lock-screen flags, permission and
+  settings pages, rotation behaviour, the real placeholder frame from the hardware.

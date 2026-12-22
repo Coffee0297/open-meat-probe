@@ -34,6 +34,39 @@
   the core risen 3 degrees.
 - Swiping the app away keeps monitoring (and the notification) while the thermometer is connected; with the base off, reconnecting,
   Bluetooth off or the simulator it closes everything. Reopening continues the cook and reconnects.
+- Reliability (review findings 1 to 20):
+  - Alerts keep working with the screen off: a partial wake lock is held by the service only while a real Bluetooth session is
+    active (released when it ends, on errors and in `onDestroy`; the simulator and an idle app never hold it). A lost link is judged at
+    once on every link state change, not only at the next one-second tick. All durations use elapsed real time, so a clock change
+    cannot end a cook, fake a silence or reorder readings (wall time is only displayed and stored).
+  - Several alarms at once: PULL, then other looping alarms, then notices. The highest is shown and sounded; stopping or clearing one
+    reveals the next; "Stop" acknowledges what is shown. PULL stays until Stop, "Meat is out" or it no longer applies (goal raised).
+    Every raise has its own id, so a repeated custom alert sounds again. Swiping the alarm notification away stops that alarm.
+    "Meat is out" also silences a sounding base, and a base alarm already dealt with does not start the phone alarm again.
+  - Cold meat: a cook counts as in progress with a 3 degree rise, or when the latest valid core is under 15 degrees. A probe at room
+    temperature that has not risen is idle (1 minute, quietly). Losing the base or probe with nothing cooking, or after a finished
+    cook, shows status only and never sounds the looping alarm.
+  - The first probe frame after each connect (a placeholder: 0 degrees, status 04) is held until a second frame agrees within
+    2 degrees or 3 seconds pass; a clearly different second value drops it. It never reaches readings, estimate, alarms, rest
+    detection, the database or the CSV. Meat that really is at 0 degrees still works.
+  - New meat: connecting after a finished cook starts a new cook automatically (the old one stays in history). A kept cook that is
+    in progress but whose last reading is over 30 minutes old continues, with a choice on the live screen: "Fortsæt stegningen" /
+    "Ny stegning". Editing the plan no longer rewrites a finished cook.
+  - After a restart the saved cook is restored before the app reconnects (the first frame could end it before). With the base out of
+    range: a cook in progress alarms after 60 seconds and the app gives up after 10 minutes with one audible notice; with nothing
+    cooking an automatic reconnect gives up quietly after 1 minute; a connection you started by hand keeps trying while the app is open.
+  - The goal, oven, weight and thickness fields apply on Done, on losing focus or after 1.5 seconds without typing, only inside a
+    plausible range; anything else is shown as an error ("65" no longer passes through 6 degrees and fires the pull alarm).
+  - A rest teaches the carry-over only when there is no reading gap over 3 minutes, it lasted at least 5 minutes and it did not end in
+    a sudden drop (over 5 degrees within a minute). Undo of the learned value now also works after a restart (database version 4).
+  - Deleting the cook being recorded ends it first and starts a new one; database write failures show on the live screen; a failed
+    write is retried with the next reading.
+  - Rotation after Disconnect does not reconnect; the live screen is left whenever the session has ended. Dialog text, the camera
+    target and the attached photo survive rotation, and orphaned photo files are removed at start-up.
+  - The live screen warns when an alarm cannot be heard or seen (alarm volume 0, total silence, notifications off) with a button to the
+    right system page. While connecting, or connected without a reading yet, no old temperature or time left is shown as current.
+  - A no-signal frame's temperature never reaches the pull check or any calculation. The lock-screen flags of the alarm screen are
+    reset when the alarm ends, and the alarm extra is consumed once.
 
 ## 0.1.1
 

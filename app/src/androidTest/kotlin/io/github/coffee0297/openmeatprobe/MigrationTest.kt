@@ -8,6 +8,7 @@ import io.github.coffee0297.openmeatprobe.data.AppDatabase
 import io.github.coffee0297.openmeatprobe.data.MIGRATION_1_2
 import io.github.coffee0297.openmeatprobe.data.MIGRATION_2_3
 import io.github.coffee0297.openmeatprobe.data.MIGRATION_3_4
+import io.github.coffee0297.openmeatprobe.data.MIGRATION_4_5
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +43,7 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_1_database_with_the_real_migration() {
         helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('flad', 0.9)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try {
             val all = kotlinx.coroutines.runBlocking { room.calibrations().all() }
             assertEquals(listOf("flad"), all.map { it.shape })
@@ -71,7 +72,7 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_1_database_through_both_migrations() {
         helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('rund', 1.1)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try {
             assertEquals(listOf("rund"), kotlinx.coroutines.runBlocking { room.calibrations().all() }.map { it.shape })
             assertEquals(0, kotlinx.coroutines.runBlocking { room.customAlerts().all() }.size)
@@ -96,9 +97,31 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_3_database_through_the_real_migration() {
         helper.createDatabase(name, 3).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('rund', 1.2)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try {
             assertEquals(listOf("rund"), kotlinx.coroutines.runBlocking { room.calibrations().all() }.map { it.shape })
+        } finally { room.close(); ctx.deleteDatabase(name) }
+    }
+    @Test fun migrate_4_to_5_adds_the_calibration_before_column_and_keeps_cooks() {
+        helper.createDatabase(name, 4).apply {
+            execSQL("INSERT INTO cook (startMs, simulated, title, shape, category, phase, ended) VALUES (1, 0, 'Roast', 'ROUND', 'OFF', 'DONE', 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 5, true, MIGRATION_4_5)
+        db.query("SELECT title, calibPrev FROM cook").use { c ->
+            assertEquals(1, c.count); c.moveToFirst()
+            assertEquals("Roast", c.getString(0)); assertEquals(true, c.isNull(1))
+        }
+        db.close()
+    }
+
+    @Test fun the_app_opens_a_version_1_database_through_all_migrations() {
+        helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('rund', 1.1)"); close() }
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        try {
+            assertEquals(listOf("rund"), kotlinx.coroutines.runBlocking { room.calibrations().all() }.map { it.shape })
+            assertEquals(0, kotlinx.coroutines.runBlocking { room.cooks().openCook() }?.let { 1 } ?: 0)
         } finally { room.close(); ctx.deleteDatabase(name) }
     }
 }

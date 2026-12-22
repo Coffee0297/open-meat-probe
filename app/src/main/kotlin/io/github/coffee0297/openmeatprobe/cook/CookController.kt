@@ -40,6 +40,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import io.github.coffee0297.openmeatprobe.core.ProbeGate
 
 interface LinkFactory {
     fun gatt(): ThermometerLink
@@ -52,7 +55,8 @@ interface DeviceStore {
     suspend fun setLastDevice(address: String?)
 }
 
-data class AlarmInfo(val kind: AlertKind, val tempC: Int?, val riseC: Double?, val label: String? = null) {
+/** [id] is unique per raise, so a repeated alert is a new alarm even when its text is the same. */
+data class AlarmInfo(val id: Long, val kind: AlertKind, val tempC: Int?, val riseC: Double?, val label: String? = null) {
     val loops: Boolean get() = kind.loops
 }
 
@@ -88,6 +92,12 @@ data class ControllerState(
     val lastHeardMs: Long? = null,
     /** The controller gave up looking for a thermometer during a cook (the cook is saved). One notification is posted. */
     val stoppedLooking: Boolean = false,
+    /** The kept cook is old (last reading over 30 minutes ago): ask whether to continue it or start a new one. */
+    val oldCookChoice: Boolean = false,
+    /** A database write failed (the last one that ran); cleared by the next one that succeeds. */
+    val storageError: Boolean = false,
+    /** The database id of the cook being stored, null before the first write or for a simulated cook. */
+    val cookId: Long? = null,
 ) {
     val active: Boolean get() = link != LinkState.DISCONNECTED
 }
@@ -106,6 +116,8 @@ class CookController(
     private val calibrations: CalibrationDao? = null,
     private val cooks: CookDao? = null,
     private var alerts: AlertSettings = AlertSettings.ALL,
+    /** Hold the first probe frame of each connection until it is confirmed ([ProbeGate]); tests that do not care switch it off. */
+    private val holdFirstFrame: Boolean = true,
 ) {
     private var engine = CookEngine(plan, alerts)
     private val calibs = HashMap<Shape, Double>()
@@ -131,7 +143,19 @@ class CookController(
     private var gotVersion = false
     private var gotBase = false
     private var gotProbe = false
-    private var alarm: AlarmInfo? = null
+    private val alarms = AlarmStack()
+    private var nextAlarmId = 1L
+    private val gate1 = ProbeGate()
+    private val gate2 = ProbeGate()
+    private var prevLink = LinkState.DISCONNECTED
+    /** A probe frame was accepted on this connection: only then is the temperature "live". */
+    private var liveProbe = false
+    private var sessionStartMs: Long? = null
+    private var autoSession = false
+    private var oldCookChoice = false
+    @Volatile private var storageError = false
+    private val restoreMutex = Mutex()
+    private var restoreTried = false
     private var logId = 0L
     private var notes: List<CookNote> = emptyList()
     private var cookSimulated = false
@@ -145,8 +169,22 @@ class CookController(
     private class CookRef { @Volatile var id: Long? = null }
 
     init {
-        if (cooks != null) scope.launch { for (w in writes) try { w() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e } }
+        if (cooks != null) scope.launch {
+            for (w in writes) {
+                try {
+                    w()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    storageError = true
+                    note("database write failed: ${e.javaClass.simpleName}")
+                    _state.value = snapshot() // not publish(): that would queue the same failing write again at once
+                }
+            }
+        }
     }
+
+    /** A write reached the database: an earlier failure is over. */
+    private fun wrote() { if (storageError) { storageError = false; _state.value = snapshot() } }
 
     private val _state = MutableStateFlow(snapshot())
     val state: StateFlow<ControllerState> = _state
@@ -161,19 +199,40 @@ class CookController(
 
     // ---- connection ----
 
-    fun connect(address: String) {
+    fun connect(address: String) = start(address, auto = false)
+
+    private fun start(address: String, auto: Boolean) {
         scope.launch { store.setLastDevice(address) }
         if (cookSimulated) newCook()
+        // New meat: a finished cook is never continued; the old one stays in history.
+        else if (engine.state.phase == Phase.DONE && engine.state.samples.isNotEmpty()) newCook()
+        oldCookChoice = isOldCook()
         attach(factory.gatt())
+        autoSession = auto
         link!!.connect(address)
         publish()
     }
 
-    /** Reconnects to the remembered thermometer, if any and if nothing is connected. */
+    /** A kept cook in progress whose last reading is more than [OLD_COOK_MS] old. */
+    private fun isOldCook(): Boolean {
+        val c = engine.state
+        val start = c.startMs ?: return false
+        val last = c.samples.lastOrNull() ?: return false
+        return c.phase != Phase.DONE && nowMs() - (start + Units.jsRound(last.t * 1000)) > OLD_COOK_MS
+    }
+
+    /** The user chose to continue the old cook. */
+    fun continueCook() { oldCookChoice = false; publish() }
+
+    /**
+     * Restores the saved cook first, then reconnects to the remembered thermometer, if any and if nothing is connected.
+     * The order is certain: the first probe frame must find the restored cook, or it would end it.
+     */
     suspend fun autoReconnect(): Boolean {
+        resume()
         if (link != null) return false
         val address = store.lastDevice() ?: return false
-        connect(address)
+        start(address, auto = true)
         return true
     }
 
@@ -195,7 +254,8 @@ class CookController(
     private fun endLink() {
         val wasSimulated = link?.simulated == true
         detach()
-        alarm = null
+        alarms.clear()
+        oldCookChoice = false
         if (wasSimulated) newCook()
         note("disconnected")
         publish()
@@ -236,7 +296,8 @@ class CookController(
         cookSimulated = false
         persistedCalibration = null
         silenceFailed = false
-        alarm = null
+        alarms.clear()
+        oldCookChoice = false
         publish()
     }
 
@@ -245,6 +306,9 @@ class CookController(
         link = l
         gotVersion = false; gotBase = false; gotProbe = false
         lastHeardMs = null; lastFrameMs = null; stoppedLooking = false
+        liveProbe = false; prevLink = LinkState.DISCONNECTED
+        gate1.reset(); gate2.reset()
+        sessionStartMs = nowMs()
         jobs += scope.launch { l.state.collect { onLinkState(it) } }
         jobs += scope.launch { l.incoming.collect { onBytes(it) } }
         jobs += scope.launch { while (true) { delay(1000); tick() } }
@@ -263,7 +327,12 @@ class CookController(
     private fun onLinkState(s: LinkState) {
         note("link $s")
         if (s == LinkState.CONNECTED || s == LinkState.SIMULATED) lastHeardMs = nowMs()
+        // Every (re)connect starts over: the first probe frame is held again and nothing old counts as live.
+        if (s != prevLink && (s == LinkState.CONNECTED || prevLink == LinkState.CONNECTED)) { gate1.reset(); gate2.reset(); liveProbe = false }
+        prevLink = s
         if (s == LinkState.CONNECTED) startSync() else syncJob?.cancel()
+        // Loss is judged right here, not only at the next tick: the tick can be late when the phone sleeps.
+        evaluateContact(nowMs())
         publish()
     }
 
@@ -296,8 +365,13 @@ class CookController(
         val now = nowMs()
         lastHeardMs = now; lastFrameMs = now
         val events = when (m) {
-            is InFrame.Probe -> if (m.probe == 2) { onProbe2(m, now); emptyList() } else { gotProbe = true; engine.onProbe(m, now) }
-            is InFrame.Base -> { gotBase = true; if (!m.alarm) silenceFailed = false; engine.onBase(m, now, otherLoopingAlarm = alarm?.loops == true) }
+            is InFrame.Probe -> if (m.probe == 2) {
+                for (g in pass(gate2, m, now)) onProbe2(g, now)
+                emptyList()
+            } else {
+                pass(gate1, m, now).flatMap { acceptProbe(it, now) }
+            }
+            is InFrame.Base -> { gotBase = true; if (!m.alarm) silenceFailed = false; engine.onBase(m, now, otherLoopingAlarm = alarms.hasLoopingOtherThanDevice()) }
             is InFrame.Version -> { gotVersion = true; emptyList() }
             is InFrame.Unknown -> emptyList()
         }
@@ -306,11 +380,33 @@ class CookController(
         publish()
     }
 
+    private fun pass(gate: ProbeGate, f: InFrame.Probe, now: Long): List<InFrame.Probe> =
+        if (holdFirstFrame && link?.simulated != true) gate.onFrame(f, now) else listOf(f)
+
+    private fun acceptProbe(f: InFrame.Probe, now: Long): List<AlertEvent> {
+        gotProbe = true
+        if (!f.noSignal) liveProbe = true
+        return engine.onProbe(f, now)
+    }
+
     private fun tick() {
-        setpoint2.update(nowMs())
-        apply(engine.tick(nowMs(), lastHeardMs, link?.state?.value ?: LinkState.DISCONNECTED))
+        val now = nowMs()
+        setpoint2.update(now)
+        // a held first frame whose partner did not come within 3 s is genuine
+        val events = gate1.poll(now).flatMap { acceptProbe(it, now) }
+        gate2.poll(now).forEach { onProbe2(it, now) }
+        apply(events)
+        evaluateContact(now)
         publish()
         giveUpIfQuiet()
+    }
+
+    /** Connection loss, judged from the link state and the silence; called on every tick and on every link state change. */
+    private fun evaluateContact(now: Long) {
+        val st = link?.state?.value ?: LinkState.DISCONNECTED
+        val c = engine.state
+        val unreachable = ContactPolicy.unreachable(st, ContactPolicy.cookInProgress(c.phase, c.samples), now, sessionStartMs)
+        apply(engine.tick(now, lastHeardMs, st, unreachable))
     }
 
     /** Stops looking for a real thermometer that has been silent for too long, see [ContactPolicy]. The cook stays stored. */
@@ -318,7 +414,7 @@ class CookController(
         val l = link ?: return
         if (l.simulated) return
         val c = engine.state
-        val g = ContactPolicy.giveUp(nowMs(), lastFrameMs, ContactPolicy.cookInProgress(c.phase, c.samples))
+        val g = ContactPolicy.giveUp(nowMs(), ContactPolicy.giveUpReference(lastFrameMs, sessionStartMs, autoSession), ContactPolicy.cookInProgress(c.phase, c.samples))
         if (g == ContactPolicy.GiveUp.NONE) return
         note("gave up: no frame for a long time")
         stoppedLooking = g == ContactPolicy.GiveUp.NOTIFY
@@ -327,8 +423,12 @@ class CookController(
 
     private fun apply(events: List<AlertEvent>) {
         for (e in events) {
-            if (e.cleared) { if (alarm?.kind == e.kind) alarm = null }
-            else alarm = AlarmInfo(e.kind, e.tempC, e.riseC, e.label)
+            if (e.cleared) alarms.clearKind(e.kind)
+            else {
+                // the "5 minutes before" notice is overtaken by the pull itself: it must not come back after the pull alarm
+                if (e.kind == AlertKind.PULL) alarms.clearKind(AlertKind.FIVE_MINUTES)
+                alarms.raise(AlarmInfo(nextAlarmId++, e.kind, e.tempC, e.riseC, e.label))
+            }
         }
     }
 
@@ -400,7 +500,9 @@ class CookController(
         val now = nowMs()
         engine.markPulled(now)
         if (engine.state.phase != Phase.COOKING) {
-            alarm = null
+            alarms.clearKind(AlertKind.PULL)
+            alarms.clearKind(AlertKind.FIVE_MINUTES)
+            silenceBaseIfSounding()
             engine.state.pull?.let { (link as? SimulatedThermometerLink)?.onPulled(it.c) }
         }
         publish()
@@ -417,12 +519,27 @@ class CookController(
         publish()
     }
 
-    /** Stops the sounding alarm; when the base unit itself is alarming, silences it too. */
+    /**
+     * Stops the alarm that is shown; the next one, if any, is shown then. When the shown alarm is the pull or the base's own
+     * and the base is sounding, the base is silenced too and may not start the phone alarm again.
+     */
     fun stopAlarm() {
-        val deviceAlarm = engine.state.base?.alarm == true
-        alarm = null
-        if (deviceAlarm && link != null) silenceBase()
+        val top = alarms.top
+        if (top != null) alarms.remove(top.id)
+        if (top?.kind == AlertKind.PULL || top?.kind == AlertKind.DEVICE_ALARM) silenceBaseIfSounding()
         publish()
+    }
+
+    /** The user swiped the alarm notification away: that alarm stops sounding. A stale id (already replaced) does nothing. */
+    fun dismissAlarm(id: Long) {
+        if (alarms.top?.id == id) stopAlarm() else { alarms.remove(id); publish() }
+    }
+
+    private fun silenceBaseIfSounding() {
+        if (engine.state.base?.alarm != true) return
+        engine.acknowledgeDeviceAlarm()
+        alarms.clearKind(AlertKind.DEVICE_ALARM)
+        if (link != null) silenceBase()
     }
 
     /** Sets the probe's alarm temperature. The thermometer's echo confirms it (see state.cook.pendingSetpoint). */
@@ -500,7 +617,7 @@ class CookController(
         if (!cookSimulated && cooks != null) {
             persist() // makes sure the cook row exists before the note
             val ref = cookRef
-            if (ref != null) writes.trySend { ref.id?.let { id -> cooks.insertNote(NoteEntity(cookId = id, t = t, text = note.text, photoPath = photoPath)) } }
+            if (ref != null) writes.trySend { ref.id?.let { id -> cooks.insertNote(NoteEntity(cookId = id, t = t, text = note.text, photoPath = photoPath)); wrote() } }
         }
         publish()
         return true
@@ -510,7 +627,13 @@ class CookController(
      * Puts back the unfinished real cook if its last reading is less than 8 hours old (the web app's init).
      * Returns true when one was restored. Call once at start-up, before any connection.
      */
-    suspend fun resume(): Boolean {
+    suspend fun resume(): Boolean = restoreMutex.withLock {
+        if (restoreTried) return@withLock false
+        restoreTried = true
+        doResume()
+    }
+
+    private suspend fun doResume(): Boolean {
         val dao = cooks ?: return false
         if (link != null || engine.state.samples.isNotEmpty()) return false
         val row = dao.openCook() ?: return false
@@ -522,7 +645,12 @@ class CookController(
         val phase = Phase.entries.firstOrNull { it.name == row.phase } ?: Phase.COOKING
         val pull = if (row.pullT != null && row.pullC != null) PullInfo(row.pullT, row.pullC, row.pullRise ?: 0.0) else null
         val result = if (row.peakC != null && row.riseC != null) CookResult(row.peakC, row.riseC, row.pullRise ?: 0.0) else null
-        engine.restore(row.startMs, samples, phase, pull, result, now)
+        val calibChange = row.calibPrev?.let { prev ->
+            val shape = Shape.entries.firstOrNull { it.name == row.shape } ?: Shape.ROUND
+            CalibrationChange(shape, prev, calibs[shape] ?: prev)
+        }
+        engine.restore(row.startMs, samples, phase, pull, result, now, calibChange)
+        persistedCalibration = calibChange
         resetProbe2()
         samples2.addAll(dao.readings2(row.id).map { Sample(it.t, it.c) })
         persistedSamples2 = samples2.size; persistedLast2 = samples2.lastOrNull()
@@ -542,6 +670,7 @@ class CookController(
             category = p.category.name, foodId = p.foodId,
             phase = c.phase.name, pullT = c.pull?.t, pullC = c.pull?.c, pullRise = c.pull?.rise,
             peakC = c.result?.peakC, riseC = c.result?.riseC,
+            calibPrev = c.calibration?.previous,
         )
     }
 
@@ -555,15 +684,20 @@ class CookController(
             ref = CookRef(); cookRef = ref
             persistedSamples = 0; persistedLast = null; persistedRow = null
             persistedSamples2 = 0; persistedLast2 = null
-            writes.trySend { dao.endOpenCooks() }
+            writes.trySend { dao.endOpenCooks(); wrote() }
         }
         val row = rowOf(ref.id)
-        if (persistedRow == null || row.copy(id = 0) != persistedRow!!.copy(id = 0)) {
+        // A finished cook keeps the plan it was finished with: editing the plan afterwards must not rewrite it.
+        val frozen = persistedRow?.phase == Phase.DONE.name && c.phase == Phase.DONE
+        if (!frozen && (persistedRow == null || row.copy(id = 0) != persistedRow!!.copy(id = 0))) {
             persistedRow = row
             val r = ref
             writes.trySend {
                 val id = r.id
-                if (id == null) r.id = dao.insertCook(row.copy(id = 0)) else dao.updateCook(row.copy(id = id))
+                try {
+                    if (id == null) r.id = dao.insertCook(row.copy(id = 0)) else dao.updateCook(row.copy(id = id))
+                } catch (e: Exception) { persistedRow = null; throw e } // the next publish writes the row again
+                wrote(); _state.value = snapshot() // the cook id is known now
             }
         }
         // Samples are appended, or the last one is overwritten (same second); rewrite the last stored one if it changed.
@@ -573,7 +707,13 @@ class CookController(
             val batch = c.samples.subList(from, n).toList()
             persistedSamples = n; persistedLast = c.samples.last()
             val r = ref
-            writes.trySend { r.id?.let { id -> dao.insertReadings(batch.map { ReadingEntity(cookId = id, t = it.t, c = it.c) }) } }
+            writes.trySend {
+                r.id?.let { id ->
+                    try { dao.insertReadings(batch.map { ReadingEntity(cookId = id, t = it.t, c = it.c) }) }
+                    catch (e: Exception) { persistedSamples = 0; persistedLast = null; throw e } // everything is sent again; replace makes that safe
+                    wrote()
+                }
+            }
         }
         val n2 = samples2.size
         val from2 = if (persistedSamples2 in 1..n2 && persistedLast2 == samples2[persistedSamples2 - 1]) persistedSamples2 else maxOf(0, persistedSamples2 - 1)
@@ -581,14 +721,31 @@ class CookController(
             val batch2 = samples2.subList(from2, n2).toList()
             persistedSamples2 = n2; persistedLast2 = samples2.last()
             val r = ref
-            writes.trySend { r.id?.let { id -> dao.insertReadings(batch2.map { ReadingEntity(cookId = id, t = it.t, c = it.c, probe = 2) }) } }
+            writes.trySend {
+                r.id?.let { id ->
+                    try { dao.insertReadings(batch2.map { ReadingEntity(cookId = id, t = it.t, c = it.c, probe = 2) }) }
+                    catch (e: Exception) { persistedSamples2 = 0; persistedLast2 = null; throw e }
+                    wrote()
+                }
+            }
         }
+    }
+
+    /** The database id of the cook being stored, or null. */
+    fun currentCookId(): Long? = cookRef?.id
+
+    /** Completes when every write queued so far has run (used before deleting a cook, so no write hits a missing row). */
+    suspend fun flushWrites() {
+        if (cooks == null) return
+        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+        writes.send { done.complete(Unit) }
+        done.await()
     }
 
     /** The stored cook stays in history but is not resumed. */
     private fun endStoredCook() {
         val dao = cooks ?: return
-        if (cookRef != null) writes.trySend { dao.endOpenCooks() }
+        if (cookRef != null) writes.trySend { dao.endOpenCooks(); wrote() }
         cookRef = null; persistedSamples = 0; persistedLast = null; persistedRow = null
         persistedSamples2 = 0; persistedLast2 = null
     }
@@ -604,8 +761,9 @@ class CookController(
             simulated = l?.simulated == true,
             cook = engine.state,
             plan = engine.currentPlan,
-            alarm = alarm,
-            remainingSec = engine.remainingSec(now),
+            alarm = alarms.top,
+            // an old estimate is never shown as current: nothing counts down until a reading of this connection arrived
+            remainingSec = if (liveProbe || l?.simulated == true) engine.remainingSec(now) else null,
             syncing = syncJob?.isActive == true,
             nowMs = now,
             draftTargetC = draft,
@@ -616,10 +774,13 @@ class CookController(
             pendingSetpoint2 = setpoint2.pending,
             draftTarget2C = draft2,
             stale = ContactPolicy.stale(st, now, lastHeardMs),
-            live = st == LinkState.SIMULATED || (st == LinkState.CONNECTED && lastFrameMs != null && !ContactPolicy.stale(st, now, lastHeardMs)),
+            live = st == LinkState.SIMULATED || (st == LinkState.CONNECTED && liveProbe && !ContactPolicy.stale(st, now, lastHeardMs)),
             lastFrameMs = lastFrameMs,
             lastHeardMs = lastHeardMs,
             stoppedLooking = stoppedLooking,
+            oldCookChoice = oldCookChoice,
+            storageError = storageError,
+            cookId = cookRef?.id,
         )
     }
 
@@ -659,6 +820,7 @@ class CookController(
         const val SILENCE_EVERY_MS = 300L
         const val DRAFT_DEBOUNCE_MS = 700L
         const val RESUME_MAX_AGE_MS = 8 * 3600 * 1000L
+        const val OLD_COOK_MS = 30 * 60 * 1000L
 
         /** The web app's defaults, until the stored plan is loaded. */
         val DEFAULT_PLAN = CookPlan(

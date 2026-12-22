@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,8 +72,8 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
     val cook = state.cook
     val probe = cook.probe
     val base = cook.base
-    var confirmNew by remember { mutableStateOf(false) }
-    var addingNote by remember { mutableStateOf(false) }
+    var confirmNew by rememberSaveable { mutableStateOf(false) }
+    var addingNote by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<CookNote?>(null) }
     Scaffold(topBar = {
         TopAppBar(
@@ -109,6 +110,25 @@ fun LiveScreen(state: ControllerState, unit: TempUnit, onDiagnostics: () -> Unit
                     }
                 }
             }
+
+            if (state.oldCookChoice) {
+                Card(modifier = Modifier.fillMaxWidth().testTag("old_cook_choice")) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.old_cook_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                        Text(stringResource(R.string.old_cook_text))
+                        Button(onClick = controller::continueCook, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("old_cook_continue")) {
+                            Text(stringResource(R.string.old_cook_continue))
+                        }
+                        OutlinedButton(onClick = controller::newCook, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("old_cook_new")) {
+                            Text(stringResource(R.string.old_cook_new))
+                        }
+                    }
+                }
+            }
+            if (state.storageError) {
+                Text(stringResource(R.string.storage_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("storage_error"))
+            }
+            AlarmAudibilityCard()
 
             if (FullScreenHint.showOnLive(Build.VERSION.SDK_INT, rememberFullScreenAllowed(), fullScreenHintSeen)) {
                 FullScreenCard(onDismiss = container::dismissFullScreenHint)

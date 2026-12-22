@@ -85,10 +85,15 @@ class CookServiceNotificationTest {
         nm.cancelAll()
     }
 
+    private fun describeState(): String = container.controller.state.value.let {
+        "active=${it.active} link=${it.link} stale=${it.stale} live=${it.live} alarm=${it.alarm?.kind} phase=${it.cook.phase} " +
+            "samples=${it.cook.samples.size} stopped=${it.stoppedLooking} heard=${it.lastHeardMs} now=${it.nowMs} status=${status()?.let { n -> title(n) }}"
+    }
+
     private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
         while (!cond()) {
-            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for: $what")
+            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for: $what; ${describeState()}")
             Thread.sleep(100)
         }
     }
@@ -101,10 +106,11 @@ class CookServiceNotificationTest {
     private fun connectAndCook() {
         instrumentation.runOnMainSync { container.connect("AA:BB:CC:DD:EE:FF") }
         waitFor("status notification") { status() != null }
-        // one frame at a time, so each reading gets its own second on the scripted clock (the cook then counts as in progress)
+        // Each frame is handled before the scripted clock moves on, so it gets its own time (the first one is held until the
+        // second confirms it, see ProbeGate). Emitting all four at once would stamp them with the same time and make one reading.
         for (t in listOf(20, 22, 25, 30)) {
             link.now += 20_000; link.probe(t)
-            waitFor("reading $t") { container.controller.state.value.cook.probe?.tempC == t }
+            if (t != 20) waitFor("probe $t handled") { container.controller.state.value.cook.probe?.tempC == t }
         }
         waitFor("live title") { status()?.let { title(it) } == en.getString(R.string.notification_title, "30°C") }
     }

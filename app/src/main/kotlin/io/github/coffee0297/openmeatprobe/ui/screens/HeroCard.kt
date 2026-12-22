@@ -50,14 +50,16 @@ fun HeroCard(state: ControllerState, unit: TempUnit) {
     val context = LocalContext.current
     val cook = state.cook
     val probe = cook.probe
-    val hero: Hero? = Heroes.of(cook, state.plan, state.remainingSec, state.nowMs)
     val lost = probe == null || probe.noSignal
-    val old = !state.live && !state.simulated // last reading from before the connection dropped: not live
+    val old = !state.live && !state.simulated // last reading from before the connection dropped (or not yet heard on this connection): not live
+    // An old reading is shown only as "last reading": no lead, time left or range is derived from it as if it were current.
+    val hero: Hero? = Heroes.of(cook, state.plan, if (old) null else state.remainingSec, state.nowMs)?.takeUnless { old }
+    val coreOld = Heroes.of(cook, state.plan, null, state.nowMs)?.coreC
     val bigText = LocalDensity.current.fontScale > 1.3f
     val textBlock = @Composable { m: Modifier ->
         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.core_temperature), style = MaterialTheme.typography.labelLarge)
-            val core = hero?.coreC ?: probe?.tempC
+            val core = hero?.coreC ?: if (old) coreOld ?: probe?.tempC else probe?.tempC
             if (old && !lost && core != null) Text(stringResource(R.string.core_temp_last_reading), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("core_temp_old"))
             Text(
                 if (lost || core == null) stringResource(R.string.core_temp_none)

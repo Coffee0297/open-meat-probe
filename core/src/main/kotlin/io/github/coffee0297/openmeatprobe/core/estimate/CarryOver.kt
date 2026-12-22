@@ -76,3 +76,25 @@ object CarryOver {
         return RestPeak(last.t - tPeak >= PEAK_HOLD || last.c <= peak - 1, peak, peak - pullC, tPeak)
     }
 }
+/**
+ * Whether a finished rest may teach the carry-over factor. A gap in the readings, a rest that was too short, or an end
+ * that is a sudden drop (the probe pulled out, a reading lost) would teach a wrong factor.
+ */
+object RestLearning {
+    const val MAX_GAP_S = 180.0
+    const val MIN_REST_S = 300.0
+    const val DROP_C = 5.0
+    const val DROP_WINDOW_S = 60.0
+
+    /** [rest] are the readings from the pull on (the pull reading first), [pullT] the pull time in seconds. */
+    fun canLearn(rest: List<Sample>, pullT: Double): Boolean {
+        if (rest.size < 2) return false
+        if (rest.last().t - pullT < MIN_REST_S) return false
+        for (i in 1 until rest.size) if (rest[i].t - rest[i - 1].t > MAX_GAP_S) return false
+        for (i in rest.indices) for (j in i + 1 until rest.size) {
+            if (rest[j].t - rest[i].t > DROP_WINDOW_S) break
+            if (rest[i].c - rest[j].c > DROP_C) return false
+        }
+        return true
+    }
+}

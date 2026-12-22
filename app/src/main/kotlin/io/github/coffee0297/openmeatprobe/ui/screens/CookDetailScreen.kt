@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -59,6 +60,7 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
     val context = LocalContext.current
     val container = context.container
     val scope = rememberCoroutineScope()
+    val controllerState by container.controller.state.collectAsStateWithLifecycle()
     val loaded by produceState<Loaded?>(null, id) {
         val dao = container.db.cooks()
         val c = dao.cook(id)
@@ -117,7 +119,11 @@ fun CookDetailScreen(id: Long, unit: TempUnit, onBack: () -> Unit, onCookAgain: 
                 AlertDialog(
                     onDismissRequest = { confirmDelete = false },
                     title = { Text(stringResource(R.string.delete_cook_title)) },
-                    text = { Text(stringResource(R.string.delete_cook_text)) },
+                    text = {
+                        // the cook still being recorded: deleting it ends it and starts a new empty cook
+                        val running = controllerState.cookId == c.id
+                        Text(stringResource(R.string.delete_cook_text) + if (running) "\n\n" + stringResource(R.string.delete_cook_running) else "")
+                    },
                     confirmButton = {
                         TextButton(onClick = { confirmDelete = false; scope.launch { container.deleteCook(c.id); onBack() } }, modifier = Modifier.testTag("delete_confirm")) {
                             Text(stringResource(R.string.delete_cook_confirm), color = MaterialTheme.colorScheme.error)

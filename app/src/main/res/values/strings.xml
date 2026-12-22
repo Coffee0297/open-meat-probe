@@ -379,4 +379,16 @@
     <string name="chart_range_60_desc">Show the last hour</string>
     <string name="chart_range_all_desc">Show the whole cook</string>
     <string name="chart_now">Now</string>
+    <string name="delete_cook_running">This cook is still running. Deleting it ends it and starts a new, empty cook.</string>
+    <string name="old_cook_title">The saved cook is old</string>
+    <string name="old_cook_text">The last reading of the saved cook is more than 30 minutes old. Is this the same meat?</string>
+    <string name="old_cook_continue">Continue the cook</string>
+    <string name="old_cook_new">New cook</string>
+    <string name="storage_error">The cook could not be saved on the phone. Readings may be missing from the history.</string>
+    <string name="plan_value_range">Enter a value between %1$s and %2$s</string>
+    <string name="alarm_warn_volume">The alarm volume is off, so an alarm cannot be heard.</string>
+    <string name="alarm_warn_silence">Total silence is on, so an alarm cannot be heard.</string>
+    <string name="alarm_warn_notifications">Notifications are off for this app, so an alarm cannot be seen.</string>
+    <string name="alarm_warn_open_sound">Sound settings</string>
+    <string name="alarm_warn_open_notifications">Notification settings</string>
 </resources>

@@ -97,6 +97,8 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
     private var result: CookResult? = null
     private var calibration: CalibrationChange? = null
     private var probe: InFrame.Probe? = null
+    /** The latest probe frame that had a signal: the only one whose temperature feeds the pull check. */
+    private var validProbe: InFrame.Probe? = null
     private var base: InFrame.Base? = null
 
     private var firedPull = false
@@ -126,16 +128,18 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         probe = f
         setpoint.onProbeTarget(f.targetC)
         if (f.noSignal) {
-            if (!firedLost) { firedLost = true; raise(out, AlertKind.SIGNAL_LOST) }
+            signalLostCheck(out)
             publish(); return out
         }
-        if (firedLost) { firedLost = false; out += AlertEvent(AlertKind.SIGNAL_LOST, cleared = true) }
+        validProbe = f
+        signalLostCheck(out)
         if ((f.lowBatt || Frames.battLevel(BattKind.PROBE, f.battRaw) == 0) && !firedLowProbe) {
             firedLowProbe = true; raise(out, AlertKind.LOW_BATTERY)
         }
         val start = startMs ?: nowMs.also { startMs = it }
-        val t = Units.jsRound((nowMs - start) / 1000.0).toDouble()
         val last = samples.lastOrNull()
+        // a clock that went backwards must not reorder the readings
+        val t = maxOf(Units.jsRound((nowMs - start) / 1000.0).toDouble(), last?.t ?: 0.0)
         if (last == null || t - last.t >= SAMPLE_EVERY_S || f.tempC.toDouble() != last.c) {
             if (last != null && last.t == t) samples[samples.size - 1] = Sample(t, f.tempC.toDouble())
             else samples.add(Sample(t, f.tempC.toDouble()))
@@ -152,8 +156,10 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         base = f
         baseTracker.onBase(f)
         if (Frames.battLevel(BattKind.BASE, f.battRaw) == 0 && !firedLowBase) { firedLowBase = true; raise(out, AlertKind.LOW_BATTERY) }
-        if (!f.alarm) firedDevice = false
-        else if (!firedDevice && !otherLoopingAlarm) { firedDevice = true; raise(out, AlertKind.DEVICE_ALARM) }
+        if (!f.alarm) {
+            if (firedDevice) out += AlertEvent(AlertKind.DEVICE_ALARM, cleared = true)
+            firedDevice = false
+        } else if (!firedDevice && !otherLoopingAlarm) { firedDevice = true; raise(out, AlertKind.DEVICE_ALARM) }
         publish()
         return out
     }
@@ -162,13 +168,16 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
      * Once a second. [lastHeardMs] is when the last frame arrived (null: never), on the same clock
      * as [nowMs].
      */
-    fun tick(nowMs: Long, lastHeardMs: Long?, link: LinkState): List<AlertEvent> {
+    fun tick(nowMs: Long, lastHeardMs: Long?, link: LinkState, unreachable: Boolean = false): List<AlertEvent> {
         val out = ArrayList<AlertEvent>()
         val connected = link == LinkState.CONNECTED || link == LinkState.SIMULATED
         val silent = connected && lastHeardMs != null && nowMs - lastHeardMs > SILENCE_MS
-        val lost = silent || link == LinkState.RECONNECTING || link == LinkState.WAITING_FOR_BLUETOOTH
-        if (lost && !firedConnection) { firedConnection = true; raise(out, AlertKind.CONNECTION_LOST) }
-        else if (!lost && firedConnection) { firedConnection = false; out += AlertEvent(AlertKind.CONNECTION_LOST, cleared = true) }
+        val lost = silent || unreachable || link == LinkState.RECONNECTING || link == LinkState.WAITING_FOR_BLUETOOTH
+        // Nothing cooking, or a finished cook: losing the base only shows as status, it never sounds the looping alarm.
+        val want = lost && inProgress()
+        if (want && !firedConnection) { firedConnection = true; raise(out, AlertKind.CONNECTION_LOST) }
+        else if (!want && firedConnection) { firedConnection = false; out += AlertEvent(AlertKind.CONNECTION_LOST, cleared = true) }
+        signalLostCheck(out)
         setpoint.update(nowMs)
         baseTracker.update(nowMs)
         if (samples.isNotEmpty()) checkAlerts(nowMs, out)
@@ -202,13 +211,19 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
      * Puts back a stored cook (app restart, like the web app's init): the samples, the phase and, when resting or
      * done, the pull and result. A restored cook does not re-raise the pull alert and never re-updates the calibration.
      */
-    fun restore(startMs: Long, stored: List<Sample>, phase: Phase, pull: PullInfo?, result: CookResult?, nowMs: Long) {
-        this.startMs = startMs
+    fun restore(
+        startMs: Long, stored: List<Sample>, phase: Phase, pull: PullInfo?, result: CookResult?, nowMs: Long,
+        calibration: CalibrationChange? = null,
+    ) {
+        // a clock that is behind the stored cook must not give negative or reordered times: move the start back
+        this.startMs = minOf(startMs, nowMs - Units.jsRound((stored.lastOrNull()?.t ?: 0.0) * 1000))
         samples.clear(); samples.addAll(stored)
         this.phase = if (phase != Phase.COOKING && pull == null) Phase.COOKING else phase
         this.pull = if (this.phase == Phase.COOKING) null else pull
         this.result = if (this.phase == Phase.DONE) result else null
-        rest = null; calibration = null
+        rest = null
+        // the calibration this cook taught is kept so that Undo still works after a restart
+        this.calibration = if (this.phase == Phase.DONE) calibration else null
         firedPull = this.phase != Phase.COOKING
         recompute(nowMs, ArrayList())
         // Custom alerts whose condition already holds count as met: a resume does not raise them again.
@@ -221,6 +236,9 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         customAlerts = list
         customEval.seed(list, currentTemp(), elapsedSec(nowMs))
     }
+
+    /** The base's own alarm is sounding and the user dealt with it (Stop, meat out): it must not start the phone alarm. */
+    fun acknowledgeDeviceAlarm() { if (base?.alarm == true) firedDevice = true }
 
     /** Records a base-unit write so a later base frame can confirm it. Sends nothing itself. */
     fun sendBase(control: BaseControl, value: Int, nowMs: Long): PendingBase = baseTracker.send(control, value, nowMs).also { publish() }
@@ -280,7 +298,8 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val pl = pull!!
         phase = Phase.DONE
         result = CookResult(rp.peakC, rp.riseC, pl.rise)
-        if (pl.rise > 0) {
+        val rest = samples.filter { it.t >= pl.t }
+        if (pl.rise > 0 && RestLearning.canLearn(rest, pl.t)) {
             val previous = currentPlan.calib ?: 1.0
             val updated = CarryOver.updateCalib(previous, pl.rise, rp.riseC)
             calibration = CalibrationChange(currentPlan.shape, previous, updated)
@@ -289,15 +308,28 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         raise(out, AlertKind.REST_PEAK, tempC = Units.jsRound(rp.peakC).toInt(), riseC = rp.riseC)
     }
 
+    private fun inProgress() = ContactPolicy.cookInProgress(phase, samples)
+
+    /** SIGNAL_LOST: the probe reports no signal while a cook is in progress. Cleared when the signal is back (or the cook is not in progress). */
+    private fun signalLostCheck(out: MutableList<AlertEvent>) {
+        val want = probe?.noSignal == true && inProgress()
+        if (want && !firedLost) { firedLost = true; raise(out, AlertKind.SIGNAL_LOST) }
+        else if (!want && firedLost) { firedLost = false; out += AlertEvent(AlertKind.SIGNAL_LOST, cleared = true) }
+    }
+
     private fun checkAlerts(nowMs: Long, out: MutableList<AlertEvent>) {
-        val pr = probe ?: return
+        val pr = validProbe ?: return
         val pullC = planResult.pullC ?: return
         if (startMs == null || phase != Phase.COOKING) return
         val pullInt = Units.jsRound(pullC).toInt()
         if (pr.tempC >= pullInt) {
             if (!firedPull) { firedPull = true; raise(out, AlertKind.PULL, pr.tempC, planResult.riseC) }
         } else {
-            if (pr.tempC < pullInt - 1) firedPull = false
+            if (pr.tempC < pullInt - 1) {
+                // the pull no longer applies (goal raised, reading fell): a sounding PULL alarm goes
+                if (firedPull) out += AlertEvent(AlertKind.PULL, cleared = true)
+                firedPull = false
+            }
             val rem = remainingSec(nowMs)
             if (rem != null && rem <= FIVE_MIN_S && !firedFive) { firedFive = true; raise(out, AlertKind.FIVE_MINUTES) }
             if (rem != null && rem > REARM_FIVE_S) firedFive = false

@@ -45,6 +45,12 @@ object Notifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
+    private fun dismissed(context: Context, alarmId: Long): PendingIntent =
+        PendingIntent.getService(
+            context, 13, Intent(context, CookService::class.java).setAction(CookService.ACTION_ALARM_DISMISSED).putExtra(CookService.EXTRA_ALARM_ID, alarmId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
     fun status(context: Context, title: String, text: String): Notification =
         NotificationCompat.Builder(context, STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
@@ -77,6 +83,8 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(alarm.loops)
             .setContentIntent(openApp(context, true))
+            // swiping the notification away stops the sound of this alarm (the id keeps a stale intent from stopping a newer one)
+            .setDeleteIntent(dismissed(context, alarm.id))
             .addAction(0, context.getString(R.string.stop_alarm), action(context, CookService.ACTION_STOP_ALARM, 10))
         if (alarm.kind == AlertKind.PULL) {
             b.addAction(0, context.getString(R.string.meat_is_out), action(context, CookService.ACTION_MARK_PULLED, 11))

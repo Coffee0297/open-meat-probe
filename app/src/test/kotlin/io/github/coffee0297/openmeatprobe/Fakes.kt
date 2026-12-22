@@ -19,7 +19,9 @@ class FakeLink(override val clock: Clock) : ThermometerLink {
     override val incoming: SharedFlow<ByteArray> = _incoming
     override val simulated = false
     override suspend fun write(frame: ByteArray): Boolean { writes += frame; return true }
-    override fun connect(address: String?) { connectedTo = address; _state.value = LinkState.CONNECTED }
+    /** A thermometer that is out of range: the link stays CONNECTING. */
+    var staysConnecting = false
+    override fun connect(address: String?) { connectedTo = address; _state.value = if (staysConnecting) LinkState.CONNECTING else LinkState.CONNECTED }
     override fun disconnect() { _state.value = LinkState.DISCONNECTED }
 
     fun writesOfType(type: Int) = writes.filter { (it[3].toInt() and 0xff) == type }
@@ -53,10 +55,13 @@ class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
     val cooks = LinkedHashMap<Long, io.github.coffee0297.openmeatprobe.data.CookEntity>()
     val readings = ArrayList<io.github.coffee0297.openmeatprobe.data.ReadingEntity>()
     val notes = ArrayList<io.github.coffee0297.openmeatprobe.data.NoteEntity>()
-    private var next = 1L
-    override suspend fun insertCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity): Long { val id = next++; cooks[id] = c.copy(id = id); return id }
+    var next = 1L
+    /** Makes every write fail, like a full disk. */
+    var failWrites = false
+    override suspend fun insertCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity): Long { if (failWrites) error("disk full"); val id = next++; cooks[id] = c.copy(id = id); return id }
     override suspend fun updateCook(c: io.github.coffee0297.openmeatprobe.data.CookEntity) { cooks[c.id] = c }
     override suspend fun insertReadings(r: List<io.github.coffee0297.openmeatprobe.data.ReadingEntity>) {
+        if (failWrites) error("disk full")
         for (x in r) { readings.removeAll { it.cookId == x.cookId && it.probe == x.probe && it.t == x.t }; readings += x }
     }
     override suspend fun insertNote(n: io.github.coffee0297.openmeatprobe.data.NoteEntity): Long { val id = next++; notes += n.copy(id = id); return id }
@@ -70,5 +75,6 @@ class FakeCookDao : io.github.coffee0297.openmeatprobe.data.CookDao {
     override fun notesFlow(id: Long) = kotlinx.coroutines.flow.flowOf(notes.filter { it.cookId == id })
     override fun summaries() = kotlinx.coroutines.flow.flowOf(emptyList<io.github.coffee0297.openmeatprobe.data.CookSummary>())
     override suspend fun notesWithPhotos(id: Long) = notes.filter { it.cookId == id && it.photoPath != null }
+    override suspend fun allPhotoPaths() = notes.mapNotNull { it.photoPath }
     override suspend fun deleteCook(id: Long) { cooks.remove(id); readings.removeAll { it.cookId == id }; notes.removeAll { it.cookId == id } }
 }

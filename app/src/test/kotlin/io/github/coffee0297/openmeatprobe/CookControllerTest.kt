@@ -35,7 +35,7 @@ class CookControllerTest {
                 override fun gatt(): ThermometerLink = fake
                 override fun simulated(): ThermometerLink = SimulatedThermometerLink(scope.backgroundScope, realNow = { scope.currentTime })
             },
-            wallClock = Clock { scope.currentTime },
+            holdFirstFrame = false, wallClock = Clock { scope.currentTime },
         )
     }
 
@@ -185,7 +185,7 @@ class CookControllerTest {
     @Test fun bluetooth_off_mid_cook_keeps_the_session_and_the_lost_alarm() = runTest {
         val r = Rig(this)
         r.controller.connect("AA"); runCurrent()
-        r.fake.emit(probeFrame(30), baseFrame()); runCurrent()
+        r.fake.emit(probeFrame(10), baseFrame()); runCurrent()   // cold meat: a cook in progress
         r.fake._state.value = LinkState.WAITING_FOR_BLUETOOTH
         advanceTimeBy(2_000)
         val s = r.controller.state.value
