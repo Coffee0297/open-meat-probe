@@ -539,7 +539,7 @@ class CookController(
         return CookEntity(
             id = id ?: 0, startMs = c.startMs ?: 0, simulated = false,
             ovenC = p.ovenC, goalC = p.goalC, shape = p.shape.name, weightKg = p.weightKg, thicknessCm = p.thicknessCm, rest = p.rest?.name,
-            category = p.category.name,
+            category = p.category.name, foodId = p.foodId,
             phase = c.phase.name, pullT = c.pull?.t, pullC = c.pull?.c, pullRise = c.pull?.rise,
             peakC = c.result?.peakC, riseC = c.result?.riseC,
         )

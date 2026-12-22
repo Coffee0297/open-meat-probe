@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.coffee0297.openmeatprobe.data.AppDatabase
 import io.github.coffee0297.openmeatprobe.data.MIGRATION_1_2
 import io.github.coffee0297.openmeatprobe.data.MIGRATION_2_3
+import io.github.coffee0297.openmeatprobe.data.MIGRATION_3_4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +42,7 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_1_database_with_the_real_migration() {
         helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('flad', 0.9)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         try {
             val all = kotlinx.coroutines.runBlocking { room.calibrations().all() }
             assertEquals(listOf("flad"), all.map { it.shape })
@@ -70,10 +71,34 @@ class MigrationTest {
     @Test fun the_app_opens_a_version_1_database_through_both_migrations() {
         helper.createDatabase(name, 1).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('rund', 1.1)"); close() }
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         try {
             assertEquals(listOf("rund"), kotlinx.coroutines.runBlocking { room.calibrations().all() }.map { it.shape })
             assertEquals(0, kotlinx.coroutines.runBlocking { room.customAlerts().all() }.size)
+        } finally { room.close(); ctx.deleteDatabase(name) }
+    }
+
+    @Test fun migrate_3_to_4_keeps_cooks_and_adds_the_food_id_empty() {
+        helper.createDatabase(name, 3).apply {
+            execSQL("INSERT INTO cook (startMs, simulated, title, shape, category, phase, ended) VALUES (1, 0, 'Roast', 'ROUND', 'POULTRY', 'COOKING', 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 4, true, MIGRATION_3_4)
+        db.query("SELECT title, category, foodId FROM cook").use { c ->
+            assertEquals(1, c.count); c.moveToFirst()
+            assertEquals("Roast", c.getString(0)); assertEquals("POULTRY", c.getString(1)); assertEquals(true, c.isNull(2))
+        }
+        db.execSQL("INSERT INTO cook (startMs, simulated, title, shape, category, phase, ended, foodId) VALUES (2, 0, '', 'ROUND', 'OFF', 'COOKING', 0, 'other_rye_bread')")
+        db.query("SELECT foodId FROM cook WHERE startMs = 2").use { c -> c.moveToFirst(); assertEquals("other_rye_bread", c.getString(0)) }
+        db.close()
+    }
+
+    @Test fun the_app_opens_a_version_3_database_through_the_real_migration() {
+        helper.createDatabase(name, 3).apply { execSQL("INSERT INTO calibration (shape, factor) VALUES ('rund', 1.2)"); close() }
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val room = androidx.room.Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        try {
+            assertEquals(listOf("rund"), kotlinx.coroutines.runBlocking { room.calibrations().all() }.map { it.shape })
         } finally { room.close(); ctx.deleteDatabase(name) }
     }
 }

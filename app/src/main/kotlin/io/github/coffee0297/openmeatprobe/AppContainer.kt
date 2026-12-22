@@ -134,9 +134,13 @@ class AppContainer(private val app: Context) {
                 weightKg = c.weightKg, thicknessCm = c.thicknessCm,
                 rest = RestMethod.entries.firstOrNull { it.name == c.rest }, autoSend = old.autoSend,
                 category = io.github.coffee0297.openmeatprobe.core.PasteurCategory.entries.firstOrNull { it.name == c.category } ?: io.github.coffee0297.openmeatprobe.core.PasteurCategory.OFF,
+                foodId = c.foodId,
             ),
         )
     }
+
+    /** Puts a picked cut at the top of the recently used list. */
+    fun rememberFood(id: String) { scope.launch { settings.pushRecentFood(id) } }
 
     fun setAlert(kind: AlertKind, on: Boolean) { scope.launch { settings.setAlert(kind, on) } }
 

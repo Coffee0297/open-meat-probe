@@ -44,6 +44,8 @@ data class CookPlan(
     val autoSend: Boolean = false,
     /** Which food-safety table the pasteurisation card uses; OFF hides the card. */
     val category: PasteurCategory = PasteurCategory.OFF,
+    /** The preset cut this plan came from (stable id); null for a plan typed by hand. A food without an estimate shows only the target. */
+    val foodId: String? = null,
 )
 
 data class PlanResult(val k: Double?, val pullC: Double?, val riseC: Double)
@@ -247,6 +249,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val p = currentPlan
         val k = CarryOver.carryOverK(CarryInput(p.shape, p.weightKg, p.thicknessCm, p.rest, p.calib))
         val goal = p.goalC ?: return PlanResult(k, null, 0.0)
+        if (!p.estimates) return PlanResult(null, goal, 0.0) // target only: no carry-over, the alarm is at the goal
         val r = CarryOver.pullTemp(goal, p.ovenC, k)
         return PlanResult(k, r.pullC, r.riseC)
     }
@@ -257,7 +260,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         when (phase) {
             Phase.COOKING -> {
                 val pullC = planResult.pullC
-                prediction = if (pullC == null) EtaPrediction(EtaState.NO_GOAL)
+                prediction = if (pullC == null || !currentPlan.estimates) EtaPrediction(EtaState.NO_GOAL)
                 else Eta.predictEta(samples.toList(), pullC, currentPlan.ovenC, currentPlan.shape)
                 predictionAt = nowMs
             }

@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -58,29 +59,99 @@ class Milestone6FlowTest {
         rule.onAllNodes(hasTestTag(tag) and hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    @Test fun picking_a_preset_changes_the_goal_and_marks_levels_below_the_usda_minimum() {
+    private fun openPicker() {
+        rule.onNodeWithTag("preset_open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("food_search").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun search(q: String) { rule.onNodeWithTag("food_search").performTextInput(q) }
+
+    private fun plan() = container.controller.state.value.plan
+
+    @Test fun choosing_flaeskesteg_by_search_without_the_special_letters() {
         startSimulation()
-        rule.onNodeWithTag("preset_meat_BEEF").performScrollTo().performClick()
-        rule.onNodeWithTag("preset_cut_STEAK").performScrollTo().performClick()
-        rule.onNodeWithTag("preset_done_MEDIUM").performScrollTo().performClick()
-        rule.waitUntil(5_000) { container.controller.state.value.plan.goalC == 60.0 }
-        val plan = container.controller.state.value.plan
-        assertEquals(Shape.FLAT, plan.shape)
-        assertEquals(PasteurCategory.OTHER_MEAT, plan.category)
-        rule.onNodeWithTag("preset_warning").performScrollTo().assertIsDisplayed()
-        waitForText("preset_warning", "USDA safe minimum")
+        openPicker()
+        search("flaeskesteg")
+        rule.onNodeWithTag("food_row_pork_flaeskesteg").assertIsDisplayed()
+        rule.onAllNodesWithTag("food_row_beef_steak").assertCountEquals(0)
+        rule.onNodeWithTag("food_row_pork_flaeskesteg").performClick()
+        rule.waitUntil(5_000) { plan().foodId == "pork_flaeskesteg" }
+        assertEquals(65.0, plan().goalC!!, 0.0)
+        assertEquals(Shape.OBLONG, plan().shape)
+        assertEquals(PasteurCategory.OTHER_MEAT, plan().category)
+        rule.onAllNodesWithTag("food_search").assertCountEquals(0)
+        rule.onAllNodesWithTag("preset_warning").assertCountEquals(0)
         rule.onNodeWithTag("pasteur_card").performScrollTo().assertIsDisplayed()
 
-        // a level at or above the minimum shows no warning
-        rule.onNodeWithTag("preset_done_MEDIUM_WELL").performScrollTo().performClick()
-        rule.waitUntil(5_000) { container.controller.state.value.plan.goalC == 66.0 }
+        // the picked cut is on top of the list next time
+        openPicker()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("food_recent_pork_flaeskesteg").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("food_recent_pork_flaeskesteg").assertIsDisplayed()
+        rule.onNodeWithTag("food_close").performClick()
+    }
+
+    @Test fun finds_a_cut_by_its_danish_and_english_names_and_has_group_headings() {
+        startSimulation()
+        openPicker()
+        search("kaeber")
+        rule.onNodeWithTag("food_row_beef_cheeks").assertIsDisplayed()
+        rule.onAllNodesWithTag("food_row_beef_steak").assertCountEquals(0)
+        rule.onNodeWithTag("food_search").performTextClearance()
+        search("salmon")
+        rule.onNodeWithTag("food_row_fish_salmon").assertIsDisplayed()
+        rule.onNodeWithTag("food_search").performTextClearance()
+        search("xyzxyz")
+        rule.onNodeWithTag("food_no_results").assertIsDisplayed()
+        rule.onNodeWithTag("food_close").performClick()
+    }
+
+    @Test fun duck_breast_levels_below_the_poultry_limit_are_marked_and_beef_gets_only_a_note() {
+        startSimulation()
+        openPicker(); search("andebryst")
+        rule.onNodeWithTag("food_row_poultry_duck_breast").performClick()
+        rule.onNodeWithTag("food_level_medium").performClick()
+        rule.waitUntil(5_000) { plan().goalC == 62.0 }
+        assertEquals(PasteurCategory.POULTRY, plan().category)
+        rule.onNodeWithTag("preset_warning").performScrollTo().assertIsDisplayed()
+        waitForText("preset_warning", "poultry")
+        rule.onNodeWithTag("preset_level_done").performScrollTo().performClick()
+        rule.waitUntil(5_000) { plan().goalC == 75.0 }
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("preset_warning").fetchSemanticsNodes().isEmpty() }
 
-        rule.onNodeWithTag("preset_meat_POULTRY").performScrollTo().performClick()
-        rule.onNodeWithTag("preset_cut_BREAST").performScrollTo().performClick()
-        rule.onNodeWithTag("preset_done_DONE").performScrollTo().performClick()
-        rule.waitUntil(5_000) { container.controller.state.value.plan.category == PasteurCategory.POULTRY }
-        assertEquals(74.0, container.controller.state.value.plan.goalC!!, 0.0)
+        openPicker(); search("bof")
+        rule.onNodeWithTag("food_row_beef_steak").performClick()
+        rule.onNodeWithTag("food_level_medium_rare").performClick()
+        rule.waitUntil(5_000) { plan().goalC == 56.0 }
+        rule.onAllNodesWithTag("preset_warning").assertCountEquals(0)
+        rule.onNodeWithTag("preset_note").performScrollTo().assertIsDisplayed()
+        waitForText("preset_note", "USDA")
+
+        // typing a temperature by hand is still possible
+        rule.onNodeWithTag("plan_goal").performScrollTo().performTextClearance()
+        rule.onNodeWithTag("plan_goal").performTextInput("63")
+        rule.waitUntil(5_000) { plan().goalC == 63.0 }
+        assertEquals("beef_steak", plan().foodId)
+    }
+
+    @Test fun bread_shows_only_the_target_and_other_foods_bring_the_oven_field_back() {
+        startSimulation()
+        openPicker(); search("rugbrod")
+        rule.onNodeWithTag("food_row_other_rye_bread").performClick()
+        rule.waitUntil(5_000) { plan().foodId == "other_rye_bread" }
+        assertEquals(97.0, plan().goalC!!, 0.0)
+        assertEquals(null, plan().ovenC)
+        rule.onAllNodesWithTag("plan_oven").assertCountEquals(0)
+        rule.onAllNodesWithTag("plan_weight").assertCountEquals(0)
+        rule.onAllNodesWithTag("plan_thickness").assertCountEquals(0)
+        rule.onAllNodesWithTag("rest_foil").assertCountEquals(0)
+        rule.onNodeWithTag("plan_goal").performScrollTo().assertIsDisplayed()
+        waitForText("plan_hint", "no time estimate")
+
+        openPicker(); search("kyllingebryst")
+        rule.onNodeWithTag("food_row_poultry_chicken_breast").performClick()
+        rule.waitUntil(5_000) { plan().foodId == "poultry_chicken_breast" }
+        assertEquals(PasteurCategory.POULTRY, plan().category)
+        rule.onNodeWithTag("plan_oven").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("category_OFF").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("pasteur_card").fetchSemanticsNodes().isEmpty() }
     }

@@ -47,6 +47,8 @@ data class CookEntity(
     val rest: String? = null,
     /** `PasteurCategory` name: which food-safety table the card uses. */
     @ColumnInfo(defaultValue = "'OFF'") val category: String = "OFF",
+    /** The preset cut the plan came from (stable id), or null; decides whether the cook shows an estimate. */
+    val foodId: String? = null,
     val phase: String = "COOKING",
     val pullT: Double? = null,
     val pullC: Double? = null,
@@ -162,9 +164,16 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** Version 4: the preset cut a cook was planned from (null for older cooks and hand-typed plans). */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `cook` ADD COLUMN `foodId` TEXT")
+    }
+}
+
 @Database(
     entities = [CalibrationEntity::class, CookEntity::class, ReadingEntity::class, NoteEntity::class, CustomAlertEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -175,6 +184,6 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val NAME = "open-meat-probe.db"
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }

@@ -33,6 +33,7 @@ import io.github.coffee0297.openmeatprobe.core.PlanHint
 import io.github.coffee0297.openmeatprobe.core.RestMethod
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.core.TempUnit
+import io.github.coffee0297.openmeatprobe.core.estimates
 import io.github.coffee0297.openmeatprobe.core.Units
 import io.github.coffee0297.openmeatprobe.ui.Format
 import io.github.coffee0297.openmeatprobe.ui.HeroText
@@ -46,7 +47,8 @@ fun PlanCard(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             PresetPicker(plan, unit, onPlan)
-            NumberField(
+            // A food without an estimate (bread, cake, potatoes, reheating) shows only the target: these two blocks are skipped.
+            if (plan.estimates) NumberField(
                 label = stringResource(R.string.plan_oven, unit.name), value = plan.ovenC, unit = unit, tag = "plan_oven",
                 toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) },
             ) { onPlan(plan.copy(ovenC = it)) }
@@ -55,6 +57,7 @@ fun PlanCard(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) 
                 toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) },
             ) { onPlan(plan.copy(goalC = it)) }
 
+            if (plan.estimates) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.plan_shape), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((shape, label) in listOf(Shape.FLAT to R.string.shape_flat, Shape.OBLONG to R.string.shape_oblong, Shape.ROUND to R.string.shape_round)) {
@@ -84,6 +87,7 @@ fun PlanCard(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) 
                         label = { Text(stringResource(label)) }, modifier = Modifier.testTag("rest_" + rest.name.lowercase()),
                     )
                 }
+            }
             }
             Text(HeroText.plan(context, hint, unit), modifier = Modifier.testTag("plan_hint"))
         }

@@ -108,6 +108,7 @@
     <string name="plan_oven_cold">Ovnen er ikke varmere end målet, så kødet når det ikke.</string>
     <string name="plan_need_thickness">Skriv tykkelsen for at få eftervarmen regnet med.</string>
     <string name="plan_need_weight">Skriv vægten for at få eftervarmen regnet med.</string>
+    <string name="plan_target_only">Denne madvare har intet tidsestimat og ingen eftervarme. Alarmen lyder, når kernen når målet.</string>
     <string name="plan_ready">Forventet eftervarme: %1$s. Tag kødet ud ved %2$s for at ende på %3$s.</string>
     <string name="plan_adjusted_suffix">Justeret efter dine tidligere stegninger.</string>
 
@@ -230,35 +231,41 @@
     <string name="resume_hint">Den seneste stegning er gemt. Forbind igen for at fortsætte den.</string>
 
     <!-- Presets -->
-    <string name="preset_title">Forvalg</string>
-    <string name="preset_hint">Vælg kød, udskæring og stegegrad for at udfylde sluttemperatur, form og hvilemetode.</string>
-    <string name="preset_below_minimum_chip">%1$s (under USDA\'s minimum)</string>
-    <string name="preset_below_minimum">Dette mål, %1$s, er under USDA\'s sikre minimum på %2$s for denne fødevare. Det er dit valg, men kødet er måske ikke sikkert at spise.</string>
-    <string name="preset_applied">Forvalg anvendt: mål %1$s.</string>
-    <string name="meat_beef">Okse</string>
-    <string name="meat_lamb">Lam</string>
-    <string name="meat_pork">Svin</string>
-    <string name="meat_poultry">Fjerkræ</string>
-    <string name="meat_fish">Fisk</string>
-    <string name="cut_steak">Bøf</string>
-    <string name="cut_chop">Kotelet</string>
-    <string name="cut_roast">Steg</string>
-    <string name="cut_brisket">Bryst</string>
-    <string name="cut_shoulder">Skulder</string>
-    <string name="cut_ground">Hakket</string>
-    <string name="cut_breast">Bryst</string>
-    <string name="cut_thigh">Lår eller trommestik</string>
-    <string name="cut_whole">Hel fugl</string>
-    <string name="cut_fillet">Filet</string>
+    <string name="preset_title">Madvare</string>
+    <string name="preset_hint">Vælg en udskæring for at udfylde sluttemperatur, form og hvilemetode. Du kan stadig skrive en vilkårlig temperatur nedenfor.</string>
+    <string name="preset_choose">Vælg madvare</string>
+    <string name="preset_search">Søg (flæskesteg, laks, …)</string>
+    <string name="preset_recent">Senest brugt</string>
+    <string name="preset_none">Ingen madvare: jeg skriver temperaturen selv</string>
+    <string name="preset_no_results">Ingen udskæring passer. Vælg \"Ingen madvare\" og skriv din egen temperatur.</string>
+    <string name="preset_levels">Stegegrad</string>
+    <string name="preset_no_target">Der er ikke fundet en pålidelig kernetemperatur for denne madvare. Skriv den temperatur, du vil have, i målfeltet.</string>
+    <string name="preset_below_minimum_chip">%1$s (under det sikre minimum)</string>
+    <string name="group_beef">Okse</string>
+    <string name="group_pork">Svin</string>
+    <string name="group_veal_lamb">Kalv og lam</string>
+    <string name="group_poultry">Fjerkræ</string>
+    <string name="group_game">Vildt</string>
+    <string name="group_fish">Fisk</string>
+    <string name="group_mince">Hakket kød og pølser</string>
+    <string name="group_other">Brød, kage og andet</string>
     <string name="done_rare">Blodig</string>
     <string name="done_medium_rare">Medium rare</string>
     <string name="done_medium">Medium</string>
-    <string name="done_medium_well">Medium well</string>
     <string name="done_well">Gennemstegt</string>
     <string name="done_done">Færdig</string>
     <string name="done_tender">Mør</string>
     <string name="done_sliceable">Kan skæres</string>
     <string name="done_pulled">Til pulled</string>
+    <string name="done_pink">Rosa</string>
+    <string name="done_safe_min">Sikkert minimum</string>
+    <string name="food_warn_mince">Målet %1$s er under %2$s, som Fødevarestyrelsen angiver for hakket kød og pølser. Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_warn_poultry">Målet %1$s er under %2$s, det sikre minimum for fjerkræ (det strengeste af Fødevarestyrelsen og USDA). Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_warn_pork">Målet %1$s er under %2$s med 3 minutters hvile, USDA\'s sikre minimum for hele stykker svinekød. Fødevarestyrelsen angiver ikke et tal for svinekød. Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_warn_fish">Målet %1$s er under %2$s, USDA\'s sikre minimum for fisk (Fødevarestyrelsens vejledning om parasitter ligger lavere). Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_warn_reheat">Målet %1$s er under %2$s, den varme Fødevarestyrelsen angiver for genopvarmning. Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_warn_wild_boar">Målet %1$s er under %2$s, toppen af Fødevarestyrelsens interval for at dræbe trikiner (holdt i mindst 3 minutter). Vildsvin skal også undersøges for trikiner. Det er dit valg, men det er måske ikke sikkert at spise.</string>
+    <string name="food_note_usda">Fødevarestyrelsen angiver ikke et tal for hele stykker kød og accepterer en rosa eller rød kerne. USDA\'s tal er %1$s med 3 minutters hvile.</string>
 
     <!-- Food safety card -->
     <string name="safety_category">Vejledning om fødevaresikkerhed</string>

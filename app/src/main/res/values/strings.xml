@@ -108,6 +108,7 @@
     <string name="plan_oven_cold">The oven is not hotter than the goal, so the meat will not reach it.</string>
     <string name="plan_need_thickness">Enter the thickness to include the carry-over.</string>
     <string name="plan_need_weight">Enter the weight to include the carry-over.</string>
+    <string name="plan_target_only">This food has no time estimate and no carry-over. The alarm sounds when the core reaches the target.</string>
     <string name="plan_ready">Expected carry-over: %1$s. Pull the meat at %2$s to end at %3$s.</string>
     <string name="plan_adjusted_suffix">Adjusted from your earlier cooks.</string>
 
@@ -230,35 +231,41 @@
     <string name="resume_hint">The latest cook is saved. Connect again to carry on with it.</string>
 
     <!-- Presets -->
-    <string name="preset_title">Preset</string>
-    <string name="preset_hint">Pick meat, cut and doneness to fill the finished temperature, shape and rest method.</string>
-    <string name="preset_below_minimum_chip">%1$s (below USDA minimum)</string>
-    <string name="preset_below_minimum">This goal, %1$s, is below the USDA safe minimum of %2$s for this food. It is your choice, but the meat may not be safe to eat.</string>
-    <string name="preset_applied">Preset applied: goal %1$s.</string>
-    <string name="meat_beef">Beef</string>
-    <string name="meat_lamb">Lamb</string>
-    <string name="meat_pork">Pork</string>
-    <string name="meat_poultry">Poultry</string>
-    <string name="meat_fish">Fish</string>
-    <string name="cut_steak">Steak</string>
-    <string name="cut_chop">Chop</string>
-    <string name="cut_roast">Roast</string>
-    <string name="cut_brisket">Brisket</string>
-    <string name="cut_shoulder">Shoulder</string>
-    <string name="cut_ground">Ground</string>
-    <string name="cut_breast">Breast</string>
-    <string name="cut_thigh">Thigh or drumstick</string>
-    <string name="cut_whole">Whole bird</string>
-    <string name="cut_fillet">Fillet</string>
+    <string name="preset_title">Food</string>
+    <string name="preset_hint">Choose a cut to fill in the finished temperature, shape and rest method. You can still type any temperature below.</string>
+    <string name="preset_choose">Choose food</string>
+    <string name="preset_search">Search (flæskesteg, salmon, …)</string>
+    <string name="preset_recent">Recently used</string>
+    <string name="preset_none">No food: I type the temperature myself</string>
+    <string name="preset_no_results">No cut matches. Choose \"No food\" and type your own temperature.</string>
+    <string name="preset_levels">Doneness</string>
+    <string name="preset_no_target">No reliable core temperature was found for this food. Type the temperature you want in the goal field.</string>
+    <string name="preset_below_minimum_chip">%1$s (below the safe minimum)</string>
+    <string name="group_beef">Beef</string>
+    <string name="group_pork">Pork</string>
+    <string name="group_veal_lamb">Veal and lamb</string>
+    <string name="group_poultry">Poultry</string>
+    <string name="group_game">Game</string>
+    <string name="group_fish">Fish</string>
+    <string name="group_mince">Minced meat and sausage</string>
+    <string name="group_other">Bread, cake and other</string>
     <string name="done_rare">Rare</string>
     <string name="done_medium_rare">Medium rare</string>
     <string name="done_medium">Medium</string>
-    <string name="done_medium_well">Medium well</string>
     <string name="done_well">Well done</string>
     <string name="done_done">Done</string>
     <string name="done_tender">Tender</string>
     <string name="done_sliceable">Sliceable</string>
     <string name="done_pulled">Pulled</string>
+    <string name="done_pink">Pink</string>
+    <string name="done_safe_min">Safe minimum</string>
+    <string name="food_warn_mince">The goal %1$s is below %2$s, the figure Fødevarestyrelsen (the Danish Veterinary and Food Administration) gives for minced meat and sausages. It is your choice, but it may not be safe to eat.</string>
+    <string name="food_warn_poultry">The goal %1$s is below %2$s, the safe minimum for poultry (the stricter of Fødevarestyrelsen and the USDA). It is your choice, but it may not be safe to eat.</string>
+    <string name="food_warn_pork">The goal %1$s is below %2$s with 3 minutes\' rest, the USDA\'s safe minimum for whole pork cuts. Fødevarestyrelsen gives no number for pork. It is your choice, but it may not be safe to eat.</string>
+    <string name="food_warn_fish">The goal %1$s is below %2$s, the USDA\'s safe minimum for fish (Fødevarestyrelsen\'s parasite guidance is lower). It is your choice, but it may not be safe to eat.</string>
+    <string name="food_warn_reheat">The goal %1$s is below %2$s, the heat Fødevarestyrelsen gives for reheating food. It is your choice, but it may not be safe to eat.</string>
+    <string name="food_warn_wild_boar">The goal %1$s is below %2$s, the top of Fødevarestyrelsen\'s range for killing trichinae (held at least 3 minutes). Wild boar must also be tested for trichinae. It is your choice, but it may not be safe to eat.</string>
+    <string name="food_note_usda">Fødevarestyrelsen gives no number for whole cuts and accepts a pink or red centre. The USDA\'s figure is %1$s with 3 minutes\' rest.</string>
 
     <!-- Food safety card -->
     <string name="safety_category">Food safety guidance</string>

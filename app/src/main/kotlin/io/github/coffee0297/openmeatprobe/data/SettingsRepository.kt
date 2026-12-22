@@ -11,6 +11,7 @@ import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.AlertSettings
 import io.github.coffee0297.openmeatprobe.core.CookPlan
 import io.github.coffee0297.openmeatprobe.core.PasteurCategory
+import io.github.coffee0297.openmeatprobe.core.Recents
 import io.github.coffee0297.openmeatprobe.core.RestMethod
 import io.github.coffee0297.openmeatprobe.core.Shape
 import io.github.coffee0297.openmeatprobe.core.TempUnit
@@ -43,6 +44,8 @@ private object Keys {
     val rest = stringPreferencesKey("plan_rest")
     val autoSend = booleanPreferencesKey("plan_auto_send")
     val category = stringPreferencesKey("plan_category")
+    val foodId = stringPreferencesKey("plan_food_id")
+    val recentFoods = stringPreferencesKey("recent_foods")
     val planSaved = booleanPreferencesKey("plan_saved")
     val fullScreenHintSeen = booleanPreferencesKey("fullscreen_hint_seen")
 }
@@ -61,6 +64,7 @@ fun Preferences.toSettings(): Settings {
         rest = RestMethod.entries.firstOrNull { it.name == this[Keys.rest] } ?: def.rest,
         autoSend = this[Keys.autoSend] == true,
         category = PasteurCategory.entries.firstOrNull { it.name == this[Keys.category] } ?: PasteurCategory.OFF,
+        foodId = this[Keys.foodId],
     )
     return Settings(
         unit = if (this[Keys.unit] == TempUnit.F.name) TempUnit.F else TempUnit.C,
@@ -72,6 +76,13 @@ fun Preferences.toSettings(): Settings {
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<Settings> = context.settingsStore.data.map { it.toSettings() }
+
+    /** Cuts picked lately, newest first (ids). */
+    val recentFoods: Flow<List<String>> = context.settingsStore.data.map { Recents.decode(it[Keys.recentFoods]) }
+
+    suspend fun pushRecentFood(id: String) {
+        context.settingsStore.edit { it[Keys.recentFoods] = Recents.encode(Recents.push(Recents.decode(it[Keys.recentFoods]), id)) }
+    }
 
     suspend fun setUnit(unit: TempUnit) { context.settingsStore.edit { it[Keys.unit] = unit.name } }
 
@@ -90,6 +101,8 @@ class SettingsRepository(private val context: Context) {
             if (r == null) it.remove(Keys.rest) else it[Keys.rest] = r.name
             it[Keys.autoSend] = p.autoSend
             it[Keys.category] = p.category.name
+            val f = p.foodId
+            if (f == null) it.remove(Keys.foodId) else it[Keys.foodId] = f
         }
     }
 }

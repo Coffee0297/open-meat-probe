@@ -56,6 +56,16 @@ class SettingsAndFormatTest {
         assertNull(s.weightKg)
         assertEquals(RestMethod.WRAPPED, s.rest)
         assertTrue(s.autoSend)
+        assertNull(s.foodId) // plans stored before the picker had no food
+    }
+
+    @Test fun the_food_of_a_saved_plan_is_read_and_a_plan_without_it_is_unchanged() {
+        val p = preferencesOf(
+            booleanPreferencesKey("plan_saved") to true,
+            doublePreferencesKey("plan_goal_c") to 97.0,
+            stringPreferencesKey("plan_food_id") to "other_rye_bread",
+        ).toSettings().plan
+        assertEquals("other_rye_bread", p.foodId)
     }
 
     @Test fun temperatures_follow_the_unit() {

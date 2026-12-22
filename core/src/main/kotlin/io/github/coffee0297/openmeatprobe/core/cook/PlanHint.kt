@@ -10,6 +10,9 @@ sealed interface PlanHint {
     data object NeedThickness : PlanHint
     data object NeedWeight : PlanHint
 
+    /** A food without an estimate (bread, cake, potatoes, reheating): only the target and an alarm at it. */
+    data object TargetOnly : PlanHint
+
     /** [adjusted]: the shape's calibration factor differs from 1 by more than 0.02. */
     data class Ready(val riseC: Double, val pullC: Double, val goalC: Double, val adjusted: Boolean) : PlanHint
 }
@@ -19,6 +22,7 @@ object PlanHints {
 
     fun of(plan: CookPlan, result: PlanResult): PlanHint {
         val goal = plan.goalC ?: return PlanHint.NoGoal
+        if (!plan.estimates) return PlanHint.TargetOnly
         val oven = plan.ovenC ?: return PlanHint.NoOven
         if (oven <= goal) return PlanHint.OvenTooCold
         val pull = result.pullC
