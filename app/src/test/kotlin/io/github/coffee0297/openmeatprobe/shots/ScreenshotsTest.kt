@@ -259,7 +259,7 @@ val SCENES: List<Shot> = listOf(
     }) { _ -> Page { CustomAlertsCard(C) } },
     Shot("custom_alert_editor", dialog = true, scroll = false, interact = { tap(it, "custom_alert_add") }) { _ -> Page { CustomAlertsCard(C) } },
     Shot("live_menu", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { it.onNodeWithTag("menu").performClick() }, content = { s -> live(s)() }),
-    Shot("new_cook_confirm", dialog = true, scroll = false, state = { script { cookFor(40) } }, interact = { it.onNodeWithTag("menu").performClick(); it.onNodeWithTag("menu_new_cook").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }, content = { s -> live(s)() }),
+    Shot("new_cook_confirm", dialog = true, scroll = false, state = { script { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, interact = { tap(it, "new_cook") }, content = { s -> live(s)() }),
     Shot("base_controls_card", scroll = false, state = { script { cookFor(20) } }) { s -> Page { BaseControlsCard(s.state, s.controller) } },
     Shot("pasteurisation_card", scroll = false, state = { script(ROAST_PLAN.copy(category = PasteurCategory.POULTRY)) { cookFor(60) } }) { s ->
         Page { PasteurCard(s.state.cook.samples, PasteurCategory.POULTRY, C) }
