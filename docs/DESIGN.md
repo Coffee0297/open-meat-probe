@@ -178,15 +178,33 @@ No INTERNET permission, no analytics, no accounts.
 
 ## Milestone 6 notes (how it was built)
 
-- **Presets** (`presets/Presets.kt`): meat, cut and doneness give the finished temperature, shape and rest method;
-  choosing one fills the plan (`Presets.apply`) and sets the food-safety category. `Preset.belowSafeMinimum` is computed
-  from the USDA minimum (`goalC < safeMinC`), so a level below it stays selectable but is marked "below USDA minimum"
-  in the chip and with a warning line. The culinary doneness numbers are this project's own, rounded to whole degrees.
-  Food-safety minimums (published degrees F, converted in code, compared exactly): beef, pork, veal and lamb cuts, ham
-  and fish 145 F (62.8 C); ground meats 160 F (71.1 C); all poultry 165 F (73.9 C). Source: USDA FSIS "Safe Minimum
-  Internal Temperature Chart" (https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart),
-  fetched and read in a browser on 2026-12-21 (an earlier automated fetch got HTTP 403). Because 71 C is below 71.1 C,
-  the ground-meat presets finish at 72 C.
+- **Presets** (`presets/Presets.kt`, `FoodCatalog.kt`, `FoodSources.kt`): the catalogue is group -> cut -> doneness levels
+  (or one target, or none). 50 cuts in 8 groups; ids (`pork_flaeskesteg`, level `medium_rare`) are stable and independent
+  of language; each cut has Danish and English names plus search aliases, shape, rest method, food-safety category,
+  an `illustration` key (`<group>_<name>`; veal tenderloin and lamb culotte reuse the nearest picture), `supportsEstimate`
+  and a `Safety` rule. Every level names its sources (`FoodSources`, details in `docs/CORE_TEMPERATURES_DK.md`). A cut with
+  no reputable core-temperature source has no levels: choosing it clears the goal and the user types the temperature
+  (beef cheeks, cod, tuna, whole fish). Sous-vide bath temperatures are never used as core temperatures.
+  `Presets.apply(plan, cut, level)` fills goal, shape, rest, category and `CookPlan.foodId`.
+- **Safety per cut** (`Safety`): `WARN` marks a goal below the limit (the stricter of Fødevarestyrelsen and USDA: minced
+  products, sausage, pâté, reheating and poultry 75; fish and whole pork 62.8, pork with 3 minutes' rest; wild boar 71 with
+  3 minutes), `NOTE` shows a neutral note naming the USDA figure for whole cuts of beef, veal, lamb and other game (the Danish
+  authority accepts a red or pink centre), `NONE` for bread, cake and potatoes. The check uses `plan.goalC`, not the picked
+  level, so a typed temperature and a cut without levels get it too. Nothing is blocked. Pink and medium duck breast are
+  below the poultry limit and warn. The pasteurisation card category is set from the cut (meat and poultry only).
+- **Foods without an estimate** (`supportsEstimate = false`: rye and wheat bread, cheesecake, potatoes, reheating): the
+  plan card shows only the target; `CookPlan.estimates` (derived from `foodId`) makes the engine give `PlanResult(null,
+  goal, 0)` (pull temperature = target, no carry-over, so the alarm is at the target) and no time prediction (no ETA, no
+  "5 minutes" alert); `PlanHint.TargetOnly`. Picking an ordinary food turns estimates back on. This is the only change to
+  `CookEngine.kt` (a `foodId` field, two lines).
+- **Persistence**: `foodId` is a DataStore key (`plan_food_id`, absent = old behaviour) and a Room column (version 4,
+  `MIGRATION_3_4`, nullable), so "cook this again" and a resumed cook keep the food. Recently used cuts: DataStore
+  `recent_foods` (5 ids, newest first).
+- **Picker** (`PresetPicker.kt`): a button on the plan card opens a full-screen dialog (the plan screen is a scrolling
+  column, so the long list needs its own window): search field (Danish and English names and aliases; æ ø å as ae oe aa
+  or a o a, accents ignored, every word must match), "no food" row, recently used, group headings, 56 dp rows with a
+  40 dp picture placeholder, then a doneness step for cuts with several levels. The goal field stays for any temperature.
+  Plain Material; a redesign and the illustrations follow.
 - **Pasteurisation** (`foodsafety/Pasteurization.kt`): tables are kept in published degrees F and converted to C in
   code: Table 2 (meat, 7-log column, FSIS-GD-2021-14 p.35) and the derived poultry maximum of Tables 3 and 4 (12 % fat,
   p.37-38, the derivation follows p.36 and p.39). Each reading is evaluated as (reading - 0.5 C), because the thermometer
@@ -214,8 +232,8 @@ No INTERNET permission, no analytics, no accounts.
 - **Simulator**: `SimulatedThermometerLink(probe2 = true)` also emits probe 2 frames and a probe count of 2; the base
   frame now carries real sound, unit, timer and timer flags and honours `0F` writes. `AppContainer.simulatedProbe2` is
   the test hook.
-- Tests: `PresetsTest`, `PasteurizationTest` (every table row), `CustomAlertTest` (also base tracker) in `:core`;
-  `Milestone6ControllerTest` (JVM, fake link); androidTest `Milestone6FlowTest`, `MigrationTest` 2 to 3, `CookDaoTest`.
+- Tests: `PresetsTest` (integrity, sources, safety limits on both sides, no-estimate foods), `FoodSearchTest`, `NoEstimateTest`, `PasteurizationTest` (every table row), `CustomAlertTest` (also base tracker) in `:core`;
+  `Milestone6ControllerTest` (JVM, fake link); androidTest `Milestone6FlowTest` (picker: flæskesteg by search, duck breast warning, beef note, bread target only), `MigrationTest` 2 to 3 and 3 to 4, `CookDaoTest`.
 
 
 ## Milestone 7 notes (how it was built)
@@ -235,7 +253,7 @@ No INTERNET permission, no analytics, no accounts.
   (`proguard-rules.pro` only keeps line numbers). The key (RSA 4096, 10950 days, alias `openmeatprobe`) lives in the
   GitHub secrets and in a backup folder outside the repo; `*.jks` is git-ignored. `.github/workflows/release.yml` runs on
   tags `v*`: tests, decode key, `assembleRelease`, `apksigner verify`, release with the APK and a `.sha256`.
-- **Food-safety figures**: USDA chart read 2026-12-21 (see Milestone 6 notes); ground-meat presets finish at 72 C.
+- **Food-safety figures**: USDA chart read 2026-12-21; the catalogue's limits and sources are described in the Milestone 6 notes and `docs/CORE_TEMPERATURES_DK.md` (0.1.3).
 
 ## Release 0.1.1 fixes
 

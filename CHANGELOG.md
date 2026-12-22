@@ -2,6 +2,17 @@
 
 ## 0.1.3
 
+- Food presets: a searchable picker replaces the meat, cut and doneness chips. 50 cuts in 8 groups (beef, pork, veal and lamb,
+  poultry, game, fish, minced meat, bread and other) with Danish and English names; search finds both languages and works
+  without æøå ("flaeskesteg", "kaeber"); recently used cuts are on top; then the doneness. Every target has sources
+  (docs/CORE_TEMPERATURES_DK.md); where no reputable core temperature was found (beef cheeks, cod, tuna, whole fish) you type it.
+  The old levels without a source were replaced.
+- Food safety per cut: a warning below the stricter of Fødevarestyrelsen and the USDA (minced meat, sausage, pâté, poultry and
+  reheating 75 °C; fish and whole pork 62.8 °C with 3 minutes' rest for pork; wild boar 71 °C), also for a temperature you type.
+  Pink duck breast warns. Beef, veal, lamb and other game whole cuts get only a note with the USDA figure. The pasteurisation card
+  is set from the food and is off for fish, bread and the rest.
+- Bread, cake, potatoes and reheating show only the target and sound the alarm when the core reaches it: no oven temperature,
+  carry-over, pull temperature or time estimate. The food is kept with the plan and in "cook this again" (database version 4).
 - Language: the app now starts in Danish whatever the phone's language, also for installs that never chose one. Settings has Dansk,
   English and Follow phone; the choice covers screens, notifications, notification channel names, alarm texts and number and time
   formats, and applies at once. The shared diagnostics file stays English.

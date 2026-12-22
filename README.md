@@ -19,7 +19,7 @@ Updates install over the old version only when they are signed with the same key
 - Live core temperature, battery levels and the thermometer's alarm setting, with automatic reconnect.
 - Time-to-pull estimate with a range, carry-over (rise while resting) and a pull temperature; it learns from your measured rests.
 - Alerts with banner, sound and vibration: time to take the meat out, 5 minutes before, signal lost, connection lost, low battery, rest peaked, plus your own alerts (temperature or time).
-- Cook plan with presets (meat, cut, doneness) and food-safety guidance (see below).
+- Cook plan with 50 food presets (beef, pork, veal and lamb, poultry, game, fish, minced meat, bread and more; Danish and English names, searchable) and food-safety guidance (see below). Bread, cake, potatoes and reheating show only the target and an alarm at it.
 - Chart with a selectable time range (15 min, 30 min, 1 hour, whole cook; drag to look back, pinch to zoom), notes with photos, history, CSV export, "cook this again".
 - Controls for the base (sound and unit; no timer, see docs/PROTOCOL.md) and a second probe, where the hardware supports it.
 - A simulated thermometer to try everything without hardware.
@@ -45,7 +45,7 @@ The time estimate has only been checked against simulated cooks: typically withi
 
 The app gives guidance, not a guarantee, and is not a food-safety device.
 
-- Safe minimum temperatures come from the USDA FSIS "Safe Minimum Internal Temperature Chart" (fetched and read 2026-12-21): https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart. Beef, pork, veal and lamb cuts and fish 145 °F (62.8 °C, with a 3 minute rest for the meat cuts); ground meat 160 °F (71.1 °C); poultry 165 °F (73.9 °C). A preset below the minimum is marked, never hidden.
+- Limits follow the stricter of Fødevarestyrelsen and the USDA (FSIS "Safe Minimum Internal Temperature Chart", read 2026-12-21: https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/safe-temperature-chart): minced meat, sausage, pâté, poultry and reheating 75 °C; fish and whole pork cuts 62.8 °C (pork with 3 minutes' rest); wild boar 71 °C. A goal below the limit is marked with a warning, never blocked. For whole cuts of beef, veal, lamb and other game the Danish authority gives no number and accepts a red or pink centre, so the app only shows a note with the USDA figure (62.8 °C, 3 minutes' rest). Every preset temperature names its sources in [docs/CORE_TEMPERATURES_DK.md](docs/CORE_TEMPERATURES_DK.md); cuts with no reputable core-temperature source (beef cheeks, cod, tuna, whole fish) have no preset target: type the temperature.
 - The optional pasteurisation card follows FSIS-GD-2021-14 (Revised Appendix A, December 2021), Tables 2-4: time at temperature for a 7-log reduction of Salmonella in meat and poultry. Readings are whole degrees, so each is counted 0.5 °C lower before it is rounded down to a table row (no interpolation); the instant row (no hold time) only counts once the core has stayed at or above it for 30 seconds, and a gap of more than 90 seconds in the readings counts for nothing. The guideline is written for industrial plants; probe placement and thermometer accuracy matter. Sources and how the tables were read: [docs/FOOD_SAFETY_SOURCE.md](docs/FOOD_SAFETY_SOURCE.md).
 
 ## Privacy
