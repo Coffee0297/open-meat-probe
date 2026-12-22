@@ -156,6 +156,12 @@
     <string name="notification_title">Core %1$s</string>
     <string name="notification_waiting_title">Waiting for the thermometer</string>
     <string name="notification_text_waiting">No time estimate yet</string>
+    <string name="notification_lost_title">Connection lost</string>
+    <string name="notification_lost_text">Last reading %1$s at %2$s. Trying to reconnect.</string>
+    <string name="notification_lost_text_none">Trying to reconnect.</string>
+    <string name="notification_disconnect">Disconnect</string>
+    <string name="notification_stopped">Stopped looking for the thermometer. The cook is saved.</string>
+    <string name="core_temp_last_reading">Last reading, not live</string>
     <string name="notification_bluetooth_off">Bluetooth is off</string>
 
     <!-- Diagnostics -->

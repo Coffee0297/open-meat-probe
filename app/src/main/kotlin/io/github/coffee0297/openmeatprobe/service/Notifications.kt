@@ -17,6 +17,7 @@ object Notifications {
     const val ALARM_CHANNEL = "cook_alarm"
     const val STATUS_ID = 1
     const val ALARM_ID = 2
+    const val STOPPED_ID = 3
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -53,6 +54,17 @@ object Notifications {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp(context, false))
+            .addAction(0, context.getString(R.string.notification_disconnect), action(context, CookService.ACTION_DISCONNECT, 12))
+            .build()
+
+    /** The one normal, dismissible message after giving up during a cook. */
+    fun stopped(context: Context): Notification =
+        NotificationCompat.Builder(context, STATUS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notification_stopped))
+            .setAutoCancel(true)
             .setContentIntent(openApp(context, false))
             .build()
 

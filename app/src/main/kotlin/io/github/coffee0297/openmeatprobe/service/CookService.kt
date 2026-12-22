@@ -12,7 +12,7 @@ import androidx.core.content.ContextCompat
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.AlarmInfo
-import io.github.coffee0297.openmeatprobe.core.LinkState
+import io.github.coffee0297.openmeatprobe.core.ContactPolicy
 import io.github.coffee0297.openmeatprobe.core.TempUnit
 import io.github.coffee0297.openmeatprobe.cook.ControllerState
 import io.github.coffee0297.openmeatprobe.ui.AlertText
@@ -37,6 +37,8 @@ class CookService : Service() {
     private var player: AlarmPlayer? = null
     private var shownAlarm: AlarmInfo? = null
     private var unit = TempUnit.C
+    private var closed = false
+    private var postedStopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -44,10 +46,19 @@ class CookService : Service() {
         super.onCreate()
         Notifications.createChannels(this)
         player = AlarmPlayer(this)
+        // starting again (reconnect, new cook) removes an old "stopped looking" message
+        getSystemService(NotificationManager::class.java).cancel(Notifications.STOPPED_ID)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val controller = container.controller
+        if (intent?.action == ACTION_DISCONNECT) {
+            // Must work with the task gone, and when the service was started by this action itself: end everything, no foreground needed.
+            controller.disconnect()
+            shutDown()
+            return START_NOT_STICKY
+        }
+        closed = false
         if (!enterForeground(controller.state.value)) { stopSelf(); return START_NOT_STICKY }
         when (intent?.action) {
             ACTION_STOP_ALARM -> controller.stopAlarm()
@@ -73,21 +84,56 @@ class CookService : Service() {
         false
     }
 
-    private fun statusTitle(s: ControllerState): String {
-        val c = s.cook.probe?.takeIf { !it.noSignal }?.tempC
-        return if (c == null) getString(R.string.notification_waiting_title) else getString(R.string.notification_title, Format.degUnit(c, unit))
+    private fun statusTitle(s: ControllerState): String = when (val m = StatusModel.of(s)) {
+        is StatusModel.Live -> getString(R.string.notification_title, Format.degUnit(m.coreC, unit))
+        is StatusModel.Lost -> getString(R.string.notification_lost_title)
+        is StatusModel.Waiting -> getString(R.string.notification_waiting_title)
     }
 
-    private fun statusText(s: ControllerState): String =
-        if (s.link == LinkState.WAITING_FOR_BLUETOOTH) getString(R.string.notification_bluetooth_off)
-        else s.remainingSec?.let { getString(R.string.time_left, Format.duration(this, it)) } ?: getString(R.string.notification_text_waiting)
+    private fun statusText(s: ControllerState): String = when (val m = StatusModel.of(s)) {
+        is StatusModel.Live -> m.remainingSec?.let { getString(R.string.time_left, Format.duration(this, it)) } ?: getString(R.string.notification_text_waiting)
+        is StatusModel.Lost ->
+            if (m.bluetoothOff) getString(R.string.notification_bluetooth_off)
+            else if (m.lastC == null || m.atMs == null) getString(R.string.notification_lost_text_none)
+            else getString(R.string.notification_lost_text, Format.degUnit(m.lastC, unit), android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(m.atMs)))
+        is StatusModel.Waiting -> getString(if (m.bluetoothOff) R.string.notification_bluetooth_off else R.string.notification_text_waiting)
+    }
+
+    /** Removes every notification of this service and stops it. Posts nothing. */
+    private fun shutDown() {
+        closed = true
+        job?.cancel(); job = null
+        player?.stop()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.cancel(Notifications.ALARM_ID)
+        nm.cancel(Notifications.STATUS_ID)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /**
+     * The app was swiped away. While a real thermometer is connected and fresh, monitoring goes on (service, ongoing and
+     * alarm notifications stay; START_NOT_STICKY and no stopWithTask). Otherwise everything closes and nothing is posted.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val c = container.controller
+        val s = c.state.value
+        if (!ContactPolicy.keepOnTaskRemoved(s.link, c.nowMs(), s.lastHeardMs)) {
+            c.stopAlarm()
+            c.disconnect() // the cook stays stored; the readings are queued for the database by the controller
+            shutDown()
+        }
+        super.onTaskRemoved(rootIntent)
+    }
 
     private fun render(s: ControllerState) {
+        if (closed) return
         val nm = getSystemService(NotificationManager::class.java)
         if (!s.active) {
             player?.stop()
             nm.cancel(Notifications.ALARM_ID)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            if (s.stoppedLooking && !postedStopped) { postedStopped = true; nm.notify(Notifications.STOPPED_ID, Notifications.stopped(this)) }
             stopSelf()
             return
         }
@@ -114,6 +160,7 @@ class CookService : Service() {
 
     companion object {
         const val ACTION_STOP_ALARM = "io.github.coffee0297.openmeatprobe.STOP_ALARM"
+        const val ACTION_DISCONNECT = "io.github.coffee0297.openmeatprobe.DISCONNECT"
         const val ACTION_MARK_PULLED = "io.github.coffee0297.openmeatprobe.MARK_PULLED"
 
         fun start(context: Context) {

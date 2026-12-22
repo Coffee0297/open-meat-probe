@@ -52,21 +52,24 @@ fun HeroCard(state: ControllerState, unit: TempUnit) {
     val probe = cook.probe
     val hero: Hero? = Heroes.of(cook, state.plan, state.remainingSec, state.nowMs)
     val lost = probe == null || probe.noSignal
+    val old = !state.live && !state.simulated // last reading from before the connection dropped: not live
     val bigText = LocalDensity.current.fontScale > 1.3f
     val textBlock = @Composable { m: Modifier ->
         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.core_temperature), style = MaterialTheme.typography.labelLarge)
             val core = hero?.coreC ?: probe?.tempC
+            if (old && !lost && core != null) Text(stringResource(R.string.core_temp_last_reading), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("core_temp_old"))
             Text(
                 if (lost || core == null) stringResource(R.string.core_temp_none)
                 else stringResource(R.string.core_temp_value, Format.degUnit(core, unit)),
                 fontSize = if (lost || core == null) 28.sp else 56.sp,
+                color = if (old) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("core_temp").semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (hero != null) {
                 Text(HeroText.text(context, hero.lead, unit), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("hero_lead"))
-                hero.eta?.let { Text(HeroText.text(context, it, unit), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("hero_eta")) }
+                if (!old) hero.eta?.let { Text(HeroText.text(context, it, unit), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("hero_eta")) }
                 for (s in hero.sub) Text(HeroText.text(context, s, unit), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hero_sub"))
             }
         }

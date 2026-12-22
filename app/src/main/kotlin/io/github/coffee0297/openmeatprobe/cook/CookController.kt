@@ -6,6 +6,7 @@ import io.github.coffee0297.openmeatprobe.ble.ThermometerLink
 import io.github.coffee0297.openmeatprobe.core.AlertEvent
 import io.github.coffee0297.openmeatprobe.core.AlertKind
 import io.github.coffee0297.openmeatprobe.core.AlertSettings
+import io.github.coffee0297.openmeatprobe.core.ContactPolicy
 import io.github.coffee0297.openmeatprobe.core.CalibrationChange
 import io.github.coffee0297.openmeatprobe.core.BaseControl
 import io.github.coffee0297.openmeatprobe.core.CookEngine
@@ -77,6 +78,16 @@ data class ControllerState(
     val samples2: List<Sample> = emptyList(),
     val pendingSetpoint2: PendingSetpoint? = null,
     val draftTarget2C: Int? = null,
+    /** The shown reading is old (reconnecting, Bluetooth off, or nothing heard for over 90 s): never show it as current. */
+    val stale: Boolean = false,
+    /** A fresh reading is arriving (simulated, or connected and heard recently). The big temperature is only "live" then. */
+    val live: Boolean = false,
+    /** Cook clock time of the last frame heard from the thermometer; null when none yet on this connection. */
+    val lastFrameMs: Long? = null,
+    /** Cook clock time of the last sign of life (frame or connect); the 90 s staleness is counted from it. */
+    val lastHeardMs: Long? = null,
+    /** The controller gave up looking for a thermometer during a cook (the cook is saved). One notification is posted. */
+    val stoppedLooking: Boolean = false,
 ) {
     val active: Boolean get() = link != LinkState.DISCONNECTED
 }
@@ -115,6 +126,8 @@ class CookController(
     private var syncJob: Job? = null
     private var silenceJob: Job? = null
     private var lastHeardMs: Long? = null
+    private var lastFrameMs: Long? = null
+    private var stoppedLooking = false
     private var gotVersion = false
     private var gotBase = false
     private var gotProbe = false
@@ -173,7 +186,13 @@ class CookController(
         publish()
     }
 
+    /** The user ends monitoring. The cook stays stored; nothing is posted afterwards. */
     fun disconnect() {
+        stoppedLooking = false
+        endLink()
+    }
+
+    private fun endLink() {
         val wasSimulated = link?.simulated == true
         detach()
         alarm = null
@@ -225,7 +244,7 @@ class CookController(
         detach()
         link = l
         gotVersion = false; gotBase = false; gotProbe = false
-        lastHeardMs = null
+        lastHeardMs = null; lastFrameMs = null; stoppedLooking = false
         jobs += scope.launch { l.state.collect { onLinkState(it) } }
         jobs += scope.launch { l.incoming.collect { onBytes(it) } }
         jobs += scope.launch { while (true) { delay(1000); tick() } }
@@ -275,7 +294,7 @@ class CookController(
         entry(LogDirection.IN, Frames.hex(f), FrameDescriber.describe(m))
         if (m == null) return
         val now = nowMs()
-        lastHeardMs = now
+        lastHeardMs = now; lastFrameMs = now
         val events = when (m) {
             is InFrame.Probe -> if (m.probe == 2) { onProbe2(m, now); emptyList() } else { gotProbe = true; engine.onProbe(m, now) }
             is InFrame.Base -> { gotBase = true; if (!m.alarm) silenceFailed = false; engine.onBase(m, now, otherLoopingAlarm = alarm?.loops == true) }
@@ -291,6 +310,19 @@ class CookController(
         setpoint2.update(nowMs())
         apply(engine.tick(nowMs(), lastHeardMs, link?.state?.value ?: LinkState.DISCONNECTED))
         publish()
+        giveUpIfQuiet()
+    }
+
+    /** Stops looking for a real thermometer that has been silent for too long, see [ContactPolicy]. The cook stays stored. */
+    private fun giveUpIfQuiet() {
+        val l = link ?: return
+        if (l.simulated) return
+        val c = engine.state
+        val g = ContactPolicy.giveUp(nowMs(), lastFrameMs, ContactPolicy.cookInProgress(c.phase, c.samples))
+        if (g == ContactPolicy.GiveUp.NONE) return
+        note("gave up: no frame for a long time")
+        stoppedLooking = g == ContactPolicy.GiveUp.NOTIFY
+        endLink()
     }
 
     private fun apply(events: List<AlertEvent>) {
@@ -566,8 +598,9 @@ class CookController(
     private fun snapshot(): ControllerState {
         val now = nowMs()
         val l = link
+        val st = l?.state?.value ?: LinkState.DISCONNECTED
         return ControllerState(
-            link = l?.state?.value ?: LinkState.DISCONNECTED,
+            link = st,
             simulated = l?.simulated == true,
             cook = engine.state,
             plan = engine.currentPlan,
@@ -582,6 +615,11 @@ class CookController(
             samples2 = samples2.toList(),
             pendingSetpoint2 = setpoint2.pending,
             draftTarget2C = draft2,
+            stale = ContactPolicy.stale(st, now, lastHeardMs),
+            live = st == LinkState.SIMULATED || (st == LinkState.CONNECTED && lastFrameMs != null && !ContactPolicy.stale(st, now, lastHeardMs)),
+            lastFrameMs = lastFrameMs,
+            lastHeardMs = lastHeardMs,
+            stoppedLooking = stoppedLooking,
         )
     }
 

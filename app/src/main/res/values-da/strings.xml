@@ -156,6 +156,12 @@
     <string name="notification_title">Kerne %1$s</string>
     <string name="notification_waiting_title">Venter på termometeret</string>
     <string name="notification_text_waiting">Ingen tidsvurdering endnu</string>
+    <string name="notification_lost_title">Forbindelsen er væk</string>
+    <string name="notification_lost_text">Seneste måling %1$s kl. %2$s. Prøver at forbinde igen.</string>
+    <string name="notification_lost_text_none">Prøver at forbinde igen.</string>
+    <string name="notification_disconnect">Afbryd</string>
+    <string name="notification_stopped">Stoppede med at lede efter termometeret. Tilberedningen er gemt.</string>
+    <string name="core_temp_last_reading">Seneste måling, ikke live</string>
     <string name="notification_bluetooth_off">Bluetooth er slået fra</string>
 
     <!-- Diagnostics -->

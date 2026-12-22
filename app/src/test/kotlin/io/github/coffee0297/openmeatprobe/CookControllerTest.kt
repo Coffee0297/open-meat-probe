@@ -165,9 +165,11 @@ class CookControllerTest {
         val r = Rig(this)
         r.controller.connect("AA"); runCurrent()
         r.fake.emit(probeFrame(20)); runCurrent()
-        advanceTimeBy(89_000)
+        // a cook in progress (core risen 3 degrees): an idle link would be given up after one minute
+        advanceTimeBy(1_000); r.fake.emit(probeFrame(30)); runCurrent()
+        advanceTimeBy(88_000)
         assertNull(r.controller.state.value.alarm)
-        advanceTimeBy(2_000); runCurrent()
+        advanceTimeBy(3_000); runCurrent()
         assertEquals(AlertKind.CONNECTION_LOST, r.controller.state.value.alarm!!.kind)
         r.fake.emit(probeFrame(21)); advanceTimeBy(1_500)
         assertNull(r.controller.state.value.alarm)
