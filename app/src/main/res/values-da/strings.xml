@@ -357,4 +357,18 @@
     <string name="note_disconnected">Afbrudt</string>
     <string name="note_link_state">Forbindelse: %1$s</string>
     <string name="note_write_failed">Skrivningen blev afvist eller mislykkedes</string>
+    <string name="settings_language">Sprog</string>
+    <string name="language_danish">Dansk</string>
+    <string name="language_english">English</string>
+    <string name="language_system">Følg telefonen</string>
+    <string name="chart_range_group">Tidsrum for grafen</string>
+    <string name="chart_range_15">15 min</string>
+    <string name="chart_range_30">30 min</string>
+    <string name="chart_range_60">1 time</string>
+    <string name="chart_range_all">Hele stegningen</string>
+    <string name="chart_range_15_desc">Vis de seneste 15 minutter</string>
+    <string name="chart_range_30_desc">Vis de seneste 30 minutter</string>
+    <string name="chart_range_60_desc">Vis den seneste time</string>
+    <string name="chart_range_all_desc">Vis hele stegningen</string>
+    <string name="chart_now">Nu</string>
 </resources>

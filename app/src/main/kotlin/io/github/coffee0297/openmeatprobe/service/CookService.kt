@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.coffee0297.openmeatprobe.LanguageStore
 import io.github.coffee0297.openmeatprobe.R
 import io.github.coffee0297.openmeatprobe.container
 import io.github.coffee0297.openmeatprobe.cook.AlarmInfo
@@ -40,11 +41,18 @@ class CookService : Service() {
     private var closed = false
     private var postedStopped = false
 
+    /** This service with the chosen language; replaced when the language changes while the service runs. */
+    private lateinit var lctx: Context
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LanguageStore.wrap(newBase))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        Notifications.createChannels(this)
+        instance = this
+        lctx = LanguageStore.wrap(this)
+        Notifications.createChannels(lctx)
         player = AlarmPlayer(this)
         // starting again (reconnect, new cook) removes an old "stopped looking" message
         getSystemService(NotificationManager::class.java).cancel(Notifications.STOPPED_ID)
@@ -66,13 +74,23 @@ class CookService : Service() {
         }
         if (job == null) {
             job = scope.launch { controller.state.collect { render(it) } }
+            scope.launch {
+                var first = true
+                container.language.collect {
+                    if (first) { first = false; return@collect }
+                    // a new language while running: new wording for the channels and the notifications
+                    lctx = LanguageStore.wrap(this@CookService)
+                    Notifications.createChannels(lctx)
+                    if (!closed) render(controller.state.value)
+                }
+            }
             scope.launch { container.settings.settings.map { it.unit }.collect { unit = it } }
         }
         return START_NOT_STICKY
     }
 
     private fun enterForeground(s: ControllerState): Boolean = try {
-        val n = Notifications.status(this, statusTitle(s), statusText(s))
+        val n = Notifications.status(lctx, statusTitle(s), statusText(s))
         if (Build.VERSION.SDK_INT >= 29) {
             ServiceCompat.startForeground(this, Notifications.STATUS_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
@@ -85,18 +103,18 @@ class CookService : Service() {
     }
 
     private fun statusTitle(s: ControllerState): String = when (val m = StatusModel.of(s)) {
-        is StatusModel.Live -> getString(R.string.notification_title, Format.degUnit(m.coreC, unit))
-        is StatusModel.Lost -> getString(R.string.notification_lost_title)
-        is StatusModel.Waiting -> getString(R.string.notification_waiting_title)
+        is StatusModel.Live -> lctx.getString(R.string.notification_title, Format.degUnit(m.coreC, unit))
+        is StatusModel.Lost -> lctx.getString(R.string.notification_lost_title)
+        is StatusModel.Waiting -> lctx.getString(R.string.notification_waiting_title)
     }
 
     private fun statusText(s: ControllerState): String = when (val m = StatusModel.of(s)) {
-        is StatusModel.Live -> m.remainingSec?.let { getString(R.string.time_left, Format.duration(this, it)) } ?: getString(R.string.notification_text_waiting)
+        is StatusModel.Live -> m.remainingSec?.let { lctx.getString(R.string.time_left, Format.duration(lctx, it)) } ?: lctx.getString(R.string.notification_text_waiting)
         is StatusModel.Lost ->
-            if (m.bluetoothOff) getString(R.string.notification_bluetooth_off)
-            else if (m.lastC == null || m.atMs == null) getString(R.string.notification_lost_text_none)
-            else getString(R.string.notification_lost_text, Format.degUnit(m.lastC, unit), android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(m.atMs)))
-        is StatusModel.Waiting -> getString(if (m.bluetoothOff) R.string.notification_bluetooth_off else R.string.notification_text_waiting)
+            if (m.bluetoothOff) lctx.getString(R.string.notification_bluetooth_off)
+            else if (m.lastC == null || m.atMs == null) lctx.getString(R.string.notification_lost_text_none)
+            else lctx.getString(R.string.notification_lost_text, Format.degUnit(m.lastC, unit), android.text.format.DateFormat.getTimeFormat(lctx).format(java.util.Date(m.atMs)))
+        is StatusModel.Waiting -> lctx.getString(if (m.bluetoothOff) R.string.notification_bluetooth_off else R.string.notification_text_waiting)
     }
 
     /** Removes every notification of this service and stops it. Posts nothing. */
@@ -133,11 +151,11 @@ class CookService : Service() {
             player?.stop()
             nm.cancel(Notifications.ALARM_ID)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            if (s.stoppedLooking && !postedStopped) { postedStopped = true; nm.notify(Notifications.STOPPED_ID, Notifications.stopped(this)) }
+            if (s.stoppedLooking && !postedStopped) { postedStopped = true; nm.notify(Notifications.STOPPED_ID, Notifications.stopped(lctx)) }
             stopSelf()
             return
         }
-        nm.notify(Notifications.STATUS_ID, Notifications.status(this, statusTitle(s), statusText(s)))
+        nm.notify(Notifications.STATUS_ID, Notifications.status(lctx, statusTitle(s), statusText(s)))
         val a = s.alarm
         if (a != shownAlarm) {
             shownAlarm = a
@@ -146,12 +164,13 @@ class CookService : Service() {
                 nm.cancel(Notifications.ALARM_ID)
             } else {
                 player?.start(a.loops)
-                nm.notify(Notifications.ALARM_ID, Notifications.alarm(this, a, AlertText.text(this, a, unit)))
+                nm.notify(Notifications.ALARM_ID, Notifications.alarm(lctx, a, AlertText.text(lctx, a, unit)))
             }
         }
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         player?.stop()
         getSystemService(NotificationManager::class.java).cancel(Notifications.ALARM_ID)
         scope.cancel()
@@ -159,6 +178,9 @@ class CookService : Service() {
     }
 
     companion object {
+        /** The running service, for the instrumented test of the notification rules (it cannot swipe the task away). */
+        @Volatile internal var instance: CookService? = null
+
         const val ACTION_STOP_ALARM = "io.github.coffee0297.openmeatprobe.STOP_ALARM"
         const val ACTION_DISCONNECT = "io.github.coffee0297.openmeatprobe.DISCONNECT"
         const val ACTION_MARK_PULLED = "io.github.coffee0297.openmeatprobe.MARK_PULLED"

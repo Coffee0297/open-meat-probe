@@ -1,6 +1,8 @@
 package io.github.coffee0297.openmeatprobe.ui
 
+import android.content.Context
 import android.content.Intent
+import io.github.coffee0297.openmeatprobe.LanguageStore
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -15,6 +17,8 @@ import io.github.coffee0297.openmeatprobe.ui.theme.OpenMeatProbeTheme
 class MainActivity : ComponentActivity() {
     /** Bumped each time the activity is opened from an alarm notification. */
     private var alarmOpens by mutableIntStateOf(0)
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(LanguageStore.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

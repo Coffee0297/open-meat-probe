@@ -30,7 +30,8 @@ import org.junit.runner.RunWith
 /** Milestone 6 in the real UI against the simulated thermometer: presets, custom alerts, base controls, probe 2. */
 @RunWith(AndroidJUnit4::class)
 class Milestone6FlowTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val language = LanguageRule(AppLanguage.ENGLISH)
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
 
     private val container get() = rule.activity.container
     private fun str(id: Int, vararg args: Any) = rule.activity.getString(id, *args)

@@ -45,6 +45,15 @@ class AppContainer(private val app: Context) {
     /** Clock speed of the simulated thermometer; instrumented tests raise it to reach the pull alarm quickly. */
     @Volatile var simulatedSpeed = SimulatedThermometerLink.DEFAULT_SPEED
 
+    /** The time range chosen under the graph, kept for the session (a new process starts with the whole cook). */
+    @Volatile var chartRange = io.github.coffee0297.openmeatprobe.core.ChartRange.WHOLE
+
+    /** The language choice; the service listens to re-word its notifications. */
+    val language = kotlinx.coroutines.flow.MutableStateFlow(LanguageStore.get(app))
+
+    /** Test hook: replaces the Bluetooth link of [connect], so the service can be driven by a fake thermometer. */
+    @Volatile var linkOverride: (() -> ThermometerLink)? = null
+
     /** Test hook: the simulated thermometer also reports a second probe. */
     @Volatile var simulatedProbe2 = false
 
@@ -52,7 +61,7 @@ class AppContainer(private val app: Context) {
         scope = scope,
         store = DataStoreDeviceStore(app),
         factory = object : LinkFactory {
-            override fun gatt(): ThermometerLink = GattThermometerLink(app, scope)
+            override fun gatt(): ThermometerLink = linkOverride?.invoke() ?: GattThermometerLink(app, scope)
             override fun simulated(): ThermometerLink = SimulatedThermometerLink(scope, speed = simulatedSpeed, probe2 = simulatedProbe2)
         },
         calibrations = db.calibrations(),
@@ -133,6 +142,12 @@ class AppContainer(private val app: Context) {
 
     fun dismissFullScreenHint() { scope.launch { settings.setFullScreenHintSeen() } }
 
+    /** Stores the language and makes it current for new contexts; the caller recreates its activity. */
+    fun setLanguage(l: AppLanguage) {
+        LanguageStore.set(app, l)
+        language.value = l
+    }
+
     fun setUnit(unit: TempUnit) { scope.launch { settings.setUnit(unit) } }
 
     /** Connects to a real thermometer and keeps the cook alive in the foreground service. */
@@ -153,6 +168,8 @@ class AppContainer(private val app: Context) {
 }
 
 class OpenMeatProbeApp : Application() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(LanguageStore.wrap(base))
+
     lateinit var container: AppContainer
         private set
 

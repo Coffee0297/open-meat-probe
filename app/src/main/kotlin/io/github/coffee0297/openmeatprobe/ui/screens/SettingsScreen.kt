@@ -25,6 +25,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import io.github.coffee0297.openmeatprobe.AppLanguage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +85,22 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                     label = { Text(stringResource(R.string.unit_fahrenheit)) }, modifier = Modifier.testTag("unit_f"),
                 )
             }
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            val activity = LocalContext.current.findActivity()
+            val language = container.language.collectAsState().value
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((l, label, tag) in listOf(
+                    Triple(AppLanguage.DANISH, R.string.language_danish, "language_da"),
+                    Triple(AppLanguage.ENGLISH, R.string.language_english, "language_en"),
+                    Triple(AppLanguage.SYSTEM, R.string.language_system, "language_system"),
+                )) {
+                    FilterChip(
+                        selected = language == l,
+                        onClick = { if (language != l) { container.setLanguage(l); activity?.recreate() } },
+                        label = { Text(stringResource(label)) }, modifier = Modifier.testTag(tag),
+                    )
+                }
+            }
             Text(stringResource(R.string.settings_alerts), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.settings_alerts_hint), style = MaterialTheme.typography.bodyMedium)
             for (kind in SWITCHABLE_ALERTS) {
@@ -94,4 +115,10 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

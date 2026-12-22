@@ -24,7 +24,8 @@ import org.junit.runner.RunWith
 /** Chart, notes and history in the real UI. Needs a device or emulator. */
 @RunWith(AndroidJUnit4::class)
 class NotesAndHistoryTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val language = LanguageRule(AppLanguage.ENGLISH)
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
 
     @After fun stop() { rule.activity.container.controller.disconnect() }
 

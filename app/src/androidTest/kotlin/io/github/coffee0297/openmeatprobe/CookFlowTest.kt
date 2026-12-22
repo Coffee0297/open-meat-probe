@@ -31,7 +31,8 @@ import org.junit.runner.RunWith
 /** The cook flow in the real UI against the simulated thermometer. Needs a device or emulator. */
 @RunWith(AndroidJUnit4::class)
 class CookFlowTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val language = LanguageRule(AppLanguage.ENGLISH)
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
 
     private val container get() = rule.activity.container
     private fun str(id: Int, vararg args: Any) = rule.activity.getString(id, *args)

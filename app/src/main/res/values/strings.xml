@@ -358,4 +358,18 @@
     <string name="note_link_state">Connection: %1$s</string>
     <string name="note_write_failed">The write was refused or failed</string>
 
+    <string name="settings_language">Language</string>
+    <string name="language_danish">Dansk</string>
+    <string name="language_english">English</string>
+    <string name="language_system">Follow phone</string>
+    <string name="chart_range_group">Time range of the graph</string>
+    <string name="chart_range_15">15 min</string>
+    <string name="chart_range_30">30 min</string>
+    <string name="chart_range_60">1 hour</string>
+    <string name="chart_range_all">Whole cook</string>
+    <string name="chart_range_15_desc">Show the last 15 minutes</string>
+    <string name="chart_range_30_desc">Show the last 30 minutes</string>
+    <string name="chart_range_60_desc">Show the last hour</string>
+    <string name="chart_range_all_desc">Show the whole cook</string>
+    <string name="chart_now">Now</string>
 </resources>
