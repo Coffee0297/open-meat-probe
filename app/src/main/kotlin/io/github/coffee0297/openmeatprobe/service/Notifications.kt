@@ -70,7 +70,7 @@ object Notifications {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(if (early) R.string.notification_gone_title else R.string.notification_stopped_title))
             .setContentText(context.getString(if (early) R.string.notification_gone else R.string.notification_stopped))
-            .setStyle(NotificationCompat.BigTextStyle())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(if (early) R.string.notification_gone else R.string.notification_stopped)))
             .setAutoCancel(true)
             .setContentIntent(openApp(context, false))
             .build()

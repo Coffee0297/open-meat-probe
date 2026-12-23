@@ -186,6 +186,15 @@ class FollowPlanControllerTest {
         assertEquals(listOf(50, 50), r.writes)
     }
 
+    @Test fun a_plan_change_after_a_reconnect_waits_for_the_thermometer() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50)
+        r.pause(10_000); r.reconnect()
+        r.plan { it.copy(goalC = 55.0) }; r.pause(700)
+        assertEquals(listOf(50), r.writes)
+        r.frame(50)
+        assertEquals(listOf(50, 55), r.writes)
+    }
+
     // ---- A4: only while cooking ----
 
     @Test fun nothing_is_written_while_resting() = runTest {
