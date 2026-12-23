@@ -99,7 +99,7 @@ fun PresetPicker(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
                         val below = cut.safety.warns(l.goalC)
                         val name = stringResource(PresetText.doneness(l.doneness)) + " " + Format.deg(l.goalC, unit)
                         FilterChip(
-                            selected = plan.goalC == l.goalC, onClick = { onPlan(Presets.apply(plan, cut, l)) },
+                            selected = plan.goalC == l.goalC, onClick = { onPlan(Presets.apply(plan, cut, l).copy(autoSend = true)) },
                             label = { Text(name, style = MaterialTheme.typography.labelLarge) },
                             leadingIcon = if (below) ({ Icon(Icons.Default.Warning, contentDescription = stringResource(R.string.preset_below_minimum_chip), tint = MaterialTheme.colorScheme.error) }) else null,
                             shape = MaterialTheme.shapes.medium,
@@ -125,7 +125,7 @@ fun PresetPicker(plan: CookPlan, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
     }
     if (open) FoodPickerDialog(
         recents = recents, danish = danish, unit = unit,
-        onPick = { c, l -> onPlan(Presets.apply(plan, c, l)); container.rememberFood(c.id); open = false },
+        onPick = { c, l -> onPlan(Presets.apply(plan, c, l).copy(autoSend = true)); container.rememberFood(c.id); open = false },
         onNone = { onPlan(plan.copy(foodId = null)); open = false },
         onDismiss = { open = false },
     )

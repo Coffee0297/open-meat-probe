@@ -2,7 +2,8 @@ package io.github.coffee0297.openmeatprobe.core
 
 enum class SetpointState { SENT, CONFIRMED, SILENT }
 
-data class PendingSetpoint(val value: Int, val atMs: Long, val state: SetpointState)
+/** [atMs] is the latest write of [value], [sinceMs] the first one: a retry does not restart the wait for the echo. */
+data class PendingSetpoint(val value: Int, val atMs: Long, val state: SetpointState, val sinceMs: Long = atMs)
 
 /**
  * Follows one setpoint write: SENT until a probe frame echoes the value (CONFIRMED), SILENT when
@@ -12,9 +13,10 @@ class SetpointTracker {
     var pending: PendingSetpoint? = null
         private set
 
-    fun send(value: Int, nowMs: Long): PendingSetpoint {
+    fun send(value: Int, nowMs: Long, retry: Boolean = false): PendingSetpoint {
         val v = value.coerceIn(MIN, MAX)
-        return PendingSetpoint(v, nowMs, SetpointState.SENT).also { pending = it }
+        val old = pending?.takeIf { retry && it.value == v && it.state != SetpointState.CONFIRMED }
+        return (old?.copy(atMs = nowMs) ?: PendingSetpoint(v, nowMs, SetpointState.SENT)).also { pending = it }
     }
 
     /** A probe frame reported [targetC] as its alarm temperature. */
@@ -25,7 +27,7 @@ class SetpointTracker {
 
     fun update(nowMs: Long) {
         val p = pending ?: return
-        if (p.state == SetpointState.SENT && nowMs - p.atMs >= TIMEOUT_MS) pending = p.copy(state = SetpointState.SILENT)
+        if (p.state == SetpointState.SENT && nowMs - p.sinceMs >= TIMEOUT_MS) pending = p.copy(state = SetpointState.SILENT)
     }
 
     fun clear() { pending = null }

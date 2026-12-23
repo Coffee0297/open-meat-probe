@@ -74,6 +74,7 @@ class AppContainer(private val app: Context, controllerOverride: CookController?
     private var autoReconnectTried = false
 
     init {
+        controller.onPlanChanged = { plan -> scope.launch { settings.savePlan(plan) } }
         if (controllerOverride == null) scope.launch {
             val first = settings.settings.first()
             controller.setAlerts(first.alerts)
@@ -159,7 +160,7 @@ class AppContainer(private val app: Context, controllerOverride: CookController?
             CookPlan(
                 ovenC = c.ovenC, goalC = c.goalC, shape = Shape.entries.firstOrNull { it.name == c.shape } ?: old.shape,
                 weightKg = c.weightKg, thicknessCm = c.thicknessCm,
-                rest = RestMethod.entries.firstOrNull { it.name == c.rest }, autoSend = old.autoSend,
+                rest = RestMethod.entries.firstOrNull { it.name == c.rest }, autoSend = true,
                 category = io.github.coffee0297.openmeatprobe.core.PasteurCategory.entries.firstOrNull { it.name == c.category } ?: io.github.coffee0297.openmeatprobe.core.PasteurCategory.OFF,
                 foodId = c.foodId,
             ),

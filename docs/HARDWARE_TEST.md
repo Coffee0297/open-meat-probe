@@ -28,8 +28,8 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     phone and leave it for two hours. The ongoing notification keeps updating; the log has no gaps
     over 1 minute; the 5-minute and pull alarms sound and the take-out alarm shows full screen (a red page with two large buttons) over
     the lock screen.
-11. [ ] **Base off, nothing cooking.** Switch the base off with nothing cooking: the notification says
-    *Connection lost* and is gone after about a minute.
+11. [ ] **Base off, nothing cooking.** With no temperature set in the plan (or with the cook finished), switch the base off: the notification
+    says *Connection lost* and is gone after about a minute, with no other message.
 12. [ ] **Base off during a cook.** With a cook running (core risen 3 °C or more), switch the base off:
     the notification says *Connection lost* with the last reading and time, never a live-looking
     temperature; the Cook tab turns grey and says *Last reading at …* with no take-out temperature or time estimate. After
@@ -54,5 +54,19 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     and the phone does not start again.
 18. [ ] **Cannot hear it.** Set the alarm volume to 0, then turn on total silence, then switch off notifications for the app: the Cook
     tab shows a warning each time with a button to the right settings page.
+
+19. [ ] **Choose meat, the base changes.** Connect, set the alarm on the base to something else, then pick a food and doneness on the Plan tab.
+    Within a second or two the base shows the take-out temperature and the plan page says *Termometeret bipper ved …°*. Change the doneness and
+    press - / + on the oven temperature several times: the base follows. Also pick the food with the base off, then connect: it gets the value.
+    Switch the base off and on (another value set): the plan's value comes back.
+20. [ ] **Use this plan.** Type a temperature and, without closing the keyboard, tap *Brug planen*: the button is visible above the keyboard,
+    the typed number is used, the base changes and the Cook tab opens. From the start screen the button goes back. An impossible number (999)
+    shows the error and stays.
+21. [ ] **Base buttons win.** After the base has taken the plan's value, change the alarm with the base's own buttons: the base keeps your value,
+    *Følg planen* (Thermometer tab) is off and the plan page says *Termometeret står på …°*. The same for - / + on the Thermometer tab. Turn
+    *Følg planen* on again: the plan's value is back. Note any case where the switch turns off without you pressing anything.
+22. [ ] **Base lost early.** Set a temperature, put the probe in meat at room temperature, and within a minute or two switch the base off
+    (screen off). After about a minute one sound and vibration with *Termometeret er væk*; the ongoing notification is gone. Connect again: the
+    message disappears. Repeat with *Disconnect* and with the app swiped away while the base is off: no message.
 
 Report results in the "hardware test" discussion or an issue, with the troubleshooting file.

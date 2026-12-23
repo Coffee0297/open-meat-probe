@@ -64,12 +64,13 @@ object Notifications {
             .addAction(0, context.getString(R.string.notification_disconnect), action(context, CookService.ACTION_DISCONNECT, 12))
             .build()
 
-    /** The one normal, dismissible message after giving up during a cook. */
-    fun stopped(context: Context): Notification =
+    /** The one normal, dismissible message after giving up: during a cook, or ([early]) just after one was started. */
+    fun stopped(context: Context, early: Boolean = false): Notification =
         NotificationCompat.Builder(context, STATUS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.notification_stopped_title))
-            .setContentText(context.getString(R.string.notification_stopped))
+            .setContentTitle(context.getString(if (early) R.string.notification_gone_title else R.string.notification_stopped_title))
+            .setContentText(context.getString(if (early) R.string.notification_gone else R.string.notification_stopped))
+            .setStyle(NotificationCompat.BigTextStyle())
             .setAutoCancel(true)
             .setContentIntent(openApp(context, false))
             .build()

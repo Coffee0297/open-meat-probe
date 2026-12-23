@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -136,6 +137,14 @@ private fun tap(r: ComposeTestRule, tag: String) {
 private val F = TempUnit.F
 private val BREAD = CookPlan(goalC = 50.0, foodId = "other_rye_bread")
 private fun live(s: Scripted, seen: Boolean = true, tab: Tab = Tab.STEG, unit: TempUnit = C) = @Composable { LiveScreen(s.state, unit, {}, {}, {}, fullScreenHintSeen = seen, initialTab = tab) }
+
+/** A connected cook on a plan that is followed (or not), with a thermometer that holds the take-out temperature ([echo]) or another. */
+private fun followScript(follow: Boolean, echo: Boolean = true): Scripted = script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = follow)) {
+    val pull = io.github.coffee0297.openmeatprobe.core.Units.jsRound(state.cook.plan.pullC!!).toInt()
+    alarmC = if (echo) pull else pull + 10
+    cookFor(20)
+    wait(10)
+}
 
 @Composable
 private fun Page(content: @Composable () -> Unit) {
@@ -250,7 +259,7 @@ val SCENES: List<Shot> = listOf(
     Shot("live_old_cook_choice", state = { script { cookFor(20); controller.disconnect(); wait(40 * 60); cookFor(3) } }, content = { s -> LiveScreen(s.state, C, {}, {}, {}) }),
     Shot("live_thermometer_tab", ALL_VARIANTS, state = { script { cookFor(40); base(probes = 1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
     Shot("live_thermometer_tab_probe_2", state = { script { cookFor(40); base(probes = 2); link.emit(probe2(34)); wait(1) } }, content = { s -> live(s, tab = Tab.THERMOMETER)() }),
-    Shot("live_plan_tab", state = { script(planOf(ROAST_PLAN, roundPreset())) { cookFor(20) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("live_plan_tab", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset())) { cookFor(20) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
     Shot("audibility_warnings", scroll = false) { _ ->
         Page { AlarmAudibilityContent(listOf(AlarmProblem.VOLUME_OFF, AlarmProblem.NOTIFICATIONS_OFF)); FullScreenCard(onDismiss = {}) }
     },
@@ -258,6 +267,11 @@ val SCENES: List<Shot> = listOf(
 
     // plan
     Shot("plan_round", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(C, {}) },
+    // the line above "Use this plan", with the thermometer connected inside the tabs
+    Shot("plan_tab_confirmed", ALL_VARIANTS, state = { followScript(follow = true) }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_not_confirmed", ALL_VARIANTS, state = { followScript(follow = true, echo = false) }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_follow_off", ALL_VARIANTS, state = { followScript(follow = false, echo = false) }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_not_connected", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = true)) }) { _ -> PlanScreen(C, {}) },
     Shot("plan_round_fahrenheit", state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(F, {}) },
     Shot("plan_picker", dialog = true, scroll = false, state = { script(planOf(ROAST_PLAN, roundPreset())) }, interact = { tap(it, "preset_open") }) { _ -> PlanScreen(C, {}) },
     Shot("plan_picker_levels", dialog = true, scroll = false, state = { script(ROAST_PLAN) }, interact = { tap(it, "preset_open"); tap(it, "food_row_beef_steak") }) { _ -> PlanScreen(C, {}) },
@@ -317,6 +331,9 @@ val SCENES: List<Shot> = listOf(
         val a = s.state.alarm!!
         Page { NotificationData("Alarm channel, high priority", Notifications.alarm(ctx, a, AlertText.title(ctx, a, F, s.state.plan), AlertText.text(ctx, a, F, s.state.plan), s.state.plan.neutralFood)) }
     },
+    Shot("notification_thermometer_gone", listOf(DA_LIGHT, Variant("en_light", lang = "en")), scroll = false) { _ ->
+        Page { NotificationData("Status channel, one-off message", Notifications.stopped(LocalContext.current, early = true)) }
+    },
     Shot("notification_stopped_looking", scroll = false) { _ ->
         Page { NotificationData("Status channel, one-off message", Notifications.stopped(LocalContext.current)) }
     },
@@ -369,17 +386,29 @@ class ScreenshotsTest {
         repeat(3) {
             val img = render(scene, v, h)
             val density = 420 / 160.0
-            // the tab screens keep their navigation bar at the bottom of any height: it is not content
-            val ignore = if (scene.id.startsWith("live_")) (150 * density).toInt() else 0
+            // the plan page's fixed bar (and whatever is below it) and the tab screens' navigation bar are at the bottom of any height: not content
+            val bar = barTop
+            val ignore = if (bar != null) img.height - bar else if (scene.id.startsWith("live_")) (150 * density).toInt() else 0
             val last = lastContentRow(img, ignore)
             if (last < img.height - ignore - 8 * density) {
                 val keep = minOf(img.height, last + (24 * density).toInt())
-                return if (keep <= (914 * density).toInt() + 4) null else img.getSubimage(0, 0, img.width, keep)
+                if (bar == null) return if (keep <= (914 * density).toInt() + 4) null else img.getSubimage(0, 0, img.width, keep)
+                if (keep + ignore <= (914 * density).toInt() + 4) return null
+                // the content, then the bar right under it
+                val out = BufferedImage(img.width, keep + ignore, BufferedImage.TYPE_INT_ARGB)
+                val g = out.createGraphics()
+                g.drawImage(img.getSubimage(0, 0, img.width, keep), 0, 0, null)
+                g.drawImage(img.getSubimage(0, bar, img.width, ignore), 0, keep, null)
+                g.dispose()
+                return out
             }
             h *= 2
         }
         error("content taller than the capture")
     }
+
+    /** Where the plan page's fixed bar starts in the latest picture; null on other screens. */
+    private var barTop: Int? = null
 
     private fun lastContentRow(img: BufferedImage, ignoreBottom: Int = 0): Int {
         val bg = img.getRGB(2, img.height - 1 - ignoreBottom)
@@ -413,6 +442,7 @@ class ScreenshotsTest {
             // a dialog's text field blinks its cursor for ever, so Compose never reports idle: step the clock by hand
             if (scene.dialog) rule.mainClock.autoAdvance = false
             scene.interact(rule)
+            barTop = if (scene.dialog) null else rule.onAllNodesWithTag("plan_bar").fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top?.toInt()
             if (scene.dialog) repeat(5) { shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(200) } else settle()
             if (scene.dialog) {
                 val f = File(out, "_dialog_tmp.png")

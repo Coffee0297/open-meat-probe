@@ -19,6 +19,7 @@ import io.github.coffee0297.openmeatprobe.core.InFrame
 import io.github.coffee0297.openmeatprobe.core.LinkState
 import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.RestMethod
+import io.github.coffee0297.openmeatprobe.core.SetpointState
 import io.github.coffee0297.openmeatprobe.core.SetpointTracker
 import io.github.coffee0297.openmeatprobe.core.Units
 import io.github.coffee0297.openmeatprobe.data.CalibrationDao
@@ -96,6 +97,10 @@ data class ControllerState(
     val lastHeardMs: Long? = null,
     /** The controller gave up looking for a thermometer during a cook (the cook is saved). One notification is posted. */
     val stoppedLooking: Boolean = false,
+    /** The base vanished before the cook counted as in progress; one notification is posted. */
+    val lostEarly: Boolean = false,
+    /** The alarm temperature the thermometer reported on this connection; null while it has not been heard. */
+    val baseTargetC: Int? = null,
     /** The kept cook is old (last reading over 30 minutes ago): a new cook runs and the user is offered to join it onto the old one. */
     val oldCookChoice: Boolean = false,
     /** A database write failed (the last one that ran); cleared by the next one that succeeds. */
@@ -149,6 +154,11 @@ class CookController(
     /** The saved cook the user is asked about while the new cook runs: "continue" joins the new cook onto it. Kept in memory only. */
     private var oldCook: OldCook? = null
     private var stoppedLooking = false
+    private var lostEarly = false
+    /** A probe reading with signal arrived in this session. */
+    private var sessionReading = false
+    /** Waits for the last of several quick plan changes before the thermometer is written. */
+    private var planJob: Job? = null
     private var gotVersion = false
     private var gotBase = false
     private var gotProbe = false
@@ -215,6 +225,26 @@ class CookController(
 
     /** The clock the cook currently runs on. */
     fun nowMs(): Long = link?.clock?.nowMs() ?: wallClock.nowMs()
+
+    /** The controller changed the plan itself (following turned off): the app stores it. */
+    var onPlanChanged: ((CookPlan) -> Unit)? = null
+
+    /** Writes the plan's take-out temperature now, without waiting for more changes. */
+    fun sendPlanNow() {
+        cancelPlanJob()
+        val want = engine.wantedSetpoint()
+        val p = engine.state.pendingSetpoint
+        // asked for again after "not confirmed": a fresh try, without waiting for the retry interval
+        if (want != null && p?.value == want && p.state == SetpointState.SILENT && engine.heardTargetC() != want) write(want, retry = false)
+        else autoSend()
+        publish()
+    }
+
+    private fun autoSend() {
+        if (planJob == null) engine.autoSendValue(nowMs())?.let { write(it, retry = true) }
+    }
+
+    private fun cancelPlanJob() { planJob?.cancel(); planJob = null }
 
     // ---- connection ----
 
@@ -354,6 +384,7 @@ class CookController(
     /** The user ends monitoring. The cook stays stored; nothing is posted afterwards. */
     fun disconnect() {
         stoppedLooking = false
+        lostEarly = false
         endLink()
     }
 
@@ -403,6 +434,7 @@ class CookController(
     fun newCook() = resetCook(markEnded = true)
 
     private fun resetCook(markEnded: Boolean) {
+        cancelPlanJob()
         endStoredCook(markEnded)
         oldCook = null
         pendingJoin = null // a join that keeps failing belongs to the cook that ends here: retried later it would write the new cook onto the old row
@@ -422,7 +454,7 @@ class CookController(
         detach()
         link = l
         gotVersion = false; gotBase = false; gotProbe = false
-        lastHeardMs = null; lastFrameMs = null; lastProbeFrameMs = null; stoppedLooking = false
+        lastHeardMs = null; lastFrameMs = null; lastProbeFrameMs = null; stoppedLooking = false; lostEarly = false; sessionReading = false
         liveProbe = false; prevLink = LinkState.DISCONNECTED
         gate1.reset(); gate2.reset()
         clearProbe2Frame() // the frame of an earlier session is not this one's; the readings logged for the cook stay
@@ -439,6 +471,7 @@ class CookController(
         jobs.clear()
         syncJob?.cancel(); silenceJob?.cancel(); draftJob?.cancel(); draftJob2?.cancel()
         draft = null; draft2 = null
+        cancelPlanJob()
         link?.disconnect()
         link = null
     }
@@ -496,7 +529,7 @@ class CookController(
             is InFrame.Unknown -> emptyList()
         }
         apply(events)
-        if (m is InFrame.Probe) engine.autoSendValue(now)?.let { sendSetpoint(it) }
+        if (m is InFrame.Probe) autoSend()
         publish()
     }
 
@@ -505,8 +538,18 @@ class CookController(
 
     private fun acceptProbe(f: InFrame.Probe, now: Long): List<AlertEvent> {
         gotProbe = true
-        if (!f.noSignal) { liveProbe = true; lastReadingMs = now }
-        return engine.onProbe(f, now)
+        if (!f.noSignal) { liveProbe = true; lastReadingMs = now; sessionReading = true }
+        val followed = engine.currentPlan.autoSend
+        val events = engine.onProbe(f, now)
+        if (followed && !engine.currentPlan.autoSend) stoppedFollowing("set on the thermometer")
+        return events
+    }
+
+    /** The user chose another alarm temperature by hand: the plan no longer writes it. */
+    private fun stoppedFollowing(why: String) {
+        cancelPlanJob()
+        note("stopped following the plan: $why")
+        onPlanChanged?.invoke(engine.currentPlan)
     }
 
     private fun tick() {
@@ -550,6 +593,8 @@ class CookController(
         if (g == ContactPolicy.GiveUp.NONE) return
         note("gave up: no frame for a long time")
         stoppedLooking = g == ContactPolicy.GiveUp.NOTIFY
+        // not yet a cook in progress, but food with a goal was in: the take-out alarm is lost, so it is said too
+        lostEarly = g == ContactPolicy.GiveUp.QUIET && sessionReading && engine.state.phase == Phase.COOKING && engine.currentPlan.goalC != null
         endLink()
     }
 
@@ -622,9 +667,17 @@ class CookController(
 
     /** Sets the plan; the calibration factor always comes from the stored per-shape factors. */
     fun setPlan(plan: CookPlan) {
-        val now = nowMs()
-        apply(engine.setPlan(plan.copy(calib = calibs[plan.shape]), now))
-        engine.autoSendValue(now)?.let { sendSetpoint(it) }
+        val before = engine.wantedSetpoint()
+        apply(engine.setPlan(plan.copy(calib = calibs[plan.shape]), nowMs()))
+        val after = engine.wantedSetpoint()
+        if (before != null && after != null && before != after) {
+            // changed again while following: one write after the last of several quick presses
+            planJob?.cancel()
+            planJob = scope.launch { delay(DRAFT_DEBOUNCE_MS); planJob = null; autoSend(); publish() }
+        } else {
+            if (after == null) cancelPlanJob()
+            autoSend()
+        }
         publish()
     }
 
@@ -681,10 +734,12 @@ class CookController(
     }
 
     /** Sets the probe's alarm temperature. The thermometer's echo confirms it (see state.cook.pendingSetpoint). */
-    fun sendSetpoint(valueC: Int) {
+    fun sendSetpoint(valueC: Int) = write(valueC, retry = false)
+
+    private fun write(valueC: Int, retry: Boolean) {
         val p = engine.state.probe ?: return
         if (link == null) return
-        val v = engine.sendSetpoint(valueC, nowMs()).value
+        val v = engine.sendSetpoint(valueC, nowMs(), retry).value
         scope.launch { send(Frames.buildProbeFrame(1, p.tempRaw, p.battRaw, p.food, v.toDouble(), p.status shr 4)) }
         publish()
     }
@@ -692,6 +747,10 @@ class CookController(
     /** Moves the alarm temperature shown by -/+ by [step] degrees; it is sent 700 ms after the last press. */
     fun nudgeSetpoint(step: Int) {
         val p = engine.state.probe ?: return
+        if (engine.currentPlan.autoSend) {
+            apply(engine.setPlan(engine.currentPlan.copy(autoSend = false), nowMs()))
+            stoppedFollowing("- / + on the phone")
+        }
         draft = ((draft ?: p.targetC) + step).coerceIn(SetpointTracker.MIN, SetpointTracker.MAX)
         draftJob?.cancel()
         draftJob = scope.launch {
@@ -920,6 +979,8 @@ class CookController(
             probeQuiet = probeQuiet(st, now),
             lastHeardMs = lastHeardMs,
             stoppedLooking = stoppedLooking,
+            lostEarly = lostEarly,
+            baseTargetC = if (st == LinkState.SIMULATED || (st == LinkState.CONNECTED && !ContactPolicy.stale(st, now, lastHeardMs))) engine.heardTargetC() else null,
             oldCookChoice = oldCook != null,
             storageError = storageError,
             cookId = cookRef?.id,

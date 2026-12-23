@@ -110,4 +110,20 @@ class CookServiceRulesTest {
         assertTrue(r.state.stoppedLooking)
         assertTrue("the second loss is announced too", shown(Notifications.STOPPED_ID))
     }
+
+    @Test fun a_base_gone_just_after_the_start_gives_one_message_that_connecting_again_cancels() = runTest {
+        val r = Rig(this)
+        r.controller.connect("AA"); runCurrent()
+        r.frame(20)                                                       // just in: nothing has risen yet
+        val sc = service(r)
+        r.wait(61)
+        assertFalse(r.state.active)
+        assertFalse("the ongoing notification goes", shown(Notifications.STATUS_ID))
+        val n = nm.activeNotifications.single { it.id == Notifications.STOPPED_ID }.notification
+        assertEquals(app.getString(R.string.notification_gone_title), n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        assertEquals(app.getString(R.string.notification_gone), n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        r.controller.connect("AA"); runCurrent()
+        sc.startCommand(0, 2)
+        assertFalse(shown(Notifications.STOPPED_ID))
+    }
 }

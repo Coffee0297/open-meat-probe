@@ -117,6 +117,10 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
      * only then: before it, the only reading there is is an old one, and an old reading must not sound an alarm.
      */
     private var heard = false
+    /** The alarm temperature the thermometer held on this connection that matched ours: a later, other one was set on the thermometer. */
+    private var agreedC: Int? = null
+    /** Recent writes (value to time): a frame still showing one of them is not a button press. */
+    private val written = ArrayList<Pair<Int, Long>>()
     /** Another cook that counts as in progress while this one is (the saved cook the user is asked about). */
     var alsoInProgress = false
 
@@ -129,6 +133,8 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val out = ArrayList<AlertEvent>()
         recompute(nowMs, out)
         checkAlerts(nowMs, out)
+        // the thermometer may hold the plan's value already: that counts as agreed without a write
+        if (currentPlan.autoSend) heardTargetC()?.let { if (it == pullSetpoint()) agreedC = it } else agreedC = null
         publish()
         return out
     }
@@ -140,6 +146,7 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         heard = true
         probeQuiet = false // the probe just spoke
         setpoint.onProbeTarget(f.targetC)
+        if (!f.noSignal) noticeChangeOnBase(f.targetC, nowMs)
         if (f.noSignal) {
             signalLostCheck(out)
             publish(); return out
@@ -254,7 +261,12 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
      * A new connection starts: nothing heard on it yet, so the reading kept from before ([validProbe]) counts for no alarm, and
      * an old "no signal" reading raises nothing ([heard]).
      */
-    fun newConnection() { heard = false; validProbe = null }
+    fun newConnection() {
+        heard = false; validProbe = null
+        // what was written or echoed before says nothing about the thermometer now: it gets the plan's value again
+        setpoint.clear(); agreedC = null; written.clear()
+        publish()
+    }
 
     /**
      * Joins this cook onto an older cook that was still cooking (the user said it is the same meat): the old readings go first,
@@ -303,16 +315,43 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
     fun sendBase(control: BaseControl, value: Int, nowMs: Long): PendingBase = baseTracker.send(control, value, nowMs).also { publish() }
 
     /** Sends nothing itself: records the write so the echo can confirm it. */
-    fun sendSetpoint(value: Int, nowMs: Long): PendingSetpoint = setpoint.send(value, nowMs).also { publish() }
+    fun sendSetpoint(value: Int, nowMs: Long, retry: Boolean = false): PendingSetpoint = setpoint.send(value, nowMs, retry).also {
+        written.removeAll { w -> nowMs - w.second >= SetpointTracker.TIMEOUT_MS }
+        written.add(it.value to nowMs)
+        publish()
+    }
+
+    /** The alarm temperature the thermometer should have according to the plan; null when the app does not follow the plan now. */
+    fun wantedSetpoint(): Int? = if (currentPlan.autoSend && phase == Phase.COOKING) pullSetpoint() else null
+
+    /** The alarm temperature the thermometer reported on this connection; null while it has not been heard. */
+    fun heardTargetC(): Int? = probe?.takeIf { heard }?.targetC
+
+    private fun pullSetpoint(): Int? = planResult.pullC?.let { Units.jsRound(it).toInt().coerceIn(SetpointTracker.MIN, SetpointTracker.MAX) }
+
+    /** A change made with the thermometer's own buttons is not fought: following the plan is turned off. */
+    private fun noticeChangeOnBase(targetC: Int, nowMs: Long) {
+        if (!currentPlan.autoSend) { agreedC = null; return }
+        val p = setpoint.pending
+        if (targetC == pullSetpoint() || (p?.value == targetC && p.state == SetpointState.CONFIRMED)) { agreedC = targetC; return }
+        val agreed = agreedC ?: return
+        // a write still waiting for its echo: the frame may be older than the write
+        if (targetC == agreed || targetC == p?.value || p?.state == SetpointState.SENT) return
+        if (written.any { it.first == targetC && nowMs - it.second < SetpointTracker.TIMEOUT_MS }) return
+        currentPlan = currentPlan.copy(autoSend = false)
+        agreedC = null
+    }
 
     /** The setpoint to send now when auto-send is on and the probe's alarm differs from the pull temp. */
     fun autoSendValue(nowMs: Long): Int? {
-        val pr = probe ?: return null
-        val pullC = planResult.pullC ?: return null
-        if (!currentPlan.autoSend || phase != Phase.COOKING) return null
-        val want = Units.jsRound(pullC).toInt()
+        val pr = probe?.takeIf { heard } ?: return null
+        val want = wantedSetpoint() ?: return null
         val p = setpoint.pending
-        return if (want != pr.targetC && (p == null || nowMs - p.atMs >= AUTO_RESEND_MS)) want else null
+        // another value still on its way would overwrite what the thermometer shows now
+        val otherOnItsWay = p != null && p.value != want && p.state == SetpointState.SENT
+        if (want == pr.targetC && !otherOnItsWay) return null
+        // a new value goes at once; the same one is retried at the interval
+        return if (p == null || p.value != want || nowMs - p.atMs >= AUTO_RESEND_MS) want else null
     }
 
     fun remainingSec(nowMs: Long): Double? {

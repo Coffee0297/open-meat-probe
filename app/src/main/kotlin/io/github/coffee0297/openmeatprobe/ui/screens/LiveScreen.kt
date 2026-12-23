@@ -1,5 +1,6 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,7 +87,7 @@ fun LiveScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when (tab) {
                 Tab.STEG -> StegTab(
                     state, unit, chart,
@@ -110,7 +111,7 @@ fun LiveScreen(
                     },
                     fullScreenHintSeen = fullScreenHintSeen,
                 )
-                Tab.PLAN -> PlanTab(state, unit)
+                Tab.PLAN -> PlanTab(state, unit, onApplied = { tab = Tab.STEG })
                 Tab.THERMOMETER -> ThermometerTab(state, unit, onHistory, onSettings, onDiagnostics)
             }
         }

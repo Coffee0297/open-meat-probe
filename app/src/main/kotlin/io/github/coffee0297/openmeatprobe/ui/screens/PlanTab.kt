@@ -33,6 +33,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.material3.HorizontalDivider
+import io.github.coffee0297.openmeatprobe.core.BaseStatus
+import io.github.coffee0297.openmeatprobe.core.Phase
+import io.github.coffee0297.openmeatprobe.core.SetpointState
+import io.github.coffee0297.openmeatprobe.core.SetpointTracker
+import io.github.coffee0297.openmeatprobe.ui.components.MainButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -83,12 +92,23 @@ import kotlin.math.exp
  * oven temperature, weight or thickness (with - and +), shape and resting. Edits go straight to the running cook.
  */
 @Composable
-fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null) {
+fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null, onApplied: () -> Unit = {}) {
     val container = LocalContext.current.container
     val plan = state.plan
     val hint = PlanHints.of(plan, state.cook.plan)
     val hc = OmpTheme.extras.hero.of(Stage.COOKING)
     StatusBarIcons(darkIcons = !hc.isDark)
+    val commits = remember { PlanCommits() }
+    val focus = LocalFocusManager.current
+    fun use() {
+        if (!commits.commitAll()) return // the field shows what is wrong
+        val committed = container.controller.state.value.plan
+        if (committed.goalC == null) return
+        container.updatePlan(committed.copy(autoSend = true))
+        container.controller.sendPlanNow()
+        focus.clearFocus()
+        onApplied()
+    }
     Column(Modifier.fillMaxSize().testTag("plan_card")) {
         Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hc.container))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
@@ -96,8 +116,57 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HintStrip(hint, plan, unit)
             PresetPicker(plan, unit, container::updatePlan)
-            PlanFields(plan, hint, unit, container::updatePlan)
+            PlanFields(plan, hint, unit, commits, container::updatePlan)
         }
+        }
+        UsePlanBar(state, unit, enabled = plan.goalC != null || commits.goalTyped, onUse = ::use)
+    }
+}
+
+/** The fields' not yet applied text, so that the button can apply it (or stay, when it is not a valid number). */
+internal class PlanCommits {
+    private val fields = LinkedHashMap<String, () -> Boolean>()
+    var goalTyped by mutableStateOf(false)
+    fun add(tag: String, commit: () -> Boolean) { fields[tag] = commit }
+    fun remove(tag: String) { fields.remove(tag) }
+    /** Every field gets the chance to show its error; true when all are fine. */
+    fun commitAll(): Boolean = fields.values.toList().map { it() }.all { it }
+}
+
+/** Fixed under the plan: what the thermometer does, and the button that makes it do what the plan says. */
+@Composable
+private fun UsePlanBar(state: ControllerState, unit: TempUnit, enabled: Boolean, onUse: () -> Unit) {
+    val want = state.cook.plan.pullC?.takeIf { state.plan.goalC != null }?.let { Units.jsRound(it).toInt().coerceIn(SetpointTracker.MIN, SetpointTracker.MAX) }
+    val pending = state.cook.pendingSetpoint
+    val status = BaseStatus.of(
+        follow = state.plan.autoSend, cooking = state.cook.phase == Phase.COOKING, wantC = want, heardC = state.baseTargetC,
+        silent = pending != null && pending.value == want && pending.state == SetpointState.SILENT,
+    )
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("plan_bar")) {
+        HorizontalDivider()
+        Column(
+            // above the navigation bar and the keyboard (inside the tabs the bar's own space is already used up)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            fun deg(c: Int) = Format.deg(c.toDouble(), unit)
+            val text = when (status) {
+                null -> null
+                is BaseStatus.Beeps -> stringResource(R.string.base_beeps, deg(status.c))
+                is BaseStatus.Sending -> stringResource(R.string.base_sending, deg(status.c))
+                is BaseStatus.NotConfirmed -> stringResource(R.string.base_not_confirmed, deg(status.c), deg(status.atC))
+                is BaseStatus.Later -> stringResource(R.string.base_later, deg(status.c))
+                is BaseStatus.LaterAfterApply -> stringResource(R.string.base_later_apply, deg(status.c))
+                is BaseStatus.StandsAt ->
+                    if (status.applyC == null) stringResource(R.string.base_stands, deg(status.atC))
+                    else stringResource(R.string.base_stands_apply, deg(status.atC), deg(status.applyC!!))
+            }
+            if (text != null) Text(
+                text, style = MaterialTheme.typography.bodyMedium,
+                color = if (status is BaseStatus.NotConfirmed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().testTag("plan_status").semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            MainButton(stringResource(R.string.plan_use), onUse, Modifier.fillMaxWidth().testTag("use_plan"), enabled = enabled)
         }
     }
 }
@@ -208,27 +277,27 @@ private fun HintStrip(hint: PlanHint, plan: CookPlan, u: TempUnit) {
 val LocalUnit = compositionLocalOf { TempUnit.C }
 
 @Composable
-private fun PlanFields(plan: CookPlan, hint: PlanHint, unit: TempUnit, onPlan: (CookPlan) -> Unit) {
+private fun PlanFields(plan: CookPlan, hint: PlanHint, unit: TempUnit, commits: PlanCommits, onPlan: (CookPlan) -> Unit) {
     // the same word as the hero: "finished after resting" only where the hero shows a carry-over, otherwise the plain target
     val carry = (hint as? PlanHint.Ready)?.let { it.riseC > 0.5 } == true
     CompositionLocalProvider(LocalUnit provides unit) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (plan.estimates) StepField(
                 label = stringResource(R.string.plan_oven), suffix = "°" + unit.name, value = plan.ovenC, tag = "plan_oven", field = PlanField.OVEN,
-                toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 5.0, start = 180.0,
+                toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 5.0, start = 180.0, commits = commits,
             ) { onPlan(plan.copy(ovenC = it)) }
             StepField(
                 label = stringResource(if (carry) R.string.plan_goal else R.string.plan_goal_target), suffix = "°" + unit.name, value = plan.goalC, tag = "plan_goal", field = PlanField.GOAL,
-                toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 1.0, start = 55.0,
+                toDisplay = { Units.fromCelsius(it, unit) }, fromDisplay = { Units.toCelsius(it, unit) }, step = 1.0, start = 55.0, commits = commits,
             ) { onPlan(plan.copy(goalC = it)) }
             if (plan.estimates) {
                 if (plan.shape == Shape.FLAT) StepField(
                     label = stringResource(R.string.plan_thickness), suffix = "cm", value = plan.thicknessCm, tag = "plan_thickness", field = PlanField.THICKNESS,
-                    toDisplay = { it }, fromDisplay = { it }, step = 0.5, start = 3.0,
+                    toDisplay = { it }, fromDisplay = { it }, step = 0.5, start = 3.0, commits = commits,
                 ) { onPlan(plan.copy(thicknessCm = it)) }
                 else StepField(
                     label = stringResource(R.string.plan_weight), suffix = "kg", value = plan.weightKg, tag = "plan_weight", field = PlanField.WEIGHT,
-                    toDisplay = { it }, fromDisplay = { it }, step = 0.1, start = 1.5,
+                    toDisplay = { it }, fromDisplay = { it }, step = 0.1, start = 1.5, commits = commits,
                 ) { onPlan(plan.copy(weightKg = it)) }
 
                 SectionTitle(stringResource(R.string.plan_shape))
@@ -270,19 +339,25 @@ private fun <T> ChoiceRow(options: List<Pair<T, Int>>, selected: T?, tag: (T) ->
 internal fun StepField(
     label: String, suffix: String, value: Double?, tag: String, field: PlanField,
     toDisplay: (Double) -> Double, fromDisplay: (Double) -> Double, step: Double, start: Double,
+    commits: PlanCommits? = null,
     onValue: (Double?) -> Unit,
 ) {
     var text by remember { mutableStateOf(Format.localField(value?.let(toDisplay))) }
     var dirty by remember { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
-    fun commit() {
-        if (!dirty) return
-        when (val r = FieldInput.resolve(text, field, fromDisplay)) {
-            is FieldResult.Valid -> { dirty = false; showError = false; onValue(r.value) }
-            FieldResult.Clear -> { dirty = false; showError = false; onValue(null) }
-            FieldResult.Invalid -> showError = true
+    // read at commit time: a commit held by an effect or by the button must use the plan of now
+    val latestOnValue by rememberUpdatedState(onValue)
+    val latestFromDisplay by rememberUpdatedState(fromDisplay)
+    /** False when the typed text is not a valid number (then the error is shown). */
+    fun commit(): Boolean {
+        if (!dirty) return true
+        when (val r = FieldInput.resolve(text, field, latestFromDisplay)) {
+            is FieldResult.Valid -> { dirty = false; showError = false; latestOnValue(r.value) }
+            FieldResult.Clear -> { dirty = false; showError = false; latestOnValue(null) }
+            FieldResult.Invalid -> { showError = true; return false }
         }
+        return true
     }
     fun nudge(dir: Int) {
         val shown = NumberInput.parse(text) ?: value?.let(toDisplay) ?: start
@@ -298,8 +373,12 @@ internal fun StepField(
         if (dirty) { delay(APPLY_DELAY_MS); commit() }
     }
     // leaving the tab within the typing delay must not lose the number; commit() saves once and only a valid value
-    val latestCommit by rememberUpdatedState(::commit)
-    DisposableEffect(Unit) { onDispose { latestCommit() } }
+    val latestCommit by rememberUpdatedState<() -> Boolean>({ commit() })
+    DisposableEffect(Unit) {
+        commits?.add(tag) { latestCommit() }
+        onDispose { latestCommit(); commits?.remove(tag) }
+    }
+    if (field == PlanField.GOAL) SideEffect { commits?.goalTyped = dirty && text.isNotBlank() }
     val less = stringResource(R.string.step_less, label)
     val more = stringResource(R.string.step_more, label)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -351,7 +430,8 @@ private val STEPPER_WIDTH = 48.dp + 48.dp + 128.dp + 16.dp
 /** The plan before (or without) a connected thermometer: the same tab with a back arrow. */
 @Composable
 fun PlanScreen(unit: TempUnit, onBack: () -> Unit) {
+    // "Use this plan" goes back from here
     val container = LocalContext.current.container
     val state by container.controller.state.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { PlanTab(state, unit, onBack) }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { PlanTab(state, unit, onBack, onApplied = onBack) }
 }

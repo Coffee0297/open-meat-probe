@@ -118,7 +118,8 @@
     <string name="setpoint_note_sending">Sending %1$s …</string>
     <string name="setpoint_note_silent">The thermometer has not confirmed %1$s. It still shows %2$s.</string>
     <string name="setpoint_note_confirmed">The thermometer has confirmed %1$s.</string>
-    <string name="auto_send">Keep the alarm on the take-out temperature</string>
+    <string name="auto_send">Follow the plan</string>
+    <string name="auto_send_support">The thermometer gets the plan\'s take-out temperature.</string>
     <string name="silence_thermometer">Switch off the thermometer\'s alarm</string>
     <string name="silence_failed">The thermometer has not stopped its alarm. Press a button on the base to silence it.</string>
 
@@ -470,4 +471,14 @@
     <string name="scan_tip_3">Is Bluetooth on, and may the app use it?</string>
     <string name="alarm_headline_goal">Goal reached</string>
     <string name="alert_title_goal">Goal reached, %1$s</string>
+    <string name="notification_gone_title">The thermometer is gone</string>
+    <string name="notification_gone">The app is no longer watching the food. Open the app to connect again.</string>
+    <string name="plan_use">Use this plan</string>
+    <string name="base_beeps">The thermometer beeps at %1$s</string>
+    <string name="base_sending">Sending %1$s to the thermometer …</string>
+    <string name="base_not_confirmed">The thermometer has not confirmed %1$s. It beeps at %2$s.</string>
+    <string name="base_later">%1$s will be sent when the thermometer is connected.</string>
+    <string name="base_later_apply">Tap Use this plan to send %1$s when the thermometer is connected.</string>
+    <string name="base_stands_apply">The thermometer is set to %1$s. Tap Use this plan to send %2$s.</string>
+    <string name="base_stands">The thermometer is set to %1$s.</string>
 </resources>

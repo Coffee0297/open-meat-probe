@@ -67,7 +67,10 @@ fun DeviceCard(state: ControllerState, unit: TempUnit, controller: CookControlle
                 modifier = Modifier.testTag("setpoint_note"),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.auto_send), modifier = Modifier.weight(1f).padding(end = 12.dp))
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.auto_send))
+                    Text(stringResource(R.string.auto_send_support), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 androidx.compose.material3.Switch(checked = state.plan.autoSend, onCheckedChange = onAutoSend, modifier = Modifier.testTag("auto_send"))
             }
             if (state.cook.base?.alarm == true) {

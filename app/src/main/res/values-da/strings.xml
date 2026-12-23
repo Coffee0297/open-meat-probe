@@ -118,7 +118,8 @@
     <string name="setpoint_note_sending">Sender %1$s …</string>
     <string name="setpoint_note_silent">Termometeret har ikke bekræftet %1$s. Det viser stadig %2$s.</string>
     <string name="setpoint_note_confirmed">Termometeret har bekræftet %1$s.</string>
-    <string name="auto_send">Følg udtagnings­temperaturen</string>
+    <string name="auto_send">Følg planen</string>
+    <string name="auto_send_support">Termometeret får planens udtagningstemperatur.</string>
     <string name="silence_thermometer">Sluk termometerets alarm</string>
     <string name="silence_failed">Termometeret holdt ikke op med at larme. Tryk på en knap på basen.</string>
 
@@ -469,4 +470,14 @@
     <string name="scan_tip_3">Er Bluetooth slået til, og har appen lov til at bruge det?</string>
     <string name="alarm_headline_goal">Målet er nået</string>
     <string name="alert_title_goal">Målet er nået, %1$s</string>
+    <string name="notification_gone_title">Termometeret er væk</string>
+    <string name="notification_gone">Appen holder ikke øje med maden længere. Åbn appen for at forbinde igen.</string>
+    <string name="plan_use">Brug planen</string>
+    <string name="base_beeps">Termometeret bipper ved %1$s</string>
+    <string name="base_sending">Sender %1$s til termometeret …</string>
+    <string name="base_not_confirmed">Termometeret har ikke bekræftet %1$s. Det bipper ved %2$s.</string>
+    <string name="base_later">%1$s sendes, når termometeret er forbundet.</string>
+    <string name="base_later_apply">Tryk på Brug planen, så sendes %1$s, når termometeret er forbundet.</string>
+    <string name="base_stands_apply">Termometeret står på %1$s. Tryk på Brug planen for at sende %2$s.</string>
+    <string name="base_stands">Termometeret står på %1$s.</string>
 </resources>

@@ -17,7 +17,7 @@ class FakeLink(override val clock: Clock) : ThermometerLink {
     var connectedTo: String? = null
     override val state: StateFlow<LinkState> = _state
     override val incoming: SharedFlow<ByteArray> = _incoming
-    override val simulated = false
+    override var simulated = false
     override suspend fun write(frame: ByteArray): Boolean { writes += frame; return true }
     /** A thermometer that is out of range: the link stays CONNECTING. */
     var staysConnecting = false

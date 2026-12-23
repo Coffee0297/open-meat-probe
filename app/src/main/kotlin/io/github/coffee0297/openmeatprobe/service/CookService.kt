@@ -186,10 +186,10 @@ class CookService : Service() {
             player?.stop()
             nm.cancel(Notifications.ALARM_ID)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            if (s.stoppedLooking && !postedStopped) {
+            if ((s.stoppedLooking || s.lostEarly) && !postedStopped) {
                 // Giving up must be heard: one notice sound, then the service ends (a brief lock keeps the phone awake for it).
                 postedStopped = true
-                nm.notify(Notifications.STOPPED_ID, Notifications.stopped(lctx))
+                nm.notify(Notifications.STOPPED_ID, Notifications.stopped(lctx, s.lostEarly))
                 player?.start(false)
                 getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openmeatprobe:notice").acquire(5_000)
                 closed = true

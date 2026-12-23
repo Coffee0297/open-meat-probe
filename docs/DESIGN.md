@@ -377,7 +377,7 @@ No INTERNET permission, no analytics, no accounts.
   wins over everything, so a live colour is never shown without a live reading. `stegModel` in `StegTab.kt` feeds it from the controller state.
 - **Structure**: while a thermometer is connected `LiveScreen` has a bottom navigation with Steg / Plan / Termometer. The Cook tab is `StegTab` (hero with the graph
   inside it, range row, time left, one main button, note and reminder buttons, the chosen cut, notes, pasteurisation card). Plan is `PlanTab` (also reachable from
-  the start screen with a back arrow); Thermometer is `ThermometerTab` (alarm temperature with - and +, keep it on the take-out temperature, sound and unit, batteries,
+  the start screen with a back arrow); Thermometer is `ThermometerTab` (alarm temperature with - and +, Follow the plan, sound and unit, batteries,
   probe 2, own reminders, History, Settings, Troubleshooting, Disconnect). The menu on the hero holds History, Settings, Troubleshooting, CSV export and New cook.
 - **Alarm**: `AlarmHero` (take-out, only while the stage is `TAKE_OUT`) is red, 72 % of the visible height, with two buttons; every other alarm is an `AlarmStrip` (calm
   tint for notices, error tint for the looping ones). Test tags `alarm_banner`, `alarm_text`, `alarm_meat_out`, `alarm_stop` are kept. The notification title is
@@ -390,6 +390,28 @@ No INTERNET permission, no analytics, no accounts.
 - **Motion and accessibility**: the hero colour animates over 350 ms, none when the system animation scale is 0 (`rememberReducedMotion`); no infinite animation
   anywhere. Status bar icons follow the hero (`StatusBarIcons`). Targets are at least 48 dp; the core temperature and the hero status are live regions; the 104 sp
   figure and the tab labels stop growing at font scale 1.3 (the rest scales), and the hero stacks its columns above 1.3 or under 380 dp.
+
+## Release 0.1.4: the thermometer follows the plan
+
+- **Follow the plan** is `CookPlan.autoSend` (stored in DataStore, off in a new install). On: choosing a food or doneness (`PresetPicker`),
+  "Cook this again", the plan page's button, the Thermometer tab switch. Off: - / + on the Thermometer tab, the switch, or a change made with
+  the thermometer's buttons. When the controller turns it off itself it calls `CookController.onPlanChanged`, which stores the plan.
+- **What is written** (`CookEngine.autoSendValue`): the rounded take-out temperature (the goal where there is no carry-over estimate), only
+  while `COOKING` and only after a probe 1 frame of the current connection, through the same write and `WriteGuard` path as before. A new value
+  goes at once; an unconfirmed one is retried every 5 s and counts as not confirmed 6 s after its first write. A change of an already followed
+  value waits 700 ms after the last change (`CookController.setPlan`); the button does not wait.
+- **Thermometer buttons** (`CookEngine.noticeChangeOnBase`): once the thermometer held the plan's value on this connection (echo or already
+  there), a probe frame with another alarm temperature turns following off. Ignored: while a write waits for its echo, and values the app wrote
+  in the last 6 s (an old frame is not a press; real echoes arrive within 0.2 s). `newConnection` forgets all of this, so a thermometer that
+  comes back with another value gets the plan's value again.
+- **Plan page**: a fixed bar under the scrolling content (above the tabs and the keyboard, `adjustResize`) with a status line
+  (`core/cook/BaseStatus.kt`, built only from the value the thermometer reported on this connection) and **Use this plan**: applies a number
+  still being typed (invalid: stays), turns following on, writes at once, goes to the Cook tab (from the start screen: back).
+- **Notification rules when the thermometer is gone** (`CookService.render`, one message per session, channel of the status notification,
+  one sound and vibration with a short wake lock, removed when you connect again): a cook in progress: "Connection lost" for 10 minutes, then
+  "The app stopped looking". Not yet in progress: the ongoing notification goes after 1 minute; if the phase is cooking, a goal is set and a
+  valid probe reading came in this session, "The thermometer is gone" (`ControllerState.lostEarly`). No message after Disconnect, a swipe
+  with the base off, a reconnect that heard nothing, the simulated thermometer, without a goal or when done.
 
 ## Screenshots
 

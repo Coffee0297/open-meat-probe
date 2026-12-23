@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4
+
+- The thermometer's own alarm now follows the plan. Choosing a food or a doneness (also "Cook this again") turns **Follow the plan** on
+  (before: "Keep the alarm on the take-out temperature", off unless you found it on the Thermometer tab), so the base gets the take-out
+  temperature, at once or as soon as it is connected. Later plan changes are sent too (quick - / + presses as one write). Changing the
+  alarm with - / + in the app or with the thermometer's own buttons turns it off. After a reconnect the thermometer gets the plan's value again.
+- A **Use this plan** button at the bottom of the plan page, with a line saying what the thermometer does (beeps at, sending, not confirmed,
+  not connected).
+- If the thermometer disappears just after a cook was started (before it counts as in progress), one message with sound says
+  "The thermometer is gone". Before, the app gave up after a minute without a word.
+
 ## 0.1.3
 
 - Review fixes. The big core temperature follows the chosen unit (degrees F showed the Celsius number). "Last reading" keeps the time of the last
