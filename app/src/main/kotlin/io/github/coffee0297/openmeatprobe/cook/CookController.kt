@@ -250,7 +250,9 @@ class CookController(
         val heard = engine.heardTargetC()
         val p = engine.state.pendingSetpoint
         if (heard == null) engine.forgetSetpoint()
-        else if (want != null && (heard != want || (p != null && p.value != want && p.state == SetpointState.SENT))) write(want, retry = false)
+        else if (want != null && !(p?.value == want && p.state == SetpointState.SENT) && // already on its way: a second tap
+            (heard != want || (p != null && p.value != want && p.state == SetpointState.SENT))
+        ) write(want, retry = false)
         publish()
     }
 

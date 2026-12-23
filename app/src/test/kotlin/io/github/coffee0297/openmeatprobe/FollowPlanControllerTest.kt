@@ -253,6 +253,12 @@ class FollowPlanControllerTest {
         assertEquals(listOf(50, 50), r.writes)
     }
 
+    @Test fun apply_twice_in_a_row_writes_once() = runTest {
+        val r = rig(); r.connect(); r.frame(75)
+        r.apply(); r.apply()
+        assertEquals(listOf(50), r.writes)
+    }
+
     @Test fun the_told_change_goes_away_with_the_next_apply() = runTest {
         val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50); r.pause(10_000); r.frame(52)
         assertTrue(r.state.changedOnBase)
