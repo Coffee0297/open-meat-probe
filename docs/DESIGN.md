@@ -398,19 +398,25 @@ No INTERNET permission, no analytics, no accounts.
   the thermometer's buttons. When the controller turns it off itself it calls `CookController.onPlanChanged`, which stores the plan.
 - **What is written** (`CookEngine.autoSendValue`): the rounded take-out temperature (the goal where there is no carry-over estimate), only
   while `COOKING` and only after a probe 1 frame of the current connection, through the same write and `WriteGuard` path as before. A new value
-  goes at once; an unconfirmed one is retried every 5 s and counts as not confirmed 6 s after its first write. A change of an already followed
-  value waits 700 ms after the last change (`CookController.setPlan`); the button does not wait.
+  goes at once; an unconfirmed one is retried every 5 s, counts as not confirmed 6 s after its first write and is given up after 3 writes
+  (`CookEngine.MAX_TRIES`) until the value changes, the button is pressed or the thermometer reconnects. A change of an already followed value
+  waits 700 ms after the last change (`CookController.setPlan`); the button does not wait. No probe 1 write is made while the latest frame has
+  no signal.
 - **Thermometer buttons** (`CookEngine.noticeChangeOnBase`): once the thermometer held the plan's value on this connection (echo or already
-  there), a probe frame with another alarm temperature turns following off. Ignored: while a write waits for its echo, and values the app wrote
-  in the last 6 s (an old frame is not a press; real echoes arrive within 0.2 s). `newConnection` forgets all of this, so a thermometer that
-  comes back with another value gets the plan's value again.
+  there), a probe frame with signal and another alarm temperature turns following off (`ControllerState.changedOnBase`, told on the plan page
+  until following is on again). Only when our latest write was confirmed or there was none: before the echo a frame may be old (real echoes
+  arrive within 0.2 s), and without one the value was not accepted. Values the app wrote in the last 6 s are ignored too. `newConnection`
+  forgets all of this, so a thermometer that comes back with another value gets the plan's value again.
 - **Plan page**: a fixed bar under the scrolling content (above the tabs and the keyboard, `adjustResize`) with a status line
-  (`core/cook/BaseStatus.kt`, built only from the value the thermometer reported on this connection) and **Use this plan**: applies a number
-  still being typed (invalid: stays), turns following on, writes at once, goes to the Cook tab (from the start screen: back).
+  (`core/cook/BaseStatus.kt`: changed on the thermometer, finished, resting, sound off, waiting, not connected, sending, not confirmed; built
+  from what the thermometer reported on this connection) and **Use this plan**: applies a number still being typed (invalid: scrolls to it and
+  stays), turns following on, writes once (`CookController.applyPlan`), goes to the Cook tab (from the start screen: back). On a finished cook it
+  reads **Start new cook** and starts one with this plan first (`CookEngine.adoptConnection`).
+- **Back**: every back control pops its own route (`popBackStack(route, inclusive = true)`), so a double tap cannot empty the stack.
 - **Notification rules when the thermometer is gone** (`CookService.render`, one message per session, channel of the status notification,
   one sound and vibration with a short wake lock, removed when you connect again): a cook in progress: "Connection lost" for 10 minutes, then
   "The app stopped looking". Not yet in progress: the ongoing notification goes after 1 minute; if the phase is cooking, a goal is set and a
-  valid probe reading came in this session, "The thermometer is gone" (`ControllerState.lostEarly`). No message after Disconnect, a swipe
+  valid probe reading came in this session and the plan was touched (followed, or not the default), "The thermometer is gone" (`ControllerState.lostEarly`). No message after Disconnect, a swipe
   with the base off, a reconnect that heard nothing, the simulated thermometer, without a goal or when done.
 
 ## Screenshots

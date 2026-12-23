@@ -324,8 +324,8 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
     /** The alarm temperature the thermometer should have according to the plan; null when the app does not follow the plan now. */
     fun wantedSetpoint(): Int? = if (currentPlan.autoSend && phase == Phase.COOKING) pullSetpoint() else null
 
-    /** The alarm temperature the thermometer reported on this connection; null while it has not been heard. */
-    fun heardTargetC(): Int? = probe?.takeIf { heard }?.targetC
+    /** The alarm temperature the thermometer reported on this connection; null while it has not been heard or the probe has no signal. */
+    fun heardTargetC(): Int? = probe?.takeIf { heard && !it.noSignal }?.targetC
 
     private fun pullSetpoint(): Int? = planResult.pullC?.let { Units.jsRound(it).toInt().coerceIn(SetpointTracker.MIN, SetpointTracker.MAX) }
 
@@ -335,8 +335,9 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         val p = setpoint.pending
         if (targetC == pullSetpoint() || (p?.value == targetC && p.state == SetpointState.CONFIRMED)) { agreedC = targetC; return }
         val agreed = agreedC ?: return
-        // a write still waiting for its echo: the frame may be older than the write
-        if (targetC == agreed || targetC == p?.value || p?.state == SetpointState.SENT) return
+        // only a confirmed write can be changed by a press: before the echo the frame may be older, without one it was not accepted
+        if (p != null && p.state != SetpointState.CONFIRMED) return
+        if (targetC == agreed || targetC == p?.value) return
         if (written.any { it.first == targetC && nowMs - it.second < SetpointTracker.TIMEOUT_MS }) return
         currentPlan = currentPlan.copy(autoSend = false)
         agreedC = null
@@ -344,14 +345,26 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
 
     /** The setpoint to send now when auto-send is on and the probe's alarm differs from the pull temp. */
     fun autoSendValue(nowMs: Long): Int? {
-        val pr = probe?.takeIf { heard } ?: return null
+        val pr = probe?.takeIf { heard && !it.noSignal } ?: return null
         val want = wantedSetpoint() ?: return null
         val p = setpoint.pending
         // another value still on its way would overwrite what the thermometer shows now
         val otherOnItsWay = p != null && p.value != want && p.state == SetpointState.SENT
         if (want == pr.targetC && !otherOnItsWay) return null
+        // not accepted: stop until the value changes, the user asks again or the thermometer reconnects
+        if (p != null && p.value == want && p.state != SetpointState.CONFIRMED && p.tries >= MAX_TRIES) return null
         // a new value goes at once; the same one is retried at the interval
         return if (p == null || p.value != want || nowMs - p.atMs >= AUTO_RESEND_MS) want else null
+    }
+
+    /** The user asked again: an earlier value that was not accepted may be tried anew. */
+    fun forgetSetpoint() { setpoint.clear(); publish() }
+
+    /** A new cook on the connection of [from]: what the thermometer last reported still holds; no reading is taken over. */
+    fun adoptConnection(from: CookEngine) {
+        probe = from.probe; base = from.base; heard = from.heard
+        if (currentPlan.autoSend) heardTargetC()?.let { if (it == pullSetpoint()) agreedC = it }
+        publish()
     }
 
     fun remainingSec(nowMs: Long): Double? {
@@ -492,5 +505,6 @@ class CookEngine(plan: CookPlan, alerts: AlertSettings = AlertSettings.ALL) {
         const val FIVE_MIN_S = 300
         const val REARM_FIVE_S = 480
         const val AUTO_RESEND_MS = 5000L
+        const val MAX_TRIES = 3
     }
 }

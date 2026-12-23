@@ -101,6 +101,8 @@ data class ControllerState(
     val lostEarly: Boolean = false,
     /** The alarm temperature the thermometer reported on this connection; null while it has not been heard. */
     val baseTargetC: Int? = null,
+    /** Following was turned off by a change made with the thermometer's buttons; told until following is on again. */
+    val changedOnBase: Boolean = false,
     /** The kept cook is old (last reading over 30 minutes ago): a new cook runs and the user is offered to join it onto the old one. */
     val oldCookChoice: Boolean = false,
     /** A database write failed (the last one that ran); cleared by the next one that succeeds. */
@@ -155,6 +157,7 @@ class CookController(
     private var oldCook: OldCook? = null
     private var stoppedLooking = false
     private var lostEarly = false
+    private var changedOnBase = false
     /** A probe reading with signal arrived in this session. */
     private var sessionReading = false
     /** Waits for the last of several quick plan changes before the thermometer is written. */
@@ -229,14 +232,25 @@ class CookController(
     /** The controller changed the plan itself (following turned off): the app stores it. */
     var onPlanChanged: ((CookPlan) -> Unit)? = null
 
-    /** Writes the plan's take-out temperature now, without waiting for more changes. */
-    fun sendPlanNow() {
+    /**
+     * The plan page's button: [plan] is taken into use and written once, now (a thermometer not heard yet gets it with its first
+     * good frame). A finished cook is followed by a new one with this plan.
+     */
+    fun applyPlan(plan: CookPlan) {
+        val finished = engine.state.phase == Phase.DONE
         cancelPlanJob()
+        changedOnBase = false
+        apply(engine.setPlan(plan.copy(calib = calibs[plan.shape]), nowMs()))
+        if (finished) {
+            val old = engine
+            newCook()
+            engine.adoptConnection(old)
+        }
         val want = engine.wantedSetpoint()
+        val heard = engine.heardTargetC()
         val p = engine.state.pendingSetpoint
-        // asked for again after "not confirmed": a fresh try, without waiting for the retry interval
-        if (want != null && p?.value == want && p.state == SetpointState.SILENT && engine.heardTargetC() != want) write(want, retry = false)
-        else autoSend()
+        if (heard == null) engine.forgetSetpoint()
+        else if (want != null && (heard != want || (p != null && p.value != want && p.state == SetpointState.SENT))) write(want, retry = false)
         publish()
     }
 
@@ -541,7 +555,10 @@ class CookController(
         if (!f.noSignal) { liveProbe = true; lastReadingMs = now; sessionReading = true }
         val followed = engine.currentPlan.autoSend
         val events = engine.onProbe(f, now)
-        if (followed && !engine.currentPlan.autoSend) stoppedFollowing("set on the thermometer")
+        if (followed && !engine.currentPlan.autoSend) {
+            changedOnBase = true
+            stoppedFollowing("set on the thermometer")
+        }
         return events
     }
 
@@ -594,7 +611,10 @@ class CookController(
         note("gave up: no frame for a long time")
         stoppedLooking = g == ContactPolicy.GiveUp.NOTIFY
         // not yet a cook in progress, but food with a goal was in: the take-out alarm is lost, so it is said too
-        lostEarly = g == ContactPolicy.GiveUp.QUIET && sessionReading && engine.state.phase == Phase.COOKING && engine.currentPlan.goalC != null
+        // never for someone who has not touched the plan
+        val plan = engine.currentPlan
+        lostEarly = g == ContactPolicy.GiveUp.QUIET && sessionReading && engine.state.phase == Phase.COOKING && plan.goalC != null &&
+            (plan.autoSend || plan.copy(calib = null) != DEFAULT_PLAN)
         endLink()
     }
 
@@ -670,10 +690,13 @@ class CookController(
         val before = engine.wantedSetpoint()
         apply(engine.setPlan(plan.copy(calib = calibs[plan.shape]), nowMs()))
         val after = engine.wantedSetpoint()
-        if (before != null && after != null && before != after) {
-            // changed again while following: one write after the last of several quick presses
-            planJob?.cancel()
-            planJob = scope.launch { delay(DRAFT_DEBOUNCE_MS); planJob = null; autoSend(); publish() }
+        if (plan.autoSend) changedOnBase = false
+        if (before != null && after != null) {
+            // changed again while following: one write after the last of several quick presses (retries follow the frames)
+            if (before != after) {
+                planJob?.cancel()
+                planJob = scope.launch { delay(DRAFT_DEBOUNCE_MS); planJob = null; autoSend(); publish() }
+            }
         } else {
             if (after == null) cancelPlanJob()
             autoSend()
@@ -737,7 +760,7 @@ class CookController(
     fun sendSetpoint(valueC: Int) = write(valueC, retry = false)
 
     private fun write(valueC: Int, retry: Boolean) {
-        val p = engine.state.probe ?: return
+        val p = engine.state.probe?.takeIf { !it.noSignal } ?: return // never written from a frame without signal
         if (link == null) return
         val v = engine.sendSetpoint(valueC, nowMs(), retry).value
         scope.launch { send(Frames.buildProbeFrame(1, p.tempRaw, p.battRaw, p.food, v.toDouble(), p.status shr 4)) }
@@ -746,7 +769,7 @@ class CookController(
 
     /** Moves the alarm temperature shown by -/+ by [step] degrees; it is sent 700 ms after the last press. */
     fun nudgeSetpoint(step: Int) {
-        val p = engine.state.probe ?: return
+        val p = engine.state.probe?.takeIf { !it.noSignal } ?: return
         if (engine.currentPlan.autoSend) {
             apply(engine.setPlan(engine.currentPlan.copy(autoSend = false), nowMs()))
             stoppedFollowing("- / + on the phone")
@@ -980,6 +1003,7 @@ class CookController(
             lastHeardMs = lastHeardMs,
             stoppedLooking = stoppedLooking,
             lostEarly = lostEarly,
+            changedOnBase = changedOnBase,
             baseTargetC = if (st == LinkState.SIMULATED || (st == LinkState.CONNECTED && !ContactPolicy.stale(st, now, lastHeardMs))) engine.heardTargetC() else null,
             oldCookChoice = oldCook != null,
             storageError = storageError,

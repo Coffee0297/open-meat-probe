@@ -3,7 +3,10 @@ package io.github.coffee0297.openmeatprobe
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +25,10 @@ import io.github.coffee0297.openmeatprobe.cook.CookController
 import io.github.coffee0297.openmeatprobe.cook.LinkFactory
 import io.github.coffee0297.openmeatprobe.core.CookPlan
 import io.github.coffee0297.openmeatprobe.core.CookState
+import io.github.coffee0297.openmeatprobe.core.Frames
+import io.github.coffee0297.openmeatprobe.core.InFrame
+import io.github.coffee0297.openmeatprobe.core.LinkState
+import io.github.coffee0297.openmeatprobe.core.Phase
 import io.github.coffee0297.openmeatprobe.core.PendingSetpoint
 import io.github.coffee0297.openmeatprobe.core.PlanResult
 import io.github.coffee0297.openmeatprobe.core.SetpointState
@@ -162,17 +169,46 @@ class PlanApplyUiTest {
         assertEquals(1, applied)
     }
 
-    private fun line(follow: Boolean, heard: Int?, pending: SetpointState? = null, unit: TempUnit = TempUnit.C, en: Boolean = false): String {
+    private fun line(
+        follow: Boolean, heard: Int?, pending: SetpointState? = null, unit: TempUnit = TempUnit.C, en: Boolean = false,
+        link: LinkState = if (heard == null) LinkState.DISCONNECTED else LinkState.CONNECTED, phase: Phase = Phase.COOKING,
+        sound: Boolean = true, changed: Boolean = false,
+    ): String {
         if (en) RuntimeEnvironment.setQualifiers("en")
         val p = CookPlan(goalC = 50.0, autoSend = follow)
         val s = ControllerState(
-            plan = p, baseTargetC = heard,
-            cook = CookState(plan = PlanResult(null, 50.0, 0.0), pendingSetpoint = pending?.let { PendingSetpoint(50, 0, it) }),
+            plan = p, baseTargetC = heard, link = link, changedOnBase = changed,
+            cook = CookState(
+                phase = phase, plan = PlanResult(null, 50.0, 0.0), pendingSetpoint = pending?.let { PendingSetpoint(50, 0, it) },
+                base = Frames.parseFrame(baseFrame(sound = sound)) as InFrame.Base,
+            ),
         )
         show(p, unit, state = s)
         val n = rule.onNodeWithTag("plan_status").fetchSemanticsNode()
         assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, n.config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion])
         return n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+    }
+
+    @Test fun line_waiting() = assertEquals("Venter på termometeret …", line(true, null, link = LinkState.CONNECTED))
+    @Test fun line_sound_off() = assertEquals("Termometeret er sat til 50°, men lyden er slået fra.", line(true, 50, sound = false))
+    @Test fun line_resting() = assertEquals("Maden hviler. Temperaturen sendes ved næste stegning.", line(true, 60, phase = Phase.RESTING))
+    @Test fun line_changed_on_the_thermometer() =
+        assertEquals("Temperaturen blev ændret på termometeret. Planen følges ikke længere.", line(false, 60, changed = true))
+    @Test fun line_done_and_the_button_starts_a_new_cook() {
+        assertEquals("Den forrige stegning er færdig.", line(true, 50, phase = Phase.DONE))
+        rule.onNodeWithText("Start ny stegning").assertExists()
+    }
+
+    @Test fun an_invalid_field_out_of_view_is_scrolled_to_and_focused() {
+        show(goal50)
+        rule.onNodeWithTag("plan_goal").performScrollTo()
+        typeGoal("999")
+        rule.onNodeWithTag("plan_weight").performScrollTo().performClick()
+        rule.onNodeWithTag("rest_wrapped").performScrollTo()
+        rule.onNodeWithTag("plan_goal").assertIsNotDisplayed()
+        press()
+        rule.onNodeWithTag("plan_goal").assertIsDisplayed().assertIsFocused()
+        assertEquals(0, applied)
     }
 
     @Test fun line_confirmed() = assertEquals("Termometeret bipper ved 50°", line(true, 50))

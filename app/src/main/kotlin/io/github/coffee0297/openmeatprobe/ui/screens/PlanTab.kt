@@ -1,6 +1,13 @@
 package io.github.coffee0297.openmeatprobe.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import io.github.coffee0297.openmeatprobe.core.LinkState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -104,8 +111,7 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
         if (!commits.commitAll()) return // the field shows what is wrong
         val committed = container.controller.state.value.plan
         if (committed.goalC == null) return
-        container.updatePlan(committed.copy(autoSend = true))
-        container.controller.sendPlanNow()
+        container.applyPlan(committed.copy(autoSend = true))
         focus.clearFocus()
         onApplied()
     }
@@ -125,12 +131,17 @@ fun PlanTab(state: ControllerState, unit: TempUnit, onBack: (() -> Unit)? = null
 
 /** The fields' not yet applied text, so that the button can apply it (or stay, when it is not a valid number). */
 internal class PlanCommits {
-    private val fields = LinkedHashMap<String, () -> Boolean>()
+    private class Field(val commit: () -> Boolean, val reveal: () -> Unit)
+    private val fields = LinkedHashMap<String, Field>()
     var goalTyped by mutableStateOf(false)
-    fun add(tag: String, commit: () -> Boolean) { fields[tag] = commit }
+    fun add(tag: String, commit: () -> Boolean, reveal: () -> Unit) { fields[tag] = Field(commit, reveal) }
     fun remove(tag: String) { fields.remove(tag) }
-    /** Every field gets the chance to show its error; true when all are fine. */
-    fun commitAll(): Boolean = fields.values.toList().map { it() }.all { it }
+    /** Every field gets the chance to show its error; the first wrong one is brought into view. True when all are fine. */
+    fun commitAll(): Boolean {
+        val wrong = fields.values.toList().filterNot { it.commit() }
+        wrong.firstOrNull()?.reveal?.invoke()
+        return wrong.isEmpty()
+    }
 }
 
 /** Fixed under the plan: what the thermometer does, and the button that makes it do what the plan says. */
@@ -139,8 +150,10 @@ private fun UsePlanBar(state: ControllerState, unit: TempUnit, enabled: Boolean,
     val want = state.cook.plan.pullC?.takeIf { state.plan.goalC != null }?.let { Units.jsRound(it).toInt().coerceIn(SetpointTracker.MIN, SetpointTracker.MAX) }
     val pending = state.cook.pendingSetpoint
     val status = BaseStatus.of(
-        follow = state.plan.autoSend, cooking = state.cook.phase == Phase.COOKING, wantC = want, heardC = state.baseTargetC,
+        follow = state.plan.autoSend, phase = state.cook.phase, wantC = want, heardC = state.baseTargetC,
         silent = pending != null && pending.value == want && pending.state == SetpointState.SILENT,
+        soundOn = state.cook.base?.sound != false, connected = state.link == LinkState.CONNECTED || state.link == LinkState.SIMULATED,
+        changedOnBase = state.changedOnBase,
     )
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("plan_bar")) {
         HorizontalDivider()
@@ -157,16 +170,20 @@ private fun UsePlanBar(state: ControllerState, unit: TempUnit, enabled: Boolean,
                 is BaseStatus.NotConfirmed -> stringResource(R.string.base_not_confirmed, deg(status.c), deg(status.atC))
                 is BaseStatus.Later -> stringResource(R.string.base_later, deg(status.c))
                 is BaseStatus.LaterAfterApply -> stringResource(R.string.base_later_apply, deg(status.c))
-                is BaseStatus.StandsAt ->
-                    if (status.applyC == null) stringResource(R.string.base_stands, deg(status.atC))
-                    else stringResource(R.string.base_stands_apply, deg(status.atC), deg(status.applyC!!))
+                is BaseStatus.StandsAt -> stringResource(R.string.base_stands_apply, deg(status.atC), deg(status.applyC))
+                is BaseStatus.SetButSoundOff -> stringResource(R.string.base_sound_off, deg(status.c))
+                is BaseStatus.NotConfirmedSoundOff -> stringResource(R.string.base_not_confirmed_sound_off, deg(status.c), deg(status.atC))
+                BaseStatus.Waiting -> stringResource(R.string.base_waiting)
+                BaseStatus.FoodResting -> stringResource(R.string.base_resting)
+                BaseStatus.PreviousDone -> stringResource(R.string.base_done)
+                BaseStatus.ChangedOnThermometer -> stringResource(R.string.base_changed)
             }
             if (text != null) Text(
                 text, style = MaterialTheme.typography.bodyMedium,
-                color = if (status is BaseStatus.NotConfirmed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color = if (status is BaseStatus.NotConfirmed || status is BaseStatus.NotConfirmedSoundOff) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().testTag("plan_status").semantics { liveRegion = LiveRegionMode.Polite },
             )
-            MainButton(stringResource(R.string.plan_use), onUse, Modifier.fillMaxWidth().testTag("use_plan"), enabled = enabled)
+            MainButton(stringResource(if (state.cook.phase == Phase.DONE) R.string.plan_use_new else R.string.plan_use), onUse, Modifier.fillMaxWidth().testTag("use_plan"), enabled = enabled)
         }
     }
 }
@@ -335,6 +352,7 @@ private fun <T> ChoiceRow(options: List<Pair<T, Int>>, selected: T?, tag: (T) ->
  * through a "6" that would fire the pull alarm); anything else is shown as an error and not applied. The - and + buttons
  * apply at once. The text follows [value] only when they disagree after an outside change, so typing is never overwritten.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StepField(
     label: String, suffix: String, value: Double?, tag: String, field: PlanField,
@@ -374,14 +392,17 @@ internal fun StepField(
     }
     // leaving the tab within the typing delay must not lose the number; commit() saves once and only a valid value
     val latestCommit by rememberUpdatedState<() -> Boolean>({ commit() })
+    val focusRequester = remember { FocusRequester() }
+    val intoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     DisposableEffect(Unit) {
-        commits?.add(tag) { latestCommit() }
+        commits?.add(tag, { latestCommit() }) { focusRequester.requestFocus(); scope.launch { intoView.bringIntoView() } }
         onDispose { latestCommit(); commits?.remove(tag) }
     }
     if (field == PlanField.GOAL) SideEffect { commits?.goalTyped = dirty && text.isNotBlank() }
     val less = stringResource(R.string.step_less, label)
     val more = stringResource(R.string.step_more, label)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.bringIntoViewRequester(intoView), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val measurer = rememberTextMeasurer()
         val labelStyle = MaterialTheme.typography.bodyLarge
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -400,7 +421,7 @@ internal fun StepField(
                     shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit() }),
-                    modifier = Modifier.width(128.dp).testTag(tag).semantics { contentDescription = label }.onFocusChanged { f ->
+                    modifier = Modifier.width(128.dp).focusRequester(focusRequester).testTag(tag).semantics { contentDescription = label }.onFocusChanged { f ->
                         if (hadFocus && !f.isFocused) commit()
                         hadFocus = f.isFocused
                     },

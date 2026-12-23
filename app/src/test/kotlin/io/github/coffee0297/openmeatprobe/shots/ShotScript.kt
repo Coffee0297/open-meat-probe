@@ -49,6 +49,7 @@ class Driver(private val scope: TestScope, plan: CookPlan) {
         plan = plan,
     )
     var alarmC = 50
+    var sound = true
     val state: ControllerState get() = controller.state.value
     private var cookStartMs = 0L
 
@@ -58,12 +59,12 @@ class Driver(private val scope: TestScope, plan: CookPlan) {
 
     suspend fun connect() {
         controller.connect("C4:0F:AA:10:77:21"); scope.runCurrent()
-        link.emit(versionFrame()); link.emit(baseFrame(probes = 1)); scope.runCurrent()
+        link.emit(versionFrame()); link.emit(baseFrame(probes = 1, sound = sound)); scope.runCurrent()
     }
 
     suspend fun wait(sec: Int) { scope.advanceTimeBy(sec * 1000L); scope.runCurrent() }
     suspend fun frame(temp: Int, status: Int = 4) { link.emit(probeFrame(temp, alarmC, status)); scope.runCurrent() }
-    suspend fun base(timerSec: Int = 300, probes: Int = 1) { link.emit(baseFrame(timerSec = timerSec, probes = probes)); scope.runCurrent() }
+    suspend fun base(timerSec: Int = 300, probes: Int = 1) { link.emit(baseFrame(timerSec = timerSec, probes = probes, sound = sound)); scope.runCurrent() }
 
     /** Connects and plays a reading every 30 s along [curve] until [stop] holds (or [maxS] seconds pass). */
     suspend fun cook(maxS: Int = 8000, status: Int = 4, stop: (ControllerState) -> Boolean) {

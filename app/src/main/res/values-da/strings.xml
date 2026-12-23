@@ -479,5 +479,11 @@
     <string name="base_later">%1$s sendes, når termometeret er forbundet.</string>
     <string name="base_later_apply">Tryk på Brug planen, så sendes %1$s, når termometeret er forbundet.</string>
     <string name="base_stands_apply">Termometeret står på %1$s. Tryk på Brug planen for at sende %2$s.</string>
-    <string name="base_stands">Termometeret står på %1$s.</string>
+    <string name="plan_use_new">Start ny stegning</string>
+    <string name="base_sound_off">Termometeret er sat til %1$s, men lyden er slået fra.</string>
+    <string name="base_not_confirmed_sound_off">Termometeret har ikke bekræftet %1$s. Det står på %2$s.</string>
+    <string name="base_waiting">Venter på termometeret …</string>
+    <string name="base_resting">Maden hviler. Temperaturen sendes ved næste stegning.</string>
+    <string name="base_done">Den forrige stegning er færdig.</string>
+    <string name="base_changed">Temperaturen blev ændret på termometeret. Planen følges ikke længere.</string>
 </resources>

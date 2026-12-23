@@ -9,7 +9,13 @@
 - A **Use this plan** button at the bottom of the plan page, with a line saying what the thermometer does (beeps at, sending, not confirmed,
   not connected).
 - If the thermometer disappears just after a cook was started (before it counts as in progress), one message with sound says
-  "The thermometer is gone". Before, the app gave up after a minute without a word.
+  "The thermometer is gone". Before, the app gave up after a minute without a word. Not for a plan you never touched.
+- Nothing is written from a probe frame without signal. A change on the thermometer's buttons counts only once it has confirmed our value; the
+  app says so on the plan page. After three writes without confirmation the app stops until the value changes, you press the button or the
+  thermometer reconnects.
+- The plan page line also covers: sound off on the thermometer, waiting for it, resting, and a finished cook, where the button reads
+  **Start new cook**. A wrong number out of view is scrolled to.
+- A second tap on a back arrow (or on Use this plan) while a page is closing no longer leaves an empty screen.
 
 ## 0.1.3
 

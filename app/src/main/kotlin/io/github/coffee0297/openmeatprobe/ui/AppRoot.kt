@@ -59,6 +59,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
         if (!state.active && current == Routes.LIVE) nav.navigate(Routes.START) { popUpTo(Routes.LIVE) { inclusive = true } }
     }
 
+    // every back control pops its own page by name: a second tap while it is leaving then pops nothing
     NavHost(nav, startDestination = startRoute) {
         composable(Routes.START) {
             StartScreen(
@@ -73,7 +74,7 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
         }
         composable(Routes.SCAN) {
             ScanScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.popBackStack(Routes.SCAN, inclusive = true) },
                 onPicked = { address -> container.connect(address) },
             )
         }
@@ -89,13 +90,13 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
             )
         }
         composable(Routes.HISTORY) {
-            HistoryScreen(settings.unit, onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("${Routes.DETAIL}/$id") })
+            HistoryScreen(settings.unit, onBack = { nav.popBackStack(Routes.HISTORY, inclusive = true) }, onOpen = { id -> nav.navigate("${Routes.DETAIL}/$id") })
         }
         composable("${Routes.DETAIL}/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             CookDetailScreen(
                 id = entry.arguments?.getLong("id") ?: 0L,
                 unit = settings.unit,
-                onBack = { nav.popBackStack() },
+                onBack = { nav.popBackStack("${Routes.DETAIL}/{id}", inclusive = true) },
                 onCookAgain = { cook ->
                     container.cookAgain(cook)
                     // Back to the start screen, or the live screen when a thermometer is connected.
@@ -103,8 +104,8 @@ fun AppRoot(alarmOpens: Int, freshLaunch: Boolean = true) {
                 },
             )
         }
-        composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack() }, onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) }) }
-        composable(Routes.PLAN) { PlanScreen(settings.unit, onBack = { nav.popBackStack() }) }
-        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(settings, onBack = { nav.popBackStack(Routes.SETTINGS, inclusive = true) }, onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) }) }
+        composable(Routes.PLAN) { PlanScreen(settings.unit, onBack = { nav.popBackStack(Routes.PLAN, inclusive = true) }) }
+        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack(Routes.DIAGNOSTICS, inclusive = true) }) }
     }
 }

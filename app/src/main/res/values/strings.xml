@@ -480,5 +480,11 @@
     <string name="base_later">%1$s will be sent when the thermometer is connected.</string>
     <string name="base_later_apply">Tap Use this plan to send %1$s when the thermometer is connected.</string>
     <string name="base_stands_apply">The thermometer is set to %1$s. Tap Use this plan to send %2$s.</string>
-    <string name="base_stands">The thermometer is set to %1$s.</string>
+    <string name="plan_use_new">Start new cook</string>
+    <string name="base_sound_off">The thermometer is set to %1$s, but its sound is off.</string>
+    <string name="base_not_confirmed_sound_off">The thermometer has not confirmed %1$s. It is set to %2$s.</string>
+    <string name="base_waiting">Waiting for the thermometer …</string>
+    <string name="base_resting">The food is resting. The temperature is sent with the next cook.</string>
+    <string name="base_done">The previous cook is finished.</string>
+    <string name="base_changed">The temperature was changed on the thermometer. It no longer follows the plan.</string>
 </resources>

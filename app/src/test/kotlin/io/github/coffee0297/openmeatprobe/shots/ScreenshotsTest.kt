@@ -139,11 +139,13 @@ private val BREAD = CookPlan(goalC = 50.0, foodId = "other_rye_bread")
 private fun live(s: Scripted, seen: Boolean = true, tab: Tab = Tab.STEG, unit: TempUnit = C) = @Composable { LiveScreen(s.state, unit, {}, {}, {}, fullScreenHintSeen = seen, initialTab = tab) }
 
 /** A connected cook on a plan that is followed (or not), with a thermometer that holds the take-out temperature ([echo]) or another. */
-private fun followScript(follow: Boolean, echo: Boolean = true): Scripted = script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = follow)) {
+private fun followScript(follow: Boolean, echo: Boolean = true, soundOn: Boolean = true, then: suspend Driver.() -> Unit = {}): Scripted = script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = follow)) {
+    sound = soundOn
     val pull = io.github.coffee0297.openmeatprobe.core.Units.jsRound(state.cook.plan.pullC!!).toInt()
     alarmC = if (echo) pull else pull + 10
     cookFor(20)
     wait(10)
+    then()
 }
 
 @Composable
@@ -271,6 +273,11 @@ val SCENES: List<Shot> = listOf(
     Shot("plan_tab_confirmed", ALL_VARIANTS, state = { followScript(follow = true) }, content = { s -> live(s, tab = Tab.PLAN)() }),
     Shot("plan_tab_not_confirmed", ALL_VARIANTS, state = { followScript(follow = true, echo = false) }, content = { s -> live(s, tab = Tab.PLAN)() }),
     Shot("plan_tab_follow_off", ALL_VARIANTS, state = { followScript(follow = false, echo = false) }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_sound_off", ALL_VARIANTS, state = { followScript(follow = true, soundOn = false) }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_changed_on_thermometer", ALL_VARIANTS, state = { followScript(follow = true) { alarmC += 3; wait(30); frame(curve(elapsedS)) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_resting", ALL_VARIANTS, state = { followScript(follow = true) { cookToAlarm(AlertKind.PULL); rest(2) } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_done", ALL_VARIANTS, state = { followScript(follow = true) { cookToAlarm(AlertKind.PULL); rest(2); restUntilDone() } }, content = { s -> live(s, tab = Tab.PLAN)() }),
+    Shot("plan_tab_waiting", state = { script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = true)) { connect() } }, content = { s -> live(s, tab = Tab.PLAN)() }),
     Shot("plan_not_connected", ALL_VARIANTS, state = { script(planOf(ROAST_PLAN, roundPreset()).copy(autoSend = true)) }) { _ -> PlanScreen(C, {}) },
     Shot("plan_round_fahrenheit", state = { script(planOf(ROAST_PLAN, roundPreset())) }) { _ -> PlanScreen(F, {}) },
     Shot("plan_picker", dialog = true, scroll = false, state = { script(planOf(ROAST_PLAN, roundPreset())) }, interact = { tap(it, "preset_open") }) { _ -> PlanScreen(C, {}) },

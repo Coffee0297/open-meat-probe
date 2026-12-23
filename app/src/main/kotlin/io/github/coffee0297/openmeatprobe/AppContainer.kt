@@ -107,6 +107,12 @@ class AppContainer(private val app: Context, controllerOverride: CookController?
         scope.launch { settings.savePlan(plan) }
     }
 
+    /** The plan page's button, see [CookController.applyPlan]. */
+    fun applyPlan(plan: CookPlan) {
+        controller.applyPlan(plan)
+        scope.launch { settings.savePlan(plan) }
+    }
+
     // ---- notes, photos, history ----
 
     private companion object { const val ORPHAN_AGE_MS = 60 * 60 * 1000L }

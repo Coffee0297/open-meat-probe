@@ -64,9 +64,14 @@ Setup: charge the base and the probe, install the APK, allow Bluetooth and notif
     shows the error and stays.
 21. [ ] **Base buttons win.** After the base has taken the plan's value, change the alarm with the base's own buttons: the base keeps your value,
     *Følg planen* (Thermometer tab) is off and the plan page says *Termometeret står på …°*. The same for - / + on the Thermometer tab. Turn
-    *Følg planen* on again: the plan's value is back. Note any case where the switch turns off without you pressing anything.
+    *Følg planen* on again: the plan's value is back. Note any case where the switch turns off without you pressing anything. The plan page then says *Temperaturen blev ændret på
+    termometeret*. Also: pull the probe plug (no signal), change the alarm on the base, plug it in again: your value stays.
 22. [ ] **Base lost early.** Set a temperature, put the probe in meat at room temperature, and within a minute or two switch the base off
     (screen off). After about a minute one sound and vibration with *Termometeret er væk*; the ongoing notification is gone. Connect again: the
     message disappears. Repeat with *Disconnect* and with the app swiped away while the base is off: no message.
+
+23. [ ] **Sound off, resting, finished.** With the base sound off the plan page says the temperature is set but the sound is off. After
+    *Kødet er taget ud* it says the food is resting; when the cook is finished the button reads *Start ny stegning*, and pressing it starts a new
+    cook whose temperature reaches the base.
 
 Report results in the "hardware test" discussion or an issue, with the troubleshooting file.

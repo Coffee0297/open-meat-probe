@@ -7,21 +7,29 @@ sealed interface BaseStatus {
     data class NotConfirmed(val c: Int, val atC: Int) : BaseStatus
     data class Later(val c: Int) : BaseStatus
     data class LaterAfterApply(val c: Int) : BaseStatus
-    data class StandsAt(val atC: Int, val applyC: Int?) : BaseStatus
+    data class StandsAt(val atC: Int, val applyC: Int) : BaseStatus
+    data class SetButSoundOff(val c: Int) : BaseStatus
+    data class NotConfirmedSoundOff(val c: Int, val atC: Int) : BaseStatus
+    data object Waiting : BaseStatus
+    data object FoodResting : BaseStatus
+    data object PreviousDone : BaseStatus
+    data object ChangedOnThermometer : BaseStatus
 
     companion object {
         /**
          * [wantC] is the plan's take-out temperature (null without a goal), [heardC] the alarm temperature the thermometer
          * reported on this connection (null: not heard), [silent] a write of [wantC] that was never echoed.
-         * The app only writes while [follow] and [cooking].
+         * The app only writes while [follow] and cooking.
          */
-        fun of(follow: Boolean, cooking: Boolean, wantC: Int?, heardC: Int?, silent: Boolean): BaseStatus? = when {
+        fun of(follow: Boolean, phase: Phase, wantC: Int?, heardC: Int?, silent: Boolean, soundOn: Boolean, connected: Boolean, changedOnBase: Boolean): BaseStatus? = when {
+            changedOnBase -> ChangedOnThermometer
             wantC == null -> null
-            heardC == wantC -> Beeps(wantC)
-            heardC == null -> if (!cooking) null else if (follow) Later(wantC) else LaterAfterApply(wantC)
-            !cooking -> StandsAt(heardC, null)
+            phase == Phase.DONE -> PreviousDone
+            phase == Phase.RESTING -> FoodResting
+            heardC == wantC -> if (soundOn) Beeps(wantC) else SetButSoundOff(wantC)
+            heardC == null -> if (connected) Waiting else if (follow) Later(wantC) else LaterAfterApply(wantC)
             !follow -> StandsAt(heardC, wantC)
-            silent -> NotConfirmed(wantC, heardC)
+            silent -> if (soundOn) NotConfirmed(wantC, heardC) else NotConfirmedSoundOff(wantC, heardC)
             else -> Sending(wantC)
         }
     }

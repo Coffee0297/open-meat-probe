@@ -38,7 +38,8 @@ class FollowPlanControllerTest {
         /** The alarm temperatures written to probe 1, in order. */
         val writes get() = link.writesOfType(0x01).map { (it[7].toInt() and 0xff) - 50 }
         val want get() = Units.jsRound(state.cook.plan.pullC!!).toInt()
-        fun frame(target: Int, temp: Int = 20) { link.emit(probeFrame(temp, target)); scope.runCurrent() }
+        fun frame(target: Int, temp: Int = 20, status: Int = 4) { link.emit(probeFrame(temp, target, status)); scope.runCurrent() }
+        fun apply(edit: (CookPlan) -> CookPlan = { it }) { controller.applyPlan(edit(state.plan).copy(autoSend = true)); scope.runCurrent() }
         fun pause(ms: Long) { scope.advanceTimeBy(ms); scope.runCurrent() }
         fun plan(edit: (CookPlan) -> CookPlan) { controller.setPlan(edit(state.plan)); scope.runCurrent() }
         fun follow() = plan { it.copy(autoSend = true) }
@@ -103,7 +104,7 @@ class FollowPlanControllerTest {
     @Test fun apply_sends_at_once() = runTest {
         val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50)
         r.plan { it.copy(goalC = 60.0) }
-        r.controller.sendPlanNow(); runCurrent()
+        r.apply()
         assertEquals(listOf(50, 60), r.writes)
         r.pause(2_000)
         assertEquals("the debounced write is not sent a second time", listOf(50, 60), r.writes)
@@ -120,7 +121,7 @@ class FollowPlanControllerTest {
     @Test fun apply_after_not_confirmed_writes_again_at_once() = runTest {
         val r = rig(); r.connect(); r.frame(75); r.follow()
         r.pause(5_000); r.frame(75); r.pause(2_000)
-        r.controller.sendPlanNow(); runCurrent()
+        r.apply()
         assertEquals(listOf(50, 50, 50), r.writes)
     }
 
@@ -193,6 +194,101 @@ class FollowPlanControllerTest {
         assertEquals(listOf(50), r.writes)
         r.frame(50)
         assertEquals(listOf(50, 55), r.writes)
+    }
+
+    // ---- review: no signal ----
+
+    private val noSignal = 8
+
+    @Test fun nothing_is_written_from_a_no_signal_frame() = runTest {
+        val r = rig(); r.connect(); r.frame(75, status = noSignal); r.follow()
+        assertTrue(r.writes.isEmpty())
+        r.frame(75, status = noSignal); r.controller.sendSetpoint(60); r.apply(); runCurrent()
+        assertTrue(r.writes.isEmpty())
+        r.frame(75)
+        assertEquals(listOf(50), r.writes)
+    }
+
+    @Test fun a_base_change_during_no_signal_is_not_overwritten() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50)
+        r.pause(10_000); r.frame(52, status = noSignal); r.pause(10_000); r.frame(52, status = noSignal)
+        assertEquals(listOf(50), r.writes)
+        r.frame(52)
+        assertFalse(r.state.plan.autoSend)
+        assertTrue(r.state.changedOnBase)
+        assertEquals(listOf(50), r.writes)
+    }
+
+    // ---- review: writes the thermometer does not accept ----
+
+    @Test fun a_silent_write_and_another_value_keep_following() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50)
+        r.plan { it.copy(goalC = 55.0) }; r.pause(7_000)      // never echoed
+        r.frame(52)
+        assertTrue(r.state.plan.autoSend)
+        assertFalse(r.state.changedOnBase)
+    }
+
+    @Test fun after_three_unconfirmed_tries_the_app_stops_writing() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow()
+        repeat(8) { r.pause(5_000); r.frame(75) }
+        assertEquals(listOf(50, 50, 50), r.writes)
+        assertEquals(io.github.coffee0297.openmeatprobe.core.SetpointState.SILENT, r.state.cook.pendingSetpoint!!.state)
+        r.plan { it.copy(goalC = 55.0) }; r.pause(700)        // a new value
+        assertEquals(55, r.writes.last()); assertEquals(4, r.writes.size)
+        repeat(8) { r.pause(5_000); r.frame(75) }
+        assertEquals(6, r.writes.size)
+        r.apply()                                             // the button
+        assertEquals(7, r.writes.size)
+        repeat(8) { r.pause(5_000); r.frame(75) }
+        assertEquals(9, r.writes.size)
+        r.reconnect(); r.frame(75)                            // the thermometer is back
+        assertEquals(10, r.writes.size)
+    }
+
+    @Test fun apply_after_not_confirmed_writes_exactly_once_when_following_was_off() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.pause(7_000)
+        r.plan { it.copy(autoSend = false) }
+        r.apply()
+        assertEquals(listOf(50, 50), r.writes)
+    }
+
+    @Test fun the_told_change_goes_away_with_the_next_apply() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50); r.pause(10_000); r.frame(52)
+        assertTrue(r.state.changedOnBase)
+        r.apply()
+        assertFalse(r.state.changedOnBase)
+    }
+
+    @Test fun minus_on_the_phone_is_not_told_as_a_change_on_the_thermometer() = runTest {
+        val r = rig(); r.connect(); r.frame(75); r.follow(); r.frame(50)
+        r.controller.nudgeSetpoint(-1)
+        assertFalse(r.state.changedOnBase)
+    }
+
+    // ---- review: apply on a finished cook ----
+
+    @Test fun apply_on_a_finished_cook_starts_a_new_one_and_sends() = runTest {
+        val r = rig(); r.connect(); r.frame(75, temp = 49)
+        r.controller.markPulled(); runCurrent()
+        for (t in listOf(50, 52, 53, 53, 53, 53, 53, 53, 53, 53, 53, 52)) { r.pause(30_000); r.frame(75, temp = t) }
+        assertEquals(Phase.DONE, r.state.cook.phase)
+        r.apply()
+        assertEquals(Phase.COOKING, r.state.cook.phase)
+        assertTrue(r.state.cook.samples.isEmpty())
+        assertEquals(listOf(50), r.writes)
+    }
+
+    // ---- review: who is told that the thermometer is gone ----
+
+    @Test fun no_early_message_for_a_plan_never_touched() = runTest {
+        val r = rig(CookController.DEFAULT_PLAN); r.connect(); r.frame(75); r.lose()
+        assertFalse(r.state.active); assertFalse(r.state.lostEarly)
+    }
+
+    @Test fun early_message_when_the_untouched_plan_is_followed() = runTest {
+        val r = rig(CookController.DEFAULT_PLAN.copy(autoSend = true)); r.connect(); r.frame(75); r.lose()
+        assertTrue(r.state.lostEarly)
     }
 
     // ---- A4: only while cooking ----
